@@ -1,0 +1,15 @@
+---
+description: Parent pointer — BD Stack implementation lives in GoFastSponsorManage
+alwaysApply: false
+---
+
+# BD Stack parent canon
+
+Canonical BD Stack patterns (Ingest, Harvest, View All, Outreach, Pipelines) and Cursor rules are maintained in **GoFastSponsorManage**:
+
+- `.cursor/rules/bd-stack-canon.mdc`
+- `.cursor/rules/data-centric-feature-canon.mdc`
+- `.cursor/rules/cross-repo-ownership.mdc`
+- `.cursor/rules/audit-gate.mdc`
+
+Prod consumes published canonical brand/store metadata only — not private outreach or people graph data.
