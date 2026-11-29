@@ -50,6 +50,7 @@ function AthleteEditProfileInner() {
     instagram: '',
     fiveKPace: '',
     weeklyMileage: '',
+    longRunCapabilityMiles: '',
     profilePhoto: null as File | null,
     profilePhotoPreview: null as string | null,
   });
@@ -108,6 +109,11 @@ function AthleteEditProfileInner() {
           weeklyMileage:
             stored.weeklyMileage != null && Number.isFinite(Number(stored.weeklyMileage))
               ? String(stored.weeklyMileage)
+              : '',
+          longRunCapabilityMiles:
+            stored.longRunCapabilityMiles != null &&
+            Number.isFinite(Number(stored.longRunCapabilityMiles))
+              ? String(stored.longRunCapabilityMiles)
               : '',
           profilePhoto: null,
           profilePhotoPreview: stored.photoURL || null,
@@ -294,6 +300,16 @@ function AthleteEditProfileInner() {
       setError('Enter 5K pace as minutes and seconds, like 7:34.');
       return;
     }
+    const longRunRaw = formData.longRunCapabilityMiles.trim();
+    let longRunCapabilityMiles: number | null = null;
+    if (longRunRaw) {
+      const n = Number(longRunRaw);
+      if (!Number.isFinite(n) || n <= 0) {
+        setError('Enter your longest recent run as a positive number, or leave it blank.');
+        return;
+      }
+      longRunCapabilityMiles = Math.round(n * 10) / 10;
+    }
     beginSave();
     setLoading(true);
     try {
@@ -305,6 +321,7 @@ function AthleteEditProfileInner() {
           const n = Number(t);
           return Number.isFinite(n) ? n : null;
         })(),
+        longRunCapabilityMiles,
       };
       if (formData.birthday.trim()) payload.birthday = formData.birthday;
       if (formData.gender === 'male' || formData.gender === 'female') {
@@ -747,6 +764,23 @@ function AthleteEditProfileInner() {
                   step={1}
                   value={formData.weeklyMileage}
                   onChange={(e) => handleInputChange('weeklyMileage', e.target.value)}
+                  className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                  disabled={loading}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Longest recent run (miles)
+                </label>
+                <p className="mb-1 text-xs text-gray-500">
+                  Used to see if your plan should ramp up to the first long run.
+                </p>
+                <input
+                  type="number"
+                  min={0}
+                  step={0.1}
+                  value={formData.longRunCapabilityMiles}
+                  onChange={(e) => handleInputChange('longRunCapabilityMiles', e.target.value)}
                   className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
                   disabled={loading}
                 />

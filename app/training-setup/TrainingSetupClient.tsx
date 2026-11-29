@@ -8,9 +8,10 @@ import { auth } from "@/lib/firebase";
 import api from "@/lib/api";
 import { LocalStorageAPI } from "@/lib/localstorage";
 import { athleteBearerFetchHeaders } from "@/lib/athlete-bearer-fetch-headers";
-import { dateKeyToUtcNoonDate } from "@/lib/calendar-date";
+import { addCalendarDays, dateKeyToUtcNoonDate } from "@/lib/calendar-date";
 import {
   calendarTrainingWeekCountFromKeys,
+  emptyFirstWeekNotice,
   normalizeDateKeyInput,
 } from "@/lib/plan-calendar-day";
 import { raceCalendarBeforeTodayUtc, localTodayKey, trainingWeekNumberForDateKey } from "@/lib/training/plan-utils";
@@ -35,6 +36,11 @@ import {
 } from "@/components/races/AthleteRaceDistanceField";
 import { fetchTrainingPlanDetail } from "@/lib/training/fetch-plan-week-client";
 import { postRegenerateTrainingPlanSchedule } from "@/lib/training/regenerate-plan-schedule-client";
+import { validatePreferredTempoInterval } from "@/lib/training/preferred-tempo-interval";
+import {
+  presetWeeklyMilesBand,
+  weeklyTargetOfframpMessage,
+} from "@/lib/training/preset-weekly-mileage-band";
 import { WeekByWeekSetupPanel } from "@/components/training/WeekByWeekSetupPanel";
 import {
   planWeekPhaseForNumber,
@@ -123,6 +129,34 @@ function parseFiveKPaceToParts(pace: string | null | undefined): { min: string; 
     return { min: m[1], sec: String(secNum).padStart(2, "0") };
   }
   return { min: "", sec: "" };
+}
+
+const DAY_OPTIONS: { value: number; label: string }[] = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 7, label: "Sun" },
+];
+
+const LONG_RUN_DAY_OPTIONS: { value: number; label: string }[] = [
+  { value: 6, label: "Saturday" },
+  { value: 7, label: "Sunday" },
+];
+
+function shortCalendarNote(weeks: number, distanceLabel: string | null): string | null {
+  const key = (distanceLabel ?? "").trim().toLowerCase();
+  let threshold = 10;
+  if (key.includes("half")) threshold = 10;
+  else if (key.includes("marathon")) threshold = 12;
+  else if (key.includes("10k") || key.includes("10 k")) threshold = 8;
+  else if (key.includes("5k") || key.includes("5 k")) threshold = 6;
+  if (weeks > 0 && weeks < threshold) {
+    return `Only ${weeks} training weeks to your goal — expect mostly taper/race unless you move the start date earlier.`;
+  }
+  return null;
 }
 
 function buildFiveKPaceFromParts(minStr: string, secStr: string): string | null {
@@ -353,6 +387,12 @@ export default function TrainingSetupClient() {
   const [baselineWeeklyMileage, setBaselineWeeklyMileage] = useState("");
   const [baselineLongRun, setBaselineLongRun] = useState("");
   const [returningFromInjury, setReturningFromInjury] = useState(false);
+  const [preferredDays, setPreferredDays] = useState<number[]>([]);
+  const [preferredLongRunDow, setPreferredLongRunDow] = useState(6);
+  const [preferredTempoDow, setPreferredTempoDow] = useState<number | null>(null);
+  const [preferredIntervalDow, setPreferredIntervalDow] = useState<number | null>(null);
+  const [weeklyTarget, setWeeklyTarget] = useState("");
+  const [weekOneChoice, setWeekOneChoice] = useState<"next-week" | "one-off" | null>(null);
   const [planName, setPlanName] = useState("");
   const [planNameTouched, setPlanNameTouched] = useState(false);
   const [athleteFirstName, setAthleteFirstName] = useState<string | null>(null);
@@ -839,6 +879,70 @@ export default function TrainingSetupClient() {
     exitWizard();
   }
 
+  const presetBand = useMemo(() => presetWeeklyMilesBand(selectedPreset), [selectedPreset]);
+  const preferredCount = preferredDays.filter((d) => d >= 1 && d <= 7).length;
+  const wizardRaceDay =
+    normalizeDateKeyInput(wizardGoal?.athlete_race?.raceDate ?? "") ??
+    wizardGoal?.athlete_race?.raceDate?.slice(0, 10) ??
+    "";
+  const raceDateMax = wizardRaceDay ? addCalendarDays(wizardRaceDay, -1) : undefined;
+  const emptyFirstWeek = useMemo(() => {
+    if (!startDate || preferredCount === 0) return null;
+    return emptyFirstWeekNotice({
+      startDate,
+      preferredDays,
+      raceDate: wizardRaceDay || null,
+    });
+  }, [startDate, preferredCount, preferredDays, wizardRaceDay]);
+  const shortWeeksNote = useMemo(() => {
+    if (!startDate || !wizardRaceDay) return null;
+    const weeks = calendarTrainingWeekCountFromKeys(startDate, wizardRaceDay);
+    return shortCalendarNote(weeks, wizardGoal?.athlete_race?.distanceLabel ?? selectedPreset?.targetDistanceLabel ?? null);
+  }, [startDate, wizardRaceDay, wizardGoal?.athlete_race?.distanceLabel, selectedPreset?.targetDistanceLabel]);
+  const targetMilesParsed = Math.round(Number(weeklyTarget.trim()));
+  const targetOfframp =
+    weeklyTarget.trim() === "" || !Number.isFinite(targetMilesParsed)
+      ? null
+      : weeklyTargetOfframpMessage(targetMilesParsed, presetBand);
+
+  async function saveNewPlanPreferences(
+    token: string,
+    planId: string,
+    targetMiles: number,
+    days: number[]
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    const res = await fetch(`/api/training-plan/${planId}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        ...athleteBearerFetchHeaders(token),
+      },
+      body: JSON.stringify({
+        preferredDays: days,
+        weeklyMileageTarget: targetMiles,
+        preferredLongRunDow,
+        preferredTempoDow,
+        preferredIntervalDow,
+        startDate,
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) return { ok: false, error: data.error || "Could not save preferences" };
+    return { ok: true };
+  }
+
+  function togglePreferredDay(d: number) {
+    setPreferredDays((prev) => {
+      const next = prev.includes(d)
+        ? prev.filter((x) => x !== d)
+        : [...prev, d].sort((a, b) => a - b);
+      setPreferredTempoDow((t) => (t != null && !next.includes(t) ? null : t));
+      setPreferredIntervalDow((i) => (i != null && !next.includes(i) ? null : i));
+      return next;
+    });
+    setFormError(null);
+  }
+
   async function createPlan(opts?: {
     forceReplace?: boolean;
     presetOverride?: PresetForWizard;
@@ -914,6 +1018,34 @@ export default function TrainingSetupClient() {
       return;
     }
 
+    const normalizedDays = preferredDays.filter((d) => d >= 1 && d <= 7);
+    let targetMiles: number | null = null;
+    if (!weekByWeekLoad) {
+      if (normalizedDays.length === 0) {
+        setFormError("Select at least one preferred training day.");
+        return;
+      }
+      if (!Number.isFinite(targetMilesParsed) || targetMilesParsed < 1) {
+        setFormError("Enter how many miles you want to run weekly.");
+        return;
+      }
+      if (targetOfframp) {
+        setFormError(targetOfframp);
+        return;
+      }
+      const prefCheck = validatePreferredTempoInterval({
+        preferredTempoDow,
+        preferredIntervalDow,
+        preferredLongRunDow,
+        preferredDays: normalizedDays,
+      });
+      if (!prefCheck.ok) {
+        setFormError(prefCheck.error);
+        return;
+      }
+      targetMiles = targetMilesParsed;
+    }
+
     setCreating(true);
     setFormError(null);
     setCreateFeedback(null);
@@ -925,22 +1057,26 @@ export default function TrainingSetupClient() {
         (p) => p.lifecycleStatus === "ACTIVE" && p.athleteRaceId === raceId,
       );
       if (sameRaceActive) {
-        if (!weekByWeekLoad) {
-          const rawMiles = Number(baselineWeeklyMileage);
-          const target =
-            Number.isFinite(rawMiles) && rawMiles > 0
-              ? Math.round(rawMiles)
-              : (presetForCreate?.minWeeklyMiles ?? 40);
+        if (!weekByWeekLoad && targetMiles != null) {
+          const saved = await saveNewPlanPreferences(token, sameRaceActive.id, targetMiles, normalizedDays);
+          if (!saved.ok) {
+            setFormError(saved.error);
+            return;
+          }
           const generated = await postRegenerateTrainingPlanSchedule({
             token,
             trainingPlanId: sameRaceActive.id,
-            weeklyMileageTarget: target,
-            minWeeklyMiles: presetForCreate?.minWeeklyMiles ?? 25,
+            weeklyMileageTarget: targetMiles,
+            minWeeklyMiles: presetForCreate?.minWeeklyMiles ?? presetBand.min,
+            weekOneExtraDow:
+              emptyFirstWeek && weekOneChoice === "one-off" ? emptyFirstWeek.oneOffDow : null,
           });
           if (!generated.ok) {
             setFormError(generated.error);
             return;
           }
+          router.push("/training");
+          return;
         }
         router.push(`/training-setup/${sameRaceActive.id}`);
         return;
@@ -969,6 +1105,7 @@ export default function TrainingSetupClient() {
           currentWeeklyMileage: foundationStart.weeklyMiles,
           longRunCapabilityMiles: foundationStart.longRunMiles,
           syncAthleteBaseline: true,
+          ...(!weekByWeekLoad ? { preferredDays: normalizedDays } : {}),
           ...(weekByWeekLoad
             ? { weekByWeekLoad: true }
             : athletePresetForCreate
@@ -1019,8 +1156,25 @@ export default function TrainingSetupClient() {
               `/training/plan/${data.plan.id}/adjust?weekNumber=${Math.max(1, weekNum)}`
             );
           }
-        } else {
-          router.push(`/training-setup/${data.plan.id}`);
+        } else if (targetMiles != null) {
+          const saved = await saveNewPlanPreferences(token, data.plan.id, targetMiles, normalizedDays);
+          if (!saved.ok) {
+            setFormError(saved.error);
+            return;
+          }
+          const generated = await postRegenerateTrainingPlanSchedule({
+            token,
+            trainingPlanId: data.plan.id,
+            weeklyMileageTarget: targetMiles,
+            minWeeklyMiles: presetForCreate?.minWeeklyMiles ?? presetBand.min,
+            weekOneExtraDow:
+              emptyFirstWeek && weekOneChoice === "one-off" ? emptyFirstWeek.oneOffDow : null,
+          });
+          if (!generated.ok) {
+            setFormError(generated.error);
+            return;
+          }
+          router.push("/training");
         }
       } else {
         setCreateFeedback("generic");
@@ -1417,7 +1571,7 @@ export default function TrainingSetupClient() {
                           <p className="mt-1 text-gray-700">
                             <span className="font-medium">{presetSavedBanner.title}</span> is ready
                             under &ldquo;Ready to use.&rdquo; Select it below or use{" "}
-                            <span className="font-medium">Choose preferences</span> when you are
+                            <span className="font-medium">Generate schedule</span> when you are
                             ready to generate your plan.
                           </p>
                           <button
@@ -1822,6 +1976,8 @@ export default function TrainingSetupClient() {
                       Plan start date
                     </label>
                     <DateField
+                      id="plan-start-date"
+                      max={raceDateMax}
                       className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-gray-900 shadow-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                       value={startDate}
                       onChange={(next) => {
@@ -1829,6 +1985,232 @@ export default function TrainingSetupClient() {
                         setFormError(null);
                       }}
                     />
+                    {shortWeeksNote ? (
+                      <p className="mt-2 text-sm text-amber-950" role="status">
+                        {shortWeeksNote}
+                      </p>
+                    ) : null}
+                    {emptyFirstWeek ? (
+                      <div
+                        className="mt-3 rounded-lg border border-orange-100 bg-orange-50 px-3 py-2.5 text-sm text-gray-800"
+                        role="status"
+                      >
+                        <p>{emptyFirstWeek.message}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setWeekOneChoice("next-week")}
+                            className={`rounded-lg px-3 py-2 text-sm font-semibold ${
+                              weekOneChoice === "next-week"
+                                ? "bg-orange-500 text-white"
+                                : "border border-orange-200 bg-white text-gray-800"
+                            }`}
+                          >
+                            Start {emptyFirstWeek.anchorLabel}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setWeekOneChoice("one-off")}
+                            className={`rounded-lg px-3 py-2 text-sm font-semibold ${
+                              weekOneChoice === "one-off"
+                                ? "bg-orange-500 text-white"
+                                : "border border-orange-200 bg-white text-gray-800"
+                            }`}
+                          >
+                            Add a one-off day this week
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-800">
+                      How many miles do you want to do weekly?
+                    </label>
+                    <p className="mb-2 text-xs text-gray-500">
+                      Your normal week — we aim the plan here, not at the high end of the band.
+                      {selectedPreset ? (
+                        <>
+                          {" "}
+                          This preset&apos;s guide is{" "}
+                          <span className="font-medium text-gray-800">
+                            {presetBand.min}
+                            {presetBand.max != null ? `–${presetBand.max}` : "+"} mi/week
+                          </span>
+                          .
+                        </>
+                      ) : null}
+                    </p>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      step={1}
+                      min={1}
+                      className="w-full max-w-md rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-gray-900 shadow-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      value={weeklyTarget}
+                      onChange={(e) => {
+                        setWeeklyTarget(e.target.value);
+                        setFormError(null);
+                      }}
+                    />
+                    {targetOfframp ? (
+                      <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-950" role="status">
+                        {targetOfframp}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-sm font-medium text-gray-800">Preferred training days</p>
+                    <p className="mb-3 text-xs text-gray-500">
+                      Choose the days you want to train. We assign sessions on these days (Mon–Sun).
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {DAY_OPTIONS.map(({ value, label }) => (
+                        <label
+                          key={value}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50"
+                        >
+                          <input
+                            type="checkbox"
+                            className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                            checked={preferredDays.includes(value)}
+                            onChange={() => togglePreferredDay(value)}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                    {preferredCount > 0 && preferredCount < 4 ? (
+                      <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-950" role="status">
+                        Fewer than four days makes it harder to spread easy mileage, interval/tempo days, and recovery.
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-sm font-medium text-gray-800">Long run day</p>
+                    <p className="mb-3 text-xs text-gray-500">
+                      Pick Saturday or Sunday for your long run. Interval and tempo days avoid this day.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      {LONG_RUN_DAY_OPTIONS.map(({ value, label }) => (
+                        <label
+                          key={value}
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50"
+                        >
+                          <input
+                            type="radio"
+                            name="wizardPreferredLongRunDow"
+                            className="border-gray-300 text-orange-600 focus:ring-orange-500"
+                            checked={preferredLongRunDow === value}
+                            onChange={() => {
+                              setPreferredLongRunDow(value);
+                              setPreferredTempoDow((t) => (t === value ? null : t));
+                              setPreferredIntervalDow((i) => (i === value ? null : i));
+                            }}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-sm font-medium text-gray-800">Tempo day</p>
+                    <p className="mb-3 text-xs text-gray-500">
+                      Optional. Pick a preferred day that is not your long run. Skip this and we use the preset default.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50">
+                        <input
+                          type="radio"
+                          name="wizardPreferredTempoDow"
+                          className="border-gray-300 text-orange-600 focus:ring-orange-500"
+                          checked={preferredTempoDow === null}
+                          onChange={() => setPreferredTempoDow(null)}
+                        />
+                        No preference
+                      </label>
+                      {DAY_OPTIONS.map(({ value, label }) => {
+                        const ok =
+                          preferredDays.includes(value) &&
+                          value !== preferredLongRunDow &&
+                          value !== preferredIntervalDow;
+                        return (
+                          <label
+                            key={`tempo-${value}`}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm ${
+                              ok
+                                ? "cursor-pointer border-gray-200 bg-gray-50 has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50"
+                                : "cursor-not-allowed border-gray-100 bg-gray-100 text-gray-400"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="wizardPreferredTempoDow"
+                              className="border-gray-300 text-orange-600 focus:ring-orange-500 disabled:opacity-40"
+                              checked={preferredTempoDow === value}
+                              disabled={!ok}
+                              onChange={() => {
+                                setPreferredTempoDow(value);
+                                setPreferredIntervalDow((i) => (i === value ? null : i));
+                              }}
+                            />
+                            {label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-sm font-medium text-gray-800">Interval day</p>
+                    <p className="mb-3 text-xs text-gray-500">
+                      Optional. When both tempo and interval are set, they must be at least two weekdays apart.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50">
+                        <input
+                          type="radio"
+                          name="wizardPreferredIntervalDow"
+                          className="border-gray-300 text-orange-600 focus:ring-orange-500"
+                          checked={preferredIntervalDow === null}
+                          onChange={() => setPreferredIntervalDow(null)}
+                        />
+                        No preference
+                      </label>
+                      {DAY_OPTIONS.map(({ value, label }) => {
+                        const ok =
+                          preferredDays.includes(value) &&
+                          value !== preferredLongRunDow &&
+                          value !== preferredTempoDow;
+                        return (
+                          <label
+                            key={`interval-${value}`}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm ${
+                              ok
+                                ? "cursor-pointer border-gray-200 bg-gray-50 has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50"
+                                : "cursor-not-allowed border-gray-100 bg-gray-100 text-gray-400"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="wizardPreferredIntervalDow"
+                              className="border-gray-300 text-orange-600 focus:ring-orange-500 disabled:opacity-40"
+                              checked={preferredIntervalDow === value}
+                              disabled={!ok}
+                              onChange={() => {
+                                setPreferredIntervalDow(value);
+                                setPreferredTempoDow((t) => (t === value ? null : t));
+                              }}
+                            />
+                            {label}
+                          </label>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {formError && <p className="text-sm text-amber-800">{formError}</p>}
@@ -1895,7 +2277,7 @@ export default function TrainingSetupClient() {
                       <p className="mb-2 font-medium">Check your start date</p>
                       <p className="text-sky-900/90">
                         Your plan needs to start before race day. Pick an earlier date above, then tap
-                        Choose preferences again.
+                        Generate schedule again.
                       </p>
                     </div>
                   )}
@@ -1988,10 +2370,16 @@ export default function TrainingSetupClient() {
                   <button
                     type="button"
                     onClick={() => void createPlan()}
-                    disabled={creating || loadingOrientation || (!selectedPreset && !selectedAthletePresetId)}
+                    disabled={
+                      creating ||
+                      loadingOrientation ||
+                      (!selectedPreset && !selectedAthletePresetId) ||
+                      weeklyTarget.trim() === "" ||
+                      targetOfframp != null
+                    }
                     className="w-full rounded-lg bg-emerald-600 py-3.5 text-base font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
                   >
-                    {creating ? "Continuing…" : "Choose preferences"}
+                    {creating ? "Generating your schedule…" : "Generate schedule"}
                   </button>
 
                   <button

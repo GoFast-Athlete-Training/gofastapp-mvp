@@ -15,7 +15,7 @@ import {
 } from "@/components/runmanage/RunManageWeekStrip";
 import { checkSeriesDateStamp, seriesDateStampLabel } from "@/lib/runmanage/series-date-stamp-check";
 import {
-  runInstanceEditPath,
+  runInstanceViewPath,
   runManageCreateFromSeriesPath,
   RUN_MANAGE_THIS_WEEK_PATH,
 } from "@/lib/runmanage/paths";
@@ -51,7 +51,7 @@ export function RunManageThisWeekHome() {
 
   const [filterOptions, setFilterOptions] = useState<RegionCityOption[]>([]);
   const [seriesRows, setSeriesRows] = useState<OperationalSeriesRow[]>([]);
-  const [weekWindow, setWeekWindow] = useState<WeekWindow | null>(null);
+  const [, setWeekWindow] = useState<WeekWindow | null>(null);
   const [dayRuns, setDayRuns] = useState<DayRun[]>([]);
   const [llmPacket, setLlmPacket] = useState("");
   const [loading, setLoading] = useState(false);
@@ -63,6 +63,7 @@ export function RunManageThisWeekHome() {
   const [copiedPacket, setCopiedPacket] = useState(false);
   const [dayQuery, setDayQuery] = useState("");
   const [publishing, setPublishing] = useState(false);
+  const [publishingRunId, setPublishingRunId] = useState<string | null>(null);
   const [publishNote, setPublishNote] = useState<string | null>(null);
 
   const setParams = useCallback(
@@ -196,9 +197,10 @@ export function RunManageThisWeekHome() {
     return map;
   }, [seriesRows]);
 
-  const dayChunkRows = useMemo(() => {
-    if (!selectedDayYmd) return [];
-    return seriesRows.filter((r) => r.weekSlotYmd === selectedDayYmd);
+  const scopedRows = useMemo(() => {
+    const withSlot = seriesRows.filter((row) => row.weekSlotYmd?.trim());
+    if (!selectedDayYmd) return withSlot;
+    return withSlot.filter((row) => row.weekSlotYmd === selectedDayYmd);
   }, [seriesRows, selectedDayYmd]);
 
   const cityNameBySlug = useMemo(() => {
@@ -218,30 +220,28 @@ export function RunManageThisWeekHome() {
     [cityNameBySlug]
   );
 
-  const visibleDayRows = useMemo(() => {
+  const visibleRows = useMemo(() => {
     const term = dayQuery.trim().toLowerCase();
-    if (!term) return dayChunkRows;
-    return dayChunkRows.filter((row) => {
-      const hay = [row.clubName, row.meetUpPoint, row.name, cityLabelFor(row), row.citySlug]
+    if (!term) return scopedRows;
+    return scopedRows.filter((row) => {
+      const hay = [row.clubName, row.meetUpPoint, row.name, cityLabelFor(row), row.citySlug, row.weekSlotYmd]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
       return hay.includes(term);
     });
-  }, [dayChunkRows, dayQuery, cityLabelFor]);
+  }, [scopedRows, dayQuery, cityLabelFor]);
 
-  const dayCityGroups = useMemo(() => {
+  const dayGroups = useMemo(() => {
     const map = new Map<string, OperationalSeriesRow[]>();
-    for (const row of visibleDayRows) {
-      const key = cityLabelFor(row);
+    for (const row of visibleRows) {
+      const key = row.weekSlotYmd?.trim() || "Unscheduled";
       const list = map.get(key) ?? [];
       list.push(row);
       map.set(key, list);
     }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [visibleDayRows, cityLabelFor]);
-
-  const multiCityDay = !city && dayCityGroups.length > 1;
+  }, [visibleRows]);
 
   const publishableRunIds = useMemo(
     () =>
@@ -305,14 +305,14 @@ export function RunManageThisWeekHome() {
     }
   };
 
-  const handlePublishAll = async () => {
-    if (publishableRunIds.length === 0) return;
-    setPublishing(true);
+  const publishRuns = async (runIds: string[]) => {
+    if (runIds.length === 0) return;
+    const single = runIds.length === 1;
+    if (single) setPublishingRunId(runIds[0] ?? null);
+    else setPublishing(true);
     setPublishNote(null);
     try {
-      const res = await runmanageApi.post("/api/runs/manage/bulk-publish", {
-        runIds: publishableRunIds,
-      });
+      const res = await runmanageApi.post("/api/runs/manage/bulk-publish", { runIds });
       if (!res.data?.success) {
         setPublishNote(res.data?.error || "Could not publish these runs");
         return;
@@ -320,7 +320,7 @@ export function RunManageThisWeekHome() {
       setPublishNote(
         typeof res.data.message === "string"
           ? res.data.message
-          : `Published ${res.data.published ?? publishableRunIds.length} runs`
+          : `Published ${res.data.published ?? runIds.length} runs`
       );
       await loadWeek();
       await loadDay();
@@ -329,15 +329,16 @@ export function RunManageThisWeekHome() {
       setPublishNote(err.response?.data?.error || err.message || "Could not publish these runs");
     } finally {
       setPublishing(false);
+      setPublishingRunId(null);
     }
   };
 
-  const editRunHref = (runId: string) => {
-    const base = runInstanceEditPath(runId);
+  const viewRunHref = (runId: string) => {
+    const base = runInstanceViewPath(runId);
     return `${base}&returnTo=${encodeURIComponent(backToDayHref)}`;
   };
 
-  const renderDaySlot = (row: OperationalSeriesRow, showCity: boolean) => {
+  const renderRunRow = (row: OperationalSeriesRow) => {
     const check = checkSeriesDateStamp({
       series: row,
       weekRunId: row.weekRun?.id ?? null,
@@ -347,16 +348,19 @@ export function RunManageThisWeekHome() {
     return (
       <li
         key={row.seriesId}
-        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white bg-white px-4 py-3 shadow-sm"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm"
       >
         <div className="min-w-0">
           <p className="font-medium text-gray-900">{row.clubName ?? "Club"}</p>
           <p className="text-xs text-gray-600">
-            {formatTime(row.startTimeHour, row.startTimeMinute, row.startTimePeriod)} · {row.meetUpPoint}
+            {formatTime(
+              run?.startTimeHour ?? row.startTimeHour,
+              run?.startTimeMinute ?? row.startTimeMinute,
+              run?.startTimePeriod ?? row.startTimePeriod
+            )}{" "}
+            · {run?.meetUpPoint?.trim() || row.meetUpPoint}
           </p>
-          {showCity ? (
-            <p className="mt-0.5 text-xs text-gray-500">{cityLabelFor(row)}</p>
-          ) : null}
+          {!city ? <p className="mt-0.5 text-xs text-gray-500">{cityLabelFor(row)}</p> : null}
           {run ? (
             <span
               className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
@@ -371,14 +375,26 @@ export function RunManageThisWeekHome() {
             </span>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {run ? (
-            <Link
-              href={editRunHref(run.id)}
-              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50"
-            >
-              Edit
-            </Link>
+            <>
+              <Link
+                href={viewRunHref(run.id)}
+                className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50"
+              >
+                View this run
+              </Link>
+              {run.published ? null : (
+                <button
+                  type="button"
+                  disabled={publishing || publishingRunId === run.id}
+                  onClick={() => void publishRuns([run.id])}
+                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {publishingRunId === run.id ? "Publishing…" : "Publish this run"}
+                </button>
+              )}
+            </>
           ) : check.kind === "reuse_last_run" ? (
             <button
               type="button"
@@ -405,7 +421,7 @@ export function RunManageThisWeekHome() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Manage this week&apos;s runs</h1>
-        <p className="mt-1 text-gray-600">Pick a region, then a day. A city narrows the list.</p>
+        <p className="mt-1 text-gray-600">Pick a region. The week&apos;s runs are listed below. A day filters that list.</p>
       </div>
 
       <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-4">
@@ -488,7 +504,7 @@ export function RunManageThisWeekHome() {
 
       {region || clubId ? (
         <>
-          <p className="text-sm text-gray-600">2. Pick a day this week</p>
+          <p className="text-sm text-gray-600">Filter by day</p>
           <RunManageWeekStrip
             weekStart={weekStart}
             runsByDay={runsByDay}
@@ -522,21 +538,24 @@ export function RunManageThisWeekHome() {
         </div>
       ) : null}
 
-      {selectedDayYmd && (region || clubId) ? (
-        <section className="space-y-4 rounded-xl border border-sky-100 bg-sky-50/40 p-4">
+      {region || clubId ? (
+        <section className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">{selectedDayYmd}</h2>
+              <h2 className="text-lg font-semibold text-gray-900">
+                {selectedDayYmd ? selectedDayYmd : "This week"}
+              </h2>
               <p className="text-sm text-gray-600">
-                {dayChunkRows.length} slots · {dayRuns.length} runs
-                {city ? "" : " in this region"}
+                {visibleRows.length} run{visibleRows.length === 1 ? "" : "s"}
+                {selectedDayYmd ? " this day" : " this week"}
+                {city ? "" : region ? " in this region" : ""}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={publishing || publishableRunIds.length === 0}
-                onClick={() => void handlePublishAll()}
+                disabled={!selectedDayYmd || publishing || publishableRunIds.length === 0}
+                onClick={() => void publishRuns(publishableRunIds)}
                 className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
               >
                 {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -544,7 +563,7 @@ export function RunManageThisWeekHome() {
               </button>
               <button
                 type="button"
-                disabled={!region || dayRuns.length === 0}
+                disabled={!selectedDayYmd || !region || dayRuns.length === 0}
                 onClick={() => {
                   setCopiedPacket(false);
                   setLlmOpen(true);
@@ -556,7 +575,7 @@ export function RunManageThisWeekHome() {
               </button>
               <button
                 type="button"
-                disabled={allowedRunIds.length === 0}
+                disabled={!selectedDayYmd || allowedRunIds.length === 0}
                 onClick={() => setCorrectionsOpen(true)}
                 className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50"
               >
@@ -575,33 +594,44 @@ export function RunManageThisWeekHome() {
               value={dayQuery}
               onChange={(e) => setDayQuery(e.target.value)}
               placeholder="Search club, meet-up, or city…"
-              aria-label="Search this day's slots"
+              aria-label="Search this week's runs"
               className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm"
             />
           </label>
 
-          {visibleDayRows.length === 0 ? (
+          {loading ? null : visibleRows.length === 0 ? (
             <p className="text-sm text-gray-600">
-              {dayChunkRows.length === 0
-                ? "No slots on this day."
-                : "No slots match that search."}
+              {scopedRows.length === 0
+                ? selectedDayYmd
+                  ? "No runs on this day. Clear the day filter to see the rest of the week."
+                  : clubId && !region
+                    ? "No runs for this club this week."
+                    : "No runs in this region this week."
+                : "No runs match that search."}
             </p>
-          ) : multiCityDay ? (
-            <div className="space-y-2">
-              {dayCityGroups.map(([label, rows], index) => (
-                <CollapsibleSection
-                  key={`${selectedDayYmd}-${label}`}
-                  title={label}
-                  count={rows.length}
-                  defaultOpen={index === 0}
-                  forceOpen={Boolean(dayQuery.trim())}
-                >
-                  <ul className="space-y-2 px-2 pb-2">{rows.map((row) => renderDaySlot(row, false))}</ul>
-                </CollapsibleSection>
-              ))}
-            </div>
           ) : (
-            <ul className="space-y-2">{visibleDayRows.map((row) => renderDaySlot(row, !city))}</ul>
+            <div className="space-y-2">
+              {dayGroups.map(([ymd, rows], index) => {
+                const today = ymdLocal(new Date());
+                const todayListed = dayGroups.some(([day]) => day === today);
+                const openByDefault =
+                  Boolean(selectedDayYmd) ||
+                  ymd === today ||
+                  (!todayListed && index === 0) ||
+                  dayGroups.length === 1;
+                return (
+                  <CollapsibleSection
+                    key={`${ymd}-${selectedDayYmd || "week"}`}
+                    title={ymd}
+                    count={rows.length}
+                    defaultOpen={openByDefault}
+                    forceOpen={Boolean(dayQuery.trim()) || Boolean(selectedDayYmd)}
+                  >
+                    <ul className="space-y-2 px-2 pb-2">{rows.map((row) => renderRunRow(row))}</ul>
+                  </CollapsibleSection>
+                );
+              })}
+            </div>
           )}
         </section>
       ) : null}

@@ -208,6 +208,7 @@ model Athlete {
   sponsorships                sponsorships[]
   athlete_coach_profile         athlete_coach_profiles?
   athlete_coach_programs        athlete_coach_programs[]
+  coach_client_links          coach_client_athletes[]
   athlete_causes                athlete_causes[]
   athlete_charities             athlete_charities[]
 }
@@ -738,9 +739,64 @@ model Coach {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  go_fast_companies go_fast_companies @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  go_fast_companies   go_fast_companies      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  clientAthletes      coach_client_athletes[]
+  coach_presets       coach_presets[]
+  coach_owned_catalogue workout_catalogue[]
 
   @@map("coaches")
+}
+
+/// Coach ↔ Prod athlete allowlist (training prescribe gate).
+model coach_client_athletes {
+  id        String   @id @default(cuid())
+  coachId   String
+  athleteId String
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  coach   Coach   @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@unique([coachId, athleteId])
+  @@index([coachId])
+  @@index([athleteId])
+  @@map("coach_client_athletes")
+}
+
+/// Coach-owned training blueprint — parallel to athlete_presets (staff catalog stays separate).
+model coach_presets {
+  id                 String   @id @default(cuid())
+  coachId            String
+  title              String
+  description        String?
+  objectiveOfPlan    String?
+  workoutStructure   Json?
+  coachPlanOverview  Json?
+  longRunCycleWeeks  Int?
+  minWeeklyMiles     Int?
+  maxWeeklyMiles     Int?
+  baseLongRunPoolMiles  Float?
+  peakLongRunPoolMiles  Float?
+  taperLongRunPoolMiles Float?
+  longRunConfigId    String?
+  intervalsConfigId  String?
+  tempoConfigId      String?
+  easyConfigId       String?
+  sourcePresetId     String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  coach          Coach            @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  longRunConfig  long_run_config? @relation(fields: [longRunConfigId], references: [id], onDelete: SetNull)
+  intervalsConfig intervals_config? @relation(fields: [intervalsConfigId], references: [id], onDelete: SetNull)
+  tempoConfig    tempo_config?    @relation(fields: [tempoConfigId], references: [id], onDelete: SetNull)
+  easyConfig     easy_config?     @relation(fields: [easyConfigId], references: [id], onDelete: SetNull)
+  training_plans training_plans[]
+
+  @@index([coachId])
+  @@map("coach_presets")
 }
 
 /// Weekly batch analysis result OR per-workout match notification.
@@ -2808,6 +2864,7 @@ model long_run_config {
 
   positions          long_run_config_position[]
   athletePresets     athlete_presets[]
+  coachPresets       coach_presets[]
   usedByBuildPresets build_preset[] @relation("BuildLongRun")
   usedByTaperPresets taper_preset[] @relation("TaperLongRun")
   usedByPhasePresets phase_preset[] @relation("PhaseLongRun")
@@ -2845,6 +2902,7 @@ model intervals_config {
 
   positions          intervals_config_position[]
   athletePresets     athlete_presets[]
+  coachPresets       coach_presets[]
   usedByBuildPresets build_preset[] @relation("BuildIntervals")
   usedByTaperPresets taper_preset[] @relation("TaperIntervals")
   usedByPhasePresets phase_preset[] @relation("PhaseIntervals")
@@ -2879,6 +2937,7 @@ model tempo_config {
 
   positions          tempo_config_position[]
   athletePresets     athlete_presets[]
+  coachPresets       coach_presets[]
   usedByBuildPresets build_preset[] @relation("BuildTempo")
   usedByTaperPresets taper_preset[] @relation("TaperTempo")
   usedByPhasePresets phase_preset[] @relation("PhaseTempo")
@@ -2913,6 +2972,7 @@ model easy_config {
 
   positions          easy_config_position[]
   athletePresets     athlete_presets[]
+  coachPresets       coach_presets[]
   usedByBuildPresets build_preset[] @relation("BuildEasy")
   usedByTaperPresets taper_preset[] @relation("TaperEasy")
   usedByPhasePresets phase_preset[] @relation("PhaseEasy")
@@ -2954,6 +3014,8 @@ model training_plans {
   presetId             String?
   /// Athlete-owned blueprint; mutually exclusive with presetId for generation.
   athletePresetId      String?
+  /// Coach-owned blueprint when an independent coach prescribes to a client athlete.
+  coachPresetId        String?
   name                 String
   currentWeeklyMileage Int?
   /// Athlete weekly mileage target (miles); falls back at generation time
@@ -3018,6 +3080,7 @@ model training_plans {
   pace_adjustment_logs pace_adjustment_log[]
   /// Training Manage catalog preset id (no prod FK).
   athlete_preset       athlete_presets?      @relation(fields: [athletePresetId], references: [id], onDelete: SetNull)
+  coach_preset         coach_presets?        @relation(fields: [coachPresetId], references: [id], onDelete: SetNull)
   training_cohort      training_cohorts?     @relation(fields: [cohortId], references: [id], onDelete: SetNull)
   cohort_membership    training_cohort_memberships?
   public_training_plans_as_source public_training_plans[] @relation("PublicPlanSource")
@@ -3026,6 +3089,7 @@ model training_plans {
   @@index([athleteId, lifecycleStatus])
   @@index([presetId])
   @@index([athletePresetId])
+  @@index([coachPresetId])
   @@index([cohortId])
   @@index([startDay])
   @@index([publicVisibility, publicPublishedAt])
@@ -3144,6 +3208,9 @@ model workout_catalogue {
   /// Null = staff/Company catalogue. Set for athlete-authored rotation workouts (private to owner).
   ownerAthleteId               String?
   ownerAthlete                 Athlete?    @relation(fields: [ownerAthleteId], references: [id], onDelete: Cascade)
+  /// Coach-authored catalogue rows (private to coach; staff rows keep both null).
+  ownerCoachId                 String?
+  ownerCoach                   Coach?      @relation(fields: [ownerCoachId], references: [id], onDelete: Cascade)
   createdAt                    DateTime    @default(now())
   updatedAt                    DateTime    @updatedAt
   workouts                    workouts[]
@@ -3157,6 +3224,7 @@ model workout_catalogue {
 
   @@index([workoutType])
   @@index([ownerAthleteId])
+  @@index([ownerCoachId])
 }
 
 /// Prescribe-only plan day — segments live on planned_workout_segments until match spawns an instance.

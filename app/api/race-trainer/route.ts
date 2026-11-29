@@ -75,16 +75,19 @@ export async function GET(request: NextRequest) {
 /**
  * POST /api/race-trainer
  * Create a training cohort for a race.
- * Body: { raceId, presetId, name, description?, city?, state?, companyRaceId? }
+ * Body: { raceId, name, presetId?, description?, city?, state?, companyRaceId? }
+ * presetId is optional — falls back to the first training_plan_preset (coachplatform syndpush).
  */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { raceId, presetId, name, description, city, state, companyRaceId } = body;
+    const { raceId, name, description, city, state, companyRaceId } = body;
+    let presetId =
+      typeof body.presetId === "string" ? body.presetId.trim() : "";
 
-    if (!raceId || !presetId || !name?.trim()) {
+    if (!raceId || !name?.trim()) {
       return NextResponse.json(
-        { success: false, error: "raceId, presetId, and name are required" },
+        { success: false, error: "raceId and name are required" },
         { status: 400 }
       );
     }
@@ -95,6 +98,23 @@ export async function POST(request: NextRequest) {
         { success: false, error: "Race not found in registry" },
         { status: 404 }
       );
+    }
+
+    if (!presetId) {
+      const fallback = await prisma.training_plan_preset.findFirst({
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      if (!fallback) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "No training preset available — create a preset or pass presetId",
+          },
+          { status: 400 }
+        );
+      }
+      presetId = fallback.id;
     }
 
     const preset = await prisma.training_plan_preset.findUnique({ where: { id: presetId } });

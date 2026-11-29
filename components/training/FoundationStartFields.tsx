@@ -86,6 +86,10 @@ export function FoundationStartFields({
           value={longRunMiles}
           onChange={(e) => onLongRunMiles(e.target.value)}
         />
+        <p className="mt-1.5 text-xs text-gray-600">
+          Your longest run lately. We use it to see if this plan should ramp up to the first long
+          run. Leave it blank and we estimate about 30% of your current weekly miles.
+        </p>
       </div>
       {showInjuryCheckbox && onReturningFromInjury ? (
         <label className="flex items-start gap-2 text-sm text-gray-800">

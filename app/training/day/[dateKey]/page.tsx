@@ -849,7 +849,7 @@ export default function TrainingPlanDayPreviewPage() {
                 workout.segments.length === 0 &&
                 !isRaceDay && (
                 <p className="text-sm text-gray-600">
-                  No structured steps yet for this workout type. Use Change today&apos;s workout to
+                  No structured steps yet for this workout type. Use Change this workout to
                   build a new session for this day.
                 </p>
               )}

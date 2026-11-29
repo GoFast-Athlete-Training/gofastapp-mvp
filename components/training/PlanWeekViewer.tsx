@@ -238,7 +238,7 @@ export default function PlanWeekViewer({
                           onClick={() => onOpenDayReplace(w)}
                           className="text-sm font-semibold text-sky-800 hover:text-sky-950 hover:underline"
                         >
-                          Replace
+                          Change this workout
                         </button>
                       ) : null}
                     </div>

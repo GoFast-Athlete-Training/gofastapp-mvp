@@ -58,12 +58,14 @@ export default function PlanDayChangeChooser({
           onClick={openChooser}
           className="w-full rounded-xl border border-sky-200 bg-sky-50 py-2.5 text-sm font-semibold text-sky-900 hover:bg-sky-100"
         >
-          Change today&apos;s workout
+          {isCalendarToday ? "Change today's workout" : "Change this workout"}
         </button>
       ) : (
         <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-semibold text-gray-900">Change this day</p>
+            <p className="font-semibold text-gray-900">
+              {isCalendarToday ? "Change today's workout" : "Change this workout"}
+            </p>
             <button
               type="button"
               className="text-xs text-gray-600 hover:text-gray-900"

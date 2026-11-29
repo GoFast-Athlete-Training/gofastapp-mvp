@@ -70,6 +70,22 @@ export default function CoachHubPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+          <a
+            href={
+              process.env.NEXT_PUBLIC_COACH_PLATFORM_URL?.replace(/\/$/, '') ||
+              'https://coachplatform.gofastcrushgoals.com'
+            }
+            className="bg-white rounded-xl shadow-lg p-8 hover:shadow-xl transition-shadow block text-left md:col-span-2"
+          >
+            <div className="text-4xl mb-4 text-center">🏁</div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2 text-center">
+              Open Coach Platform
+            </h2>
+            <p className="text-gray-600 text-center">
+              Acquire athletes, publish your page, manage roster and training — the working desk.
+            </p>
+          </a>
+
           <Link
             href="/coach-hub/profile"
             className="bg-white rounded-xl shadow-lg p-8 hover:shadow-xl transition-shadow block text-left"

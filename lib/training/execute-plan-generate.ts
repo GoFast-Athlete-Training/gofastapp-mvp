@@ -123,9 +123,14 @@ export async function executePlanGenerate(params: {
   if (!race) {
     throw new Error("Plan must have athleteRaceId set before generation");
   }
-  if (!planRow.presetId && !planRow.athletePresetId) {
+  if (!planRow.presetId && !planRow.athletePresetId && !planRow.coachPresetId) {
     throw new Error(
       "This plan has no training blueprint linked — re-create your plan or contact support."
+    );
+  }
+  if (planRow.coachPresetId && !planRow.presetId && !planRow.athletePresetId) {
+    throw new Error(
+      "Coach blueprint generation is not available yet — Phase B will enable full generate from coach presets."
     );
   }
 
