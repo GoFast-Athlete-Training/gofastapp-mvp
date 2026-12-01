@@ -17,6 +17,7 @@ import {
   tryParsePastedWorkoutText,
 } from "@/lib/training/parse-pasted-workout";
 import { coachGenerateStandaloneWorkout } from "@/lib/training/coach-generate-standalone-workout";
+import { canonicalizeSegmentsForPersist } from "@/lib/training/segment-canonicalize";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,13 @@ export interface AiGenerateResponse {
   segments: WorkoutStep[];
   suggestedTitle: string;
   suggestedDescription: string;
+}
+
+function finalizeAiGenerateResponse(res: AiGenerateResponse): AiGenerateResponse {
+  return {
+    ...res,
+    segments: canonicalizeSegmentsForPersist(res.segments),
+  };
 }
 
 /** Allowed workout types for blob path; contract with create page. */
@@ -164,7 +172,7 @@ function normalizeOpenAIBlobResponse(parsed: unknown, sourceText: string): AiGen
     typeof obj.suggestedDescription === "string" && obj.suggestedDescription.trim()
       ? obj.suggestedDescription.trim()
       : sourceText.slice(0, 200);
-  return { segments, suggestedTitle, suggestedDescription };
+  return finalizeAiGenerateResponse({ segments, suggestedTitle, suggestedDescription });
 }
 
 function formatPaceFromSecondsPerMile(secPerMile: number): string {
@@ -414,19 +422,20 @@ export async function POST(request: NextRequest) {
         generatePrompt: generatePrompt?.trim() ?? "",
         asOfDateKey,
       });
-      return NextResponse.json(result);
+      return NextResponse.json(finalizeAiGenerateResponse(result));
     }
 
     if (hasSourceText) {
       const deterministic = tryParsePastedWorkoutText(sourceText, workoutType);
       if (deterministic) {
-        const result = parsedPasteToAiGenerateResponse(
-          deterministic,
-          athlete.fiveKPace
+        const result = finalizeAiGenerateResponse(
+          parsedPasteToAiGenerateResponse(deterministic, athlete.fiveKPace)
         );
         return NextResponse.json(result);
       }
-      const result = await parseSourceTextWithOpenAI(sourceText, workoutType);
+      const result = finalizeAiGenerateResponse(
+        await parseSourceTextWithOpenAI(sourceText, workoutType)
+      );
       return NextResponse.json(result);
     }
 
@@ -466,7 +475,7 @@ export async function POST(request: NextRequest) {
       };
     }
 
-    return NextResponse.json(result);
+    return NextResponse.json(finalizeAiGenerateResponse(result));
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "AI generate failed";
     console.error("Error in ai-generate:", error);

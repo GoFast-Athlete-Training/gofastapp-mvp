@@ -5,6 +5,7 @@ import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 import { parseOptionalWorkoutDate } from "@/lib/training/workout-date-parse";
 import { ymdFromDate } from "@/lib/training/plan-utils";
 import { segmentSnapshotDocumentFromDbRows } from "@/lib/training/workout-segment-snapshot";
+import { canonicalizeSegmentsForPersist } from "@/lib/training/segment-canonicalize";
 
 export const dynamic = "force-dynamic";
 
@@ -274,6 +275,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const canonSegments = canonicalizeSegmentsForPersist(
+      (segments as Array<Record<string, unknown>>).map((seg, index) => ({
+        stepOrder:
+          typeof seg.stepOrder === "number" && Number.isFinite(seg.stepOrder)
+            ? seg.stepOrder
+            : index + 1,
+        title: typeof seg.title === "string" ? seg.title : "Segment",
+        durationType: seg.durationType === "TIME" ? "TIME" : "DISTANCE",
+        durationValue: Number(seg.durationValue),
+        targets: Array.isArray(seg.targets)
+          ? (seg.targets as import("@/lib/training/prescription").WorkoutStep["targets"])
+          : undefined,
+        repeatCount:
+          seg.repeatCount != null && Number.isFinite(Number(seg.repeatCount))
+            ? Number(seg.repeatCount)
+            : undefined,
+        recoveryDurationType:
+          typeof seg.recoveryDurationType === "string" ? seg.recoveryDurationType : null,
+        recoveryDurationValue:
+          seg.recoveryDurationValue != null && Number.isFinite(Number(seg.recoveryDurationValue))
+            ? Number(seg.recoveryDurationValue)
+            : null,
+        notes: typeof seg.notes === "string" ? seg.notes : null,
+      }))
+    );
+
     // Create workout with segments
     const workout = await prisma.workouts.create({
       data: {
@@ -285,25 +312,18 @@ export async function POST(request: NextRequest) {
         date: scheduleDate,
         catalogueWorkoutId,
         segments: {
-          create: segments.map((seg: any, index: number) => ({
+          create: canonSegments.map((seg, index) => ({
             id: `segment_${Date.now()}_${index}_${Math.random().toString(36).substr(2, 9)}`,
-            stepOrder: seg.stepOrder || index + 1,
+            stepOrder: seg.stepOrder ?? index + 1,
             title: seg.title,
-            durationType: seg.durationType || "DISTANCE",
+            durationType: seg.durationType,
             durationValue: seg.durationValue,
-            targets: seg.targets || null, // JSON array of target objects
-            repeatCount: seg.repeatCount || null,
-            notes: seg.notes || null,
+            targets: seg.targets || null,
+            repeatCount: seg.repeatCount ?? null,
+            notes: null,
             paceTargetEncodingVersion: 2,
-            recoveryDurationType:
-              typeof seg.recoveryDurationType === "string" && seg.recoveryDurationType.trim()
-                ? seg.recoveryDurationType.trim()
-                : null,
-            recoveryDurationValue:
-              seg.recoveryDurationValue != null &&
-              Number.isFinite(Number(seg.recoveryDurationValue))
-                ? Number(seg.recoveryDurationValue)
-                : null,
+            recoveryDurationType: seg.recoveryDurationType ?? null,
+            recoveryDurationValue: seg.recoveryDurationValue ?? null,
           })),
         },
       },

@@ -1,0 +1,18 @@
+{
+  "dualRepeatTimeInput": [
+    { "stepOrder": 1, "title": "Work", "durationType": "TIME", "durationValue": 2, "repeatCount": 4 },
+    { "stepOrder": 2, "title": "Easy", "durationType": "TIME", "durationValue": 1, "repeatCount": 4 }
+  ],
+  "dualRepeatFlatOutputLength": 8,
+  "distanceCollapsedInput": [
+    {
+      "stepOrder": 1,
+      "title": "Interval",
+      "durationType": "DISTANCE",
+      "durationValue": 0.5,
+      "repeatCount": 6,
+      "recoveryDurationType": "DISTANCE",
+      "recoveryDurationValue": 0.25
+    }
+  ]
+}

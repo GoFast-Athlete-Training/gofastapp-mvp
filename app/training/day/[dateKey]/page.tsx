@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Pencil } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import AthleteAppShell from "@/components/athlete/AthleteAppShell";
@@ -214,6 +214,10 @@ export default function TrainingPlanDayPreviewPage() {
   /** Workout exists but full detail/segments failed — user can still open workout */
   const [workoutDetailError, setWorkoutDetailError] = useState<string | null>(null);
   const [workout, setWorkout] = useState<PreviewWorkout | null>(null);
+  const [titleEditing, setTitleEditing] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [titleSaving, setTitleSaving] = useState(false);
+  const [titleSaveError, setTitleSaveError] = useState<string | null>(null);
   const [athleteFiveKPace, setAthleteFiveKPace] = useState<string | null>(null);
   const [workoutProfileFiveKPace, setWorkoutProfileFiveKPace] = useState<string | null>(null);
   const [showPaceSplits, setShowPaceSplits] = useState(false);
@@ -568,6 +572,42 @@ export default function TrainingPlanDayPreviewPage() {
     if (!u) return null;
     return u.getIdToken();
   }
+
+  async function saveWorkoutTitle() {
+    const next = titleDraft.trim();
+    if (!workoutId) return;
+    if (!next) {
+      setTitleSaveError("Add a title.");
+      return;
+    }
+    if (next === title) {
+      setTitleEditing(false);
+      setTitleSaveError(null);
+      return;
+    }
+    setTitleSaving(true);
+    setTitleSaveError(null);
+    try {
+      const token = await getDayToken();
+      if (!token) throw new Error("Sign in again to rename this workout.");
+      const res = await fetch(`/api/workouts/${encodeURIComponent(workoutId)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...athleteBearerFetchHeaders(token),
+        },
+        body: JSON.stringify({ title: next }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Could not save the title");
+      setWorkout((prev) => (prev ? { ...prev, title: next } : prev));
+      setTitleEditing(false);
+    } catch (e) {
+      setTitleSaveError(e instanceof Error ? e.message : "Could not save the title");
+    } finally {
+      setTitleSaving(false);
+    }
+  }
   const isPastPlanDay = dateKey != null && dateKey < localYmd(new Date());
   const planRace = planDetail?.race_registry;
   const showRaceResultCta = Boolean(
@@ -762,7 +802,67 @@ export default function TrainingPlanDayPreviewPage() {
                   Race day
                 </p>
               ) : null}
-              <h1 className="mt-2 text-xl font-semibold text-gray-900 leading-snug">{title}</h1>
+              {titleEditing ? (
+                <div className="mt-2">
+                  <label htmlFor="day-workout-title" className="sr-only">
+                    Workout title
+                  </label>
+                  <textarea
+                    id="day-workout-title"
+                    value={titleDraft}
+                    onChange={(e) => setTitleDraft(e.target.value)}
+                    rows={3}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-base font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    autoFocus
+                  />
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void saveWorkoutTitle()}
+                      disabled={titleSaving}
+                      className="rounded-lg bg-orange-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                    >
+                      {titleSaving ? "Saving…" : "Save title"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTitleEditing(false);
+                        setTitleSaveError(null);
+                      }}
+                      disabled={titleSaving}
+                      className="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  {titleSaveError ? (
+                    <p className="mt-2 text-sm text-red-600" role="alert">
+                      {titleSaveError}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="mt-2 flex items-start gap-2">
+                  <h1 className="min-w-0 flex-1 text-xl font-semibold text-gray-900 leading-snug">
+                    {title}
+                  </h1>
+                  {workoutId ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTitleDraft(title === "Workout" ? "" : title);
+                        setTitleSaveError(null);
+                        setTitleEditing(true);
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-200"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit title
+                    </button>
+                  ) : null}
+                </div>
+              )}
               <p className="mt-1 text-sm text-gray-600">
                 Week {weekNumberDisplay} of {planDetail.totalWeeks} · {plannedDateLabel}
                 {isLogged ? (

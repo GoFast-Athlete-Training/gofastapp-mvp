@@ -6,6 +6,10 @@ import { parsedPasteToWorkoutSteps } from "@/lib/training/paste-workout-pipeline
 import { tryParsePastedWorkoutText } from "@/lib/training/parse-pasted-workout";
 import { collapseFlatSegmentsForEditor, expandSegmentsForGarminPush } from "@/lib/training/segment-summary";
 import {
+  canonicalizeSegmentsForPersist,
+  segmentsExpandedForGarminPush,
+} from "@/lib/training/segment-canonicalize";
+import {
   KM_PER_MILE,
   parsePaceToSecondsPerMile,
   secondsPerMileToSecondsPerKm,
@@ -75,6 +79,41 @@ test("assembleGarminWorkout nests work + recovery inside repeat block", () => {
   assert.equal(repeat.steps!.length, 2);
   assert.equal(repeat.steps![0]!.description, "Interval");
   assert.equal(repeat.steps![1]!.description, "Recovery");
+});
+
+test("assembleGarminWorkout nests timed work + Easy after dual-repeat canonicalize", () => {
+  const canon = canonicalizeSegmentsForPersist([
+    {
+      stepOrder: 1,
+      title: "Tempo",
+      durationType: "TIME",
+      durationValue: 2,
+      repeatCount: 4,
+    },
+    {
+      stepOrder: 2,
+      title: "Easy",
+      durationType: "TIME",
+      durationValue: 1,
+      repeatCount: 4,
+    },
+  ]);
+  const garminRows = segmentsExpandedForGarminPush(canon, "w-dual");
+  const workout = assembleGarminWorkout({
+    id: "w-dual",
+    title: "Fartlek",
+    workoutType: "Intervals",
+    segments: garminRows.map((s) => ({
+      ...s,
+      workoutId: "w-dual",
+      paceTargetEncodingVersion: 2,
+    })),
+  });
+  const repeat = workout.steps.find((st) => st.type === "WorkoutRepeatStep");
+  assert.ok(repeat);
+  assert.equal(repeat.repeatValue, 4);
+  assert.equal(repeat.steps?.length, 2);
+  assert.match(repeat.steps![1]!.description ?? "", /easy/i);
 });
 
 test("assembleGarminWorkout nests timed ON/OFF fartlek with paced recovery leg", () => {

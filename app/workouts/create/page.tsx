@@ -744,7 +744,7 @@ function CreateWorkoutPageInner() {
     const resolvedTitle =
       titleCandidate && !genericTitles.has(titleCandidate)
         ? titleCandidate
-        : descCandidate.slice(0, 80) || titleCandidate || "Workout";
+        : inferWorkoutTypeFromApiSegments(params.segments) || "Workout";
     if (params.keepExistingCopy) {
       setName((prev) => titleAfterSegmentCsvImport(prev));
     } else {

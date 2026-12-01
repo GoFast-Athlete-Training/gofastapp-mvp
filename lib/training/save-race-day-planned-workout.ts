@@ -12,6 +12,7 @@ import {
 import { planRaceScheduleContextFromPlan } from "@/lib/training/plan-race-schedule-context";
 import { utcDateOnly } from "@/lib/training/plan-utils";
 import type { WorkoutStep } from "@/lib/training/prescription";
+import { canonicalizeSegmentsForPersist } from "@/lib/training/segment-canonicalize";
 import { ensurePlannedWorkoutPrescriptionNarrative } from "@/lib/training/prescription-narrative-service";
 import { segmentSnapshotDocumentFromApiSegments } from "@/lib/training/workout-segment-snapshot";
 
@@ -174,7 +175,7 @@ export async function upsertRaceDayPlannedWorkout(params: {
   const title = params.title?.trim();
   if (!title) throw new RaceDayPlanError("Title is required");
 
-  const steps = parseStepsFromBody(params.segments);
+  const steps = canonicalizeSegmentsForPersist(parseStepsFromBody(params.segments));
   const { scheduled, gte, lte } = await loadScheduledRaceDay(params);
   const estMeters = estimatedMetersFromSteps(steps);
 

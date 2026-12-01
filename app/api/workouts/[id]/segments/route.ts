@@ -9,6 +9,10 @@ import {
   resolveWorkoutTargetForAthlete,
   type PrescribeSegmentInput,
 } from "@/lib/training/workout-or-planned-resolve";
+import {
+  canonicalizeSegmentsForPersist,
+  workoutStepsToPrescribeInput,
+} from "@/lib/training/segment-canonicalize";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -177,10 +181,14 @@ export async function PUT(request: NextRequest, ctx: Ctx) {
       );
     }
 
+    const canonical = workoutStepsToPrescribeInput(
+      canonicalizeSegmentsForPersist(normalized)
+    );
+
     const target = await replacePrescribeSegmentsForAthlete({
       id: workoutId,
       athleteId: auth.athlete.id,
-      normalized,
+      normalized: canonical,
     });
 
     if (!target) {

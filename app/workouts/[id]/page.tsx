@@ -2970,7 +2970,7 @@ export default function WorkoutDetailPage() {
                 const o = segmentOverrides[segment.id];
                 const effRepeat =
                   o?.repeatCount ?? effectiveRepeatCount(group);
-                const showRepeatStepper = !isLogged && effRepeat >= 2 && !multiStepRepeat;
+                const showRepeatStepper = !isLogged && effRepeat >= 2;
                 const { low: baseLow, high: baseHigh } = getPaceSecsFromSegment(segment);
                 const qStr = quickPaceDisplayStrings(segment, o);
                 const hasPaceTarget = baseLow != null || baseHigh != null;
@@ -3139,17 +3139,40 @@ export default function WorkoutDetailPage() {
 
                     {multiStepRepeat && group.cycleSteps ? (
                       <ul className="mb-4 space-y-2 list-none pl-0 m-0">
-                        {group.cycleSteps.map((step) => (
-                          <li
-                            key={step.id}
-                            className="rounded-lg border border-orange-100 bg-white px-3 py-2"
-                          >
-                            <p className="text-sm font-semibold text-gray-900">{step.title}</p>
-                            <p className="text-sm text-gray-600 tabular-nums">
-                              {formatSegmentDuration(step)}
-                            </p>
-                          </li>
-                        ))}
+                        {group.cycleSteps.map((step) => {
+                          const stepOverride = segmentOverrides[step.id];
+                          const mergedStep = mergedQuickEditable(step, stepOverride);
+                          return (
+                            <li
+                              key={step.id}
+                              className="rounded-lg border border-orange-100 bg-white px-3 py-2"
+                            >
+                              <p className="text-sm font-semibold text-gray-900">{step.title}</p>
+                              {!isLogged && !isEditing && step.durationType === "TIME" ? (
+                                <div className="mt-1 flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={mergedStep.durationValue}
+                                    onChange={(e) =>
+                                      patchQuickSegmentOverride(step.id, {
+                                        durationType: "TIME",
+                                        durationValue: e.target.value,
+                                      })
+                                    }
+                                    className="w-24 rounded-lg border border-gray-300 px-2 py-1.5 text-sm tabular-nums bg-white"
+                                    aria-label={`${step.title} minutes`}
+                                  />
+                                  <span className="text-xs text-gray-500">min</span>
+                                </div>
+                              ) : (
+                                <p className="text-sm text-gray-600 tabular-nums">
+                                  {formatSegmentDuration(step)}
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     ) : null}
 

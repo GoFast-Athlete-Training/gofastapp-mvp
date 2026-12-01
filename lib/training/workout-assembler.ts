@@ -3,6 +3,7 @@
  */
 
 import type { WorkoutStep } from "@/lib/training/prescription";
+import { normalizePairedRepeatCounts } from "@/lib/training/segment-canonicalize";
 import type { PacedWorkoutShape, PacedShapeStep } from "@/lib/training/workout-pace-service";
 
 function targetsFromPacedStep(step: PacedShapeStep): WorkoutStep["targets"] {
@@ -91,43 +92,7 @@ export type AiSegmentLike = {
   recoveryDurationValue?: number | null;
 };
 
-function asWorkoutStep(s: AiSegmentLike): WorkoutStep {
-  return {
-    ...s,
-    durationType: s.durationType === "TIME" ? "TIME" : "DISTANCE",
-  };
-}
-
-/** Fold AI pairs: same repeatCount on two consecutive TIME steps → flat cycle rows. */
+/** Fold dual repeatCount pairs (any matching TIME/DISTANCE leg durations) → flat cycle rows. */
 export function normalizeAiSegmentsForAssembler(segments: AiSegmentLike[]): WorkoutStep[] {
-  const steps = segments.map(asWorkoutStep);
-  const out: WorkoutStep[] = [];
-  let i = 0;
-  while (i < steps.length) {
-    const a = steps[i]!;
-    const b = steps[i + 1];
-    const repsA = a.repeatCount ?? 1;
-    const repsB = b?.repeatCount ?? 1;
-    const sameTime =
-      b &&
-      a.durationType === "TIME" &&
-      b.durationType === "TIME" &&
-      a.durationValue === b.durationValue &&
-      repsA > 1 &&
-      repsA === repsB &&
-      !a.recoveryDurationType &&
-      !b.recoveryDurationType;
-
-    if (sameTime) {
-      for (let r = 0; r < repsA; r++) {
-        out.push({ ...a, stepOrder: out.length + 1, repeatCount: 1 });
-        out.push({ ...b, stepOrder: out.length + 1, repeatCount: 1 });
-      }
-      i += 2;
-      continue;
-    }
-    out.push({ ...a, stepOrder: out.length + 1 });
-    i += 1;
-  }
-  return out;
+  return normalizePairedRepeatCounts(segments);
 }

@@ -17,7 +17,7 @@ import { dayNameToOurDow } from "@/lib/training/schedule-parser";
 import { ymdFromDate } from "@/lib/training/plan-utils";
 import { segmentSnapshotDocumentFromDbRows } from "@/lib/training/workout-segment-snapshot";
 import { materializeWorkoutForPlanDay } from "@/lib/training/workout-materializer";
-import { expandSegmentsForGarminPush } from "@/lib/training/segment-summary";
+import { segmentsExpandedForGarminPush } from "@/lib/training/segment-canonicalize";
 import { garminPushTitleForPlannedWorkout, garminTitleForWorkout } from "@/lib/training/garmin-activity-match-helpers";
 import { normalizePaceTargetEncodingVersion } from "@/lib/workout-generator/pace-calculator";
 import {
@@ -294,12 +294,18 @@ export async function pushPlannedWorkoutToGarminForAthlete(
         estimatedDistanceInMeters: planned.estimatedDistanceInMeters,
       });
 
-    const garminSegments = expandSegmentsForGarminPush(
+    const garminSegments = segmentsExpandedForGarminPush(
       planned.segments.map((seg) => ({
-        ...seg,
-        workoutId: planned!.id,
-        id: seg.id,
-      }))
+        stepOrder: seg.stepOrder,
+        title: seg.title,
+        durationType: seg.durationType,
+        durationValue: seg.durationValue,
+        targets: seg.targets,
+        repeatCount: seg.repeatCount,
+        recoveryDurationType: seg.recoveryDurationType,
+        recoveryDurationValue: seg.recoveryDurationValue,
+      })),
+      planned!.id
     );
 
     const garminWorkoutPayload = assembleGarminWorkout({
@@ -498,7 +504,19 @@ export async function pushWorkoutToGarminForAthlete(
             weekNumber: workout.weekNumber,
           });
 
-    const garminSegments = expandSegmentsForGarminPush(workout.segments);
+    const garminSegments = segmentsExpandedForGarminPush(
+      workout.segments.map((seg) => ({
+        stepOrder: seg.stepOrder,
+        title: seg.title,
+        durationType: seg.durationType,
+        durationValue: seg.durationValue,
+        targets: seg.targets,
+        repeatCount: seg.repeatCount,
+        recoveryDurationType: seg.recoveryDurationType,
+        recoveryDurationValue: seg.recoveryDurationValue,
+      })),
+      workout.id
+    );
 
     const garminWorkoutPayload = assembleGarminWorkout({
       id: workout.id,

@@ -24,6 +24,7 @@ import {
 } from "../workout-generator/pace-calculator";
 import {
   isPairRecovery,
+  isRecoveryTitle,
   normalizeStoredDistanceMiles,
 } from "@/lib/training/segment-summary";
 
@@ -172,6 +173,17 @@ export function assembleGarminWorkout(workout: Workout): GarminWorkout {
   };
 }
 
+/** Second leg of a collapsed multi-step repeat (e.g. Work 4× + Easy jog). */
+function isCollapsedCycleRecoveryLeg(work: WorkoutSegment, next: WorkoutSegment): boolean {
+  if ((work.repeatCount ?? 0) <= 1) return false;
+  if ((next.repeatCount ?? 1) > 1) return false;
+  if (work.durationType !== next.durationType) return false;
+  if (isRecoveryTitle(work.title ?? "")) return false;
+  const nt = (next.title ?? "").trim().toLowerCase();
+  if (isRecoveryTitle(next.title ?? "")) return true;
+  return nt === "easy" || nt.includes("steady") || nt.includes("jog");
+}
+
 function hasInlineRecovery(segment: WorkoutSegment): boolean {
   const t = segment.recoveryDurationType;
   if (!t || t === "NONE") return false;
@@ -215,7 +227,7 @@ function buildStepsFromSegments(segments: WorkoutSegment[]): GarminWorkoutStep[]
     const inlineRec = hasInlineRecovery(segment);
     const mergedRowRec =
       Boolean(segment.repeatCount && segment.repeatCount > 1) &&
-      Boolean(next && isPairRecovery(segment, next));
+      Boolean(next && (isPairRecovery(segment, next) || isCollapsedCycleRecoveryLeg(segment, next)));
 
     if (segment.repeatCount && segment.repeatCount > 1) {
       const recSeg = inlineRec

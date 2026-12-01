@@ -13,6 +13,7 @@ import type { PlanDaySchedule, PlanWeekSchedule } from "@/lib/training/plan-sche
 import { isStructuredPlanWeek } from "@/lib/training/plan-schedule-schema";
 import { loadAthletePlanContext } from "@/lib/training/plan-ingest-plan-context";
 import type { WorkoutStep } from "@/lib/training/prescription";
+import { canonicalizeSegmentsForPersist } from "@/lib/training/segment-canonicalize";
 import { upsertPlannedWorkoutFromIngestDay } from "@/lib/training/plan-ingest-planned-upsert";
 import { utcDateOnly } from "@/lib/training/plan-utils";
 
@@ -122,7 +123,7 @@ export async function assignBuiltWorkoutToPlanDay(params: {
     throw new AssignPlanDayError("dateKey must be YYYY-MM-DD");
   }
 
-  const steps = parseStepsFromBody(params.segments);
+  const steps = canonicalizeSegmentsForPersist(parseStepsFromBody(params.segments));
   const anchor = new Date(`${dateKey}T12:00:00.000Z`);
   const gte = new Date(anchor);
   gte.setUTCHours(0, 0, 0, 0);

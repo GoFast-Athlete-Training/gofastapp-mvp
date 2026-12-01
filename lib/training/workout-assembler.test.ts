@@ -46,8 +46,8 @@ test("normalizeAi folds paired 20x time segments", () => {
     },
   ]);
   assert.equal(normalized.length, 40);
-  assert.equal(normalized[0]!.repeatCount, 1);
-  assert.equal(normalized[1]!.repeatCount, 1);
+  assert.equal(normalized[0]!.repeatCount, undefined);
+  assert.equal(normalized[1]!.repeatCount, undefined);
 });
 
 test("buildShapeFromPaste exposes labels without paces", () => {
