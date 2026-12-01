@@ -6,7 +6,8 @@ export async function processTrainingRunReminders(now = new Date()) {
   return {
     notificationsUpserted: result.remindersSent,
     pushesSent: result.pushesSent,
-    planWorkouts: result.workoutsConsidered,
+    planWorkouts: result.plannedWorkoutsConsidered,
+    standaloneWorkouts: result.workoutsConsidered,
     scheduledRuns: 0,
     skippedNoToken: result.skippedNoToken,
     errors: result.errors,

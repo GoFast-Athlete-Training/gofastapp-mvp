@@ -4,6 +4,7 @@ import {
   type AppNotificationFeedRow,
 } from '@/lib/app-notifications/types';
 import { prisma } from '@/lib/prisma';
+import { productTodayKey } from '@/lib/plan-calendar-day';
 
 export const REMINDER_FEED_ID_PREFIX = 'reminder:';
 export const COMPLETE_FEED_ID_PREFIX = 'complete:';
@@ -44,8 +45,9 @@ export async function getAppNotificationFeed(params: {
   const take = params.take ?? 30;
   const now = new Date();
   const todayStart = startOfUtcDay(now);
+  const todayKey = productTodayKey(now);
 
-  const [reminderWorkouts, completeWorkouts] = await Promise.all([
+  const [reminderWorkouts, reminderPlanned, completeWorkouts] = await Promise.all([
     prisma.workouts.findMany({
       where: {
         athleteId: params.athleteId,
@@ -63,6 +65,26 @@ export async function getAppNotificationFeed(params: {
         appnotificationReminderSentAt: true,
         appnotificationReminderDeliveredAt: true,
         Athlete: { select: { firstName: true } },
+      },
+    }),
+    prisma.planned_workouts.findMany({
+      where: {
+        athleteId: params.athleteId,
+        appnotificationReminderSentAt: { not: null },
+        ...(params.unreadOnly ? { appnotificationReminderDeliveredAt: null } : {}),
+      },
+      orderBy: { appnotificationReminderSentAt: 'desc' },
+      take,
+      select: {
+        id: true,
+        title: true,
+        workoutType: true,
+        planDay: true,
+        estimatedDistanceInMeters: true,
+        appnotificationReminderSentAt: true,
+        appnotificationReminderDeliveredAt: true,
+        Athlete: { select: { firstName: true } },
+        workout_catalogue: { select: { name: true } },
       },
     }),
     prisma.workouts.findMany({
@@ -113,6 +135,38 @@ export async function getAppNotificationFeed(params: {
     });
   }
 
+  for (const planned of reminderPlanned) {
+    if (params.unreadOnly) {
+      if (planned.appnotificationReminderDeliveredAt != null) continue;
+      const dayKey = planned.planDay?.trim();
+      if (!dayKey || dayKey < todayKey) continue;
+    }
+
+    const workoutTitle =
+      planned.workout_catalogue?.name?.trim() || planned.title?.trim() || 'Workout';
+
+    const facts = {
+      firstName: planned.Athlete?.firstName ?? 'there',
+      workoutTitle,
+      workoutType: planned.workoutType,
+      distanceMi: formatDistanceMi(planned.estimatedDistanceInMeters),
+    };
+
+    const rendered = await renderNotificationTemplate('workout.tomorrow', facts);
+
+    rows.push({
+      id: `${REMINDER_FEED_ID_PREFIX}${planned.id}`,
+      type: templateKeyToMobileType('workout.tomorrow'),
+      title: rendered.title,
+      body: rendered.body,
+      deeplink: `/workouts/${planned.id}`,
+      readAt: planned.appnotificationReminderDeliveredAt?.toISOString() ?? null,
+      createdAt:
+        planned.appnotificationReminderSentAt?.toISOString() ?? new Date().toISOString(),
+      payload: { workoutId: planned.id, screen: 'workout', reminderKind: 'tomorrow' },
+    });
+  }
+
   for (const workout of completeWorkouts) {
     const facts = {
       firstName: workout.Athlete?.firstName ?? 'there',
@@ -144,36 +198,72 @@ export async function markAppNotificationRead(params: {
   const parsed = parseAppNotificationFeedId(params.deliveryId);
   if (!parsed) return false;
 
-  const row = await prisma.workouts.findFirst({
+  if (parsed.kind === 'complete') {
+    const row = await prisma.workouts.findFirst({
+      where: {
+        id: parsed.workoutId,
+        athleteId: params.athleteId,
+        appnotificationCompleteSentAt: { not: null },
+      },
+    });
+    if (!row) return false;
+
+    await prisma.workouts.update({
+      where: { id: parsed.workoutId },
+      data: { appnotificationCompleteDeliveredAt: new Date() },
+    });
+    return true;
+  }
+
+  const workoutReminder = await prisma.workouts.findFirst({
     where: {
       id: parsed.workoutId,
       athleteId: params.athleteId,
-      ...(parsed.kind === 'reminder'
-        ? { appnotificationReminderSentAt: { not: null } }
-        : { appnotificationCompleteSentAt: { not: null } }),
+      appnotificationReminderSentAt: { not: null },
     },
   });
-  if (!row) return false;
+  if (workoutReminder) {
+    await prisma.workouts.update({
+      where: { id: parsed.workoutId },
+      data: { appnotificationReminderDeliveredAt: new Date() },
+    });
+    return true;
+  }
 
-  await prisma.workouts.update({
+  const plannedReminder = await prisma.planned_workouts.findFirst({
+    where: {
+      id: parsed.workoutId,
+      athleteId: params.athleteId,
+      appnotificationReminderSentAt: { not: null },
+    },
+  });
+  if (!plannedReminder) return false;
+
+  await prisma.planned_workouts.update({
     where: { id: parsed.workoutId },
-    data:
-      parsed.kind === 'reminder'
-        ? { appnotificationReminderDeliveredAt: new Date() }
-        : { appnotificationCompleteDeliveredAt: new Date() },
+    data: { appnotificationReminderDeliveredAt: new Date() },
   });
   return true;
 }
 
 export async function countUnreadAppNotifications(athleteId: string): Promise<number> {
   const todayStart = startOfUtcDay(new Date());
-  const [reminderCount, completeCount] = await Promise.all([
+  const todayKey = productTodayKey();
+  const [reminderCount, plannedReminderCount, completeCount] = await Promise.all([
     prisma.workouts.count({
       where: {
         athleteId,
         appnotificationReminderSentAt: { not: null },
         appnotificationReminderDeliveredAt: null,
         date: { gte: todayStart },
+      },
+    }),
+    prisma.planned_workouts.count({
+      where: {
+        athleteId,
+        appnotificationReminderSentAt: { not: null },
+        appnotificationReminderDeliveredAt: null,
+        planDay: { gte: todayKey },
       },
     }),
     prisma.workouts.count({
@@ -184,15 +274,21 @@ export async function countUnreadAppNotifications(athleteId: string): Promise<nu
       },
     }),
   ]);
-  return reminderCount + completeCount;
+  return reminderCount + plannedReminderCount + completeCount;
 }
 
 export async function countReadAppNotificationsSince(
   athleteId: string,
   since: Date
 ): Promise<number> {
-  const [reminderCount, completeCount] = await Promise.all([
+  const [reminderCount, plannedReminderCount, completeCount] = await Promise.all([
     prisma.workouts.count({
+      where: {
+        athleteId,
+        appnotificationReminderDeliveredAt: { gte: since },
+      },
+    }),
+    prisma.planned_workouts.count({
       where: {
         athleteId,
         appnotificationReminderDeliveredAt: { gte: since },
@@ -205,5 +301,5 @@ export async function countReadAppNotificationsSince(
       },
     }),
   ]);
-  return reminderCount + completeCount;
+  return reminderCount + plannedReminderCount + completeCount;
 }

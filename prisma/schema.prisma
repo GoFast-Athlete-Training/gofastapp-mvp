@@ -3270,6 +3270,11 @@ model planned_workouts {
   iRanRole                  String?
   /// Athlete tapped No on I-ran card — stop prompting.
   iRanDeclined              Boolean             @default(false)
+  /// Expo push sent for workout.tomorrow (evening-before reminder).
+  appnotificationReminderSentAt       DateTime?
+  /// Athlete opened reminder in app inbox.
+  appnotificationReminderDeliveredAt  DateTime?
+  appnotificationReminderLastError    String?
   createdAt                 DateTime            @default(now())
   updatedAt                 DateTime            @updatedAt
   Athlete                   Athlete?            @relation(fields: [athleteId], references: [id], onDelete: Cascade)
