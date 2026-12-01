@@ -83,7 +83,7 @@ export function backLabelFromPath(path: string): string {
   if (p.startsWith("/training/day/")) return "Back to Training Hub";
   if (p === "/training" || p === "/workouts") return "Back to Train";
   if (p.startsWith("/training-setup/")) return "Back to plan setup";
-  if (p === "/build-a-run") return "Back to Build a Run";
+  if (p === "/build-a-run" || p === "/gorun") return "Back to Run";
   if (p === "/gorun" || p.startsWith("/gorun/")) return "Back to Run";
   if (p === "/training/schedule-run") return "Back to Training Hub";
   return "Back";

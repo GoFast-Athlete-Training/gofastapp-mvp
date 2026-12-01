@@ -36,13 +36,12 @@ export type PacedWorkoutShape = {
 };
 
 function bandFromSecPerMile(centerSecPerMile: number): { low: number; high: number } {
+  // paceTargetFromSecondsPerMile already returns seconds per km. Converting again
+  // turned an easy float into a pace faster than the work (e.g. 3:52–4:13/mi).
   const t = paceTargetFromSecondsPerMile(centerSecPerMile);
-  const low = t.valueLow ?? centerSecPerMile;
+  const low = t.valueLow ?? secondsPerMileToSecondsPerKm(centerSecPerMile);
   const high = t.valueHigh ?? low;
-  return {
-    low: secondsPerMileToSecondsPerKm(Math.min(low, high)),
-    high: secondsPerMileToSecondsPerKm(Math.max(low, high)),
-  };
+  return { low: Math.min(low, high), high: Math.max(low, high) };
 }
 
 function paceForLabel(

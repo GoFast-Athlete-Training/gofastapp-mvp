@@ -291,8 +291,12 @@ export default function AthleteHostedRunWizard({
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{pageTitle}</h1>
           <p className="mt-1 text-sm text-gray-600">
-            Core meetup details, optional description, route, and workout — same flow as club runs.
-            Changes save automatically; you stay here until you open the run from Run home.
+            Date, time, and meet-up for a group invite — optional route and workout. To build segments
+            only, use{" "}
+            <Link href="/workouts/create?back=/gorun" className="font-semibold text-orange-700 hover:underline">
+              Build a run
+            </Link>{" "}
+            on the Run hub first.
           </p>
         </div>
         <SaveStatusPill status={autoSaveStatus} />

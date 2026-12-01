@@ -197,6 +197,8 @@ export default function TrainingPlanDayPreviewPage() {
   const planIdFromQuery = searchParams.get("planId")?.trim() || null;
   const sourceSetup = searchParams.get("source") === "setup";
   const sourceHome = searchParams.get("source") === "home";
+  const sourceGorun = searchParams.get("source") === "gorun";
+  const sourceTodayEntry = sourceHome || sourceGorun;
   const changeMode =
     searchParams.get("change") === "1" || searchParams.get("replace") === "1";
   const changePanelRef = useRef<HTMLDivElement | null>(null);
@@ -250,12 +252,16 @@ export default function TrainingPlanDayPreviewPage() {
       ? `/training-setup/${planDetail.id}`
       : sourceHome
         ? "/athlete-home"
-        : TRAINING_HUB_BACK_PATH;
+        : sourceGorun
+          ? "/gorun"
+          : TRAINING_HUB_BACK_PATH;
   const hubBackLabel = sourceSetup
     ? "Back to plan setup"
     : sourceHome
       ? "Back to Home"
-      : "Back to Training Hub";
+      : sourceGorun
+        ? "Back to Run"
+        : "Back to Training Hub";
 
   const prevDateKey = dateKey ? shiftDateKey(dateKey, -1) : null;
   const nextDateKey = dateKey ? shiftDateKey(dateKey, 1) : null;
@@ -265,9 +271,10 @@ export default function TrainingPlanDayPreviewPage() {
     if (planIdFromQuery) parts.set("planId", planIdFromQuery);
     if (sourceSetup) parts.set("source", "setup");
     else if (sourceHome) parts.set("source", "home");
+    else if (sourceGorun) parts.set("source", "gorun");
     const s = parts.toString();
     return s ? `?${s}` : "";
-  }, [planIdFromQuery, sourceSetup, sourceHome]);
+  }, [planIdFromQuery, sourceSetup, sourceHome, sourceGorun]);
 
   const raceDayBuilderHref = useMemo(() => {
     if (!planDetail?.id || !dateKey) return null;
@@ -593,7 +600,7 @@ export default function TrainingPlanDayPreviewPage() {
   const showFindMissingGarmin =
     canMatchWorkout && showFindMissingGarminForStatus(dayStatus);
   const showTodaysWorkoutHeader =
-    (sourceHome && isActionableWorkout) || isCalendarToday;
+    (sourceTodayEntry && isActionableWorkout) || isCalendarToday;
 
   const loggedRunStatus = buildRunResultStatus({
     plannedDistanceMeters: loggedPlannedDistanceMeters,
@@ -610,7 +617,9 @@ export default function TrainingPlanDayPreviewPage() {
         ? `/training-setup/${planDetail.id}`
         : sourceHome
           ? "/athlete-home"
-          : TRAINING_HUB_BACK_PATH;
+          : sourceGorun
+            ? "/gorun"
+            : TRAINING_HUB_BACK_PATH;
     router.replace(workoutDetailPathWithBackHref(workoutId, back));
   }, [
     authReady,
@@ -619,6 +628,7 @@ export default function TrainingPlanDayPreviewPage() {
     workoutId,
     sourceSetup,
     sourceHome,
+    sourceGorun,
     planDetail,
     router,
   ]);
@@ -714,7 +724,7 @@ export default function TrainingPlanDayPreviewPage() {
 
         {dateKey && loading && (
           <p className="text-sm text-gray-500">
-            {sourceHome ? "Loading today's workout…" : "Loading plan day…"}
+            {sourceTodayEntry ? "Loading today's workout…" : "Loading plan day…"}
           </p>
         )}
 
@@ -731,7 +741,7 @@ export default function TrainingPlanDayPreviewPage() {
                 <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
                   Workout logged
                 </p>
-              ) : showTodaysWorkoutHeader && sourceHome ? (
+              ) : showTodaysWorkoutHeader && sourceTodayEntry ? (
                 <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">
                   Today&apos;s workout
                 </p>
@@ -744,7 +754,7 @@ export default function TrainingPlanDayPreviewPage() {
                   Planned in your schedule
                 </p>
               )}
-              {planDetail.name?.trim() && !(sourceHome && showTodaysWorkoutHeader) ? (
+              {planDetail.name?.trim() && !(sourceTodayEntry && showTodaysWorkoutHeader) ? (
                 <p className="mt-0.5 text-xs text-gray-600 truncate">{planDetail.name}</p>
               ) : null}
               {isRaceDay ? (
@@ -1081,7 +1091,7 @@ export default function TrainingPlanDayPreviewPage() {
                 href={hubBackHref}
                 className="block w-full text-center rounded-xl border border-gray-200 bg-white py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
               >
-                Back to Training Hub
+                {hubBackLabel}
               </Link>
             </div>
           </div>

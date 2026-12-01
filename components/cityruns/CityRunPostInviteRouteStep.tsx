@@ -185,7 +185,7 @@ export default function CityRunPostInviteRouteStep({
 
       <p className="text-xs text-gray-500">
         Manage routes anytime from{" "}
-        <Link href="/build-a-run/discover" className="font-semibold text-orange-700 hover:underline">
+        <Link href="/gorun/routes/discover" className="font-semibold text-orange-700 hover:underline">
           Discover routes
         </Link>
         .

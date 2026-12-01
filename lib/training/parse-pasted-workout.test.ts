@@ -300,6 +300,44 @@ test("parses colon bookend ranges around a single repeat", () => {
   assert.equal(parsed.segments[2]?.durationValue, 1.5);
 });
 
+const CIM_TUNEUP = `Tuesday — CIM Race Week Tune-up
+- 15 min easy warm-up
+- 10 × (2 min @ 6:55/mi + 1 min easy)
+- 10 min easy cooldown`;
+
+test("CIM tune-up keeps 6:55 work and a slower easy float", () => {
+  const parsed = tryParsePastedWorkoutText(CIM_TUNEUP, "Intervals");
+  assert.ok(parsed);
+  assert.equal(parsed.suggestedTitle, "Tuesday — CIM Race Week Tune-up");
+  const work = parsed.segments.find((s) => (s.repeatCount ?? 0) === 10);
+  assert.ok(work?.cycleSteps);
+  assert.equal(work.cycleSteps[0]?.title, "Work");
+  assert.equal(work.cycleSteps[0]?.durationValue, 2);
+  assert.equal(work.cycleSteps[1]?.title, "Easy");
+  assert.equal(work.cycleSteps[1]?.durationValue, 1);
+
+  const steps = parsedPasteToWorkoutSteps(parsed, "6:15");
+  const { warmup, mainSegments, cooldown } = apiSegmentsToSlots(steps);
+  assert.equal(warmup?.durationType, "TIME");
+  assert.equal(warmup?.durationValue, 15);
+  assert.equal(cooldown?.durationType, "TIME");
+  assert.equal(cooldown?.durationValue, 10);
+  const titles = steps.map((s) => s.title);
+  const warmAt = titles.indexOf("Warmup");
+  const workAt = titles.indexOf("Work");
+  const coolAt = titles.lastIndexOf("Cooldown");
+  assert.ok(warmAt >= 0 && workAt > warmAt && coolAt > workAt);
+  const legs = mainSegments[0]?.intervalBlock?.legs;
+  assert.equal(mainSegments[0]?.intervalBlock?.repeatCount, 10);
+  assert.ok(legs && legs.length >= 2);
+  assert.equal(formatStoredPaceAsMinPerMile(legs[0]!.paceValueLow!, 2), "6:55");
+  assert.match(legs[1]!.segmentTitle ?? "", /easy/i);
+  const easyLow = formatStoredPaceAsMinPerMile(legs[1]!.paceValueLow!, 2);
+  const easyHigh = formatStoredPaceAsMinPerMile(legs[1]!.paceValueHigh!, 2);
+  assert.equal(easyLow, "7:29");
+  assert.equal(easyHigh, "8:01");
+});
+
 test("parses 800m repeats with between-rep recovery and explicit pace band", () => {
   const note =
     "800m repeats 4 x 800m at 7:00–7:30/mile pace (3:29–3:44 per 800m), with 400m easy jog recovery between repeats";

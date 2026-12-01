@@ -64,8 +64,10 @@ export type WorkoutShape = {
 };
 
 function effortLabelFromContext(ctx: string, title: string): ShapeEffortLabel {
-  const t = `${ctx} ${title}`.toLowerCase();
-  if (/\bsteady\b/.test(t)) return "steady";
+  const source = ctx.toLowerCase();
+  const t = `${source} ${title}`.toLowerCase();
+  if (/\bsteady\b/.test(source)) return "steady";
+  if (/\beasy\b|\brecovery\b|\bjog\b/.test(source)) return "easy";
   if (/\b10\s*k\b|\b10k\b/.test(t)) return "10k";
   if (/\b5\s*k\b|\b5k\b/.test(t)) return "10k";
   if (/\bmarathon\b|\bmp\b/.test(t)) return "marathon";

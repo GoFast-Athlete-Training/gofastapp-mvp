@@ -121,7 +121,10 @@ export default function GoFastWithMeRunsPanel({
               Host a public run
             </Link>
             {' · '}
-            <Link href="/build-a-run" className="font-semibold text-gray-700 hover:underline">
+            <Link
+              href="/workouts/create?back=/profile/gofast-page"
+              className="font-semibold text-gray-700 hover:underline"
+            >
               Build a run
             </Link>
           </p>

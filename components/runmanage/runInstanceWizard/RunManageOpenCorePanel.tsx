@@ -365,7 +365,7 @@ export default function RunManageOpenCorePanel({
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Link
-                  href="/build-a-run/routes/new"
+                  href="/gorun/routes/new"
                   target="_blank"
                   className="rounded-md border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-900 hover:bg-orange-100"
                 >

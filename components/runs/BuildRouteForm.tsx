@@ -79,7 +79,7 @@ export default function BuildRouteForm({
             Create a run with this route
           </Link>
           <Link
-            href="/build-a-run/discover"
+            href="/gorun/routes/discover"
             className="inline-flex rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50"
           >
             Find a route

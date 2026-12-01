@@ -1851,13 +1851,13 @@ export default function AthleteHomePage() {
                     Open meetup →
                   </Link>
                   <p className="text-xs text-sky-900/70 mt-3 pt-3 border-t border-sky-200/80">
-                    <Link href="/build-a-run" className="font-medium hover:underline">
+                    <Link href="/gorun" className="font-medium hover:underline">
                       Go run with others →
                     </Link>
                   </p>
                 </div>
               ) : (
-                <Link href="/build-a-run" className={`${cardFindRun} ${findRunColSpanLg}`}>
+                <Link href="/gorun" className={`${cardFindRun} ${findRunColSpanLg}`}>
                   <h2 className="text-xs font-semibold uppercase tracking-wide text-sky-800 mb-2">
                     Go run with others
                   </h2>

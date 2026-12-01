@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Compass, Map, Route } from "lucide-react";
 import TopNav from "@/components/shared/TopNav";
 import AthleteSidebar from "@/components/athlete/AthleteSidebar";
+import GoRunTodayPlanCard from "@/components/runs/GoRunTodayPlanCard";
 import GoRunUpcomingRunsPanel from "@/components/runs/GoRunUpcomingRunsPanel";
 
 export default function GoRunPage() {
@@ -21,6 +22,8 @@ export default function GoRunPage() {
                 Build a run, save a route, or find a club run in your area.
               </p>
             </div>
+
+            <GoRunTodayPlanCard />
 
             <section className="grid gap-4 grid-cols-1 sm:grid-cols-3">
               <Link

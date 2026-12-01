@@ -124,10 +124,10 @@ export default function RoutesDiscoverPicker({
           Saved routes
         </label>
         <div className="flex gap-3 text-xs font-semibold shrink-0">
-          <Link href="/build-a-run/routes/new" className="text-orange-700 hover:underline">
+          <Link href="/gorun/routes/new" className="text-orange-700 hover:underline">
             Build a route
           </Link>
-          <Link href="/build-a-run/discover" className="text-orange-700 hover:underline">
+          <Link href="/gorun/routes/discover" className="text-orange-700 hover:underline">
             Discover
           </Link>
         </div>
@@ -166,7 +166,7 @@ export default function RoutesDiscoverPicker({
                 : (
                   <>
                     No saved routes yet.{' '}
-                    <Link href="/build-a-run/routes/new" className="font-semibold text-orange-700 hover:underline">
+                    <Link href="/gorun/routes/new" className="font-semibold text-orange-700 hover:underline">
                       Build a route
                     </Link>{' '}
                     first.

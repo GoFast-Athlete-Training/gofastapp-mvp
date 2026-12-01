@@ -149,7 +149,7 @@ function HostARunPageInner() {
               <AthleteHostedRunWizard
                 key={wizardKey}
                 mode="create"
-                pageTitle="Create a run"
+                pageTitle="Create meetup invite"
                 backHref="/gorun"
                 backLabel="Back to Run"
                 initialRouteId={routeIdParam}

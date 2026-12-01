@@ -50,8 +50,8 @@ function ScheduleRunPageInner() {
               Build a full CityRun
             </Link>
           ) : (
-            <Link href="/build-a-run" className="text-sky-700 font-medium hover:underline">
-              Build a run
+            <Link href="/gorun" className="text-sky-700 font-medium hover:underline">
+              Open Run hub
             </Link>
           )}
         </p>

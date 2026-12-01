@@ -258,7 +258,8 @@ function slotToPaceSplitState(slot: SlotData | null): {
 type EditingTarget =
   | { kind: "warmup" }
   | { kind: "cooldown" }
-  | { kind: "main"; index: number };
+  | { kind: "main"; index: number }
+  | { kind: "interval-leg"; index: number; legIndex: number };
 
 function catalogueCardSubtitle(item: CatalogueBrowseItem): string {
   if (item.workoutType === "Intervals") {
@@ -285,8 +286,7 @@ function CreateWorkoutPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromParam = searchParams.get("from");
-  const fromHostRun =
-    fromParam === "build-a-run" || fromParam === "host-a-run";
+  const fromHostRun = fromParam === "host-a-run";
   const hostRunBackHref = "/host-a-run";
   const raceDayMode = searchParams.get("raceDay") === "1";
   const racePlanId = searchParams.get("planId")?.trim() ?? "";
@@ -524,19 +524,27 @@ function CreateWorkoutPageInner() {
 
   useEffect(() => {
     if (!editingTarget) return;
+    const intervalLeg =
+      editingTarget.kind === "interval-leg"
+        ? mainSegments[editingTarget.index]?.intervalBlock?.legs[editingTarget.legIndex]
+        : null;
     const label =
       editingTarget.kind === "warmup"
         ? "Warmup"
         : editingTarget.kind === "cooldown"
           ? "Cooldown"
-          : `Segment ${editingTarget.index + 1}`;
+          : editingTarget.kind === "interval-leg"
+            ? `Repeat leg ${editingTarget.legIndex + 1}`
+            : `Segment ${editingTarget.index + 1}`;
     const ctx = `${label} segment`;
     const base =
       editingTarget.kind === "warmup"
         ? warmup ?? emptySlot()
         : editingTarget.kind === "cooldown"
           ? cooldown ?? emptySlot()
-          : mainSegments[editingTarget.index] ?? emptySlot();
+          : editingTarget.kind === "interval-leg"
+            ? intervalLeg ?? emptySlot()
+            : mainSegments[editingTarget.index] ?? emptySlot();
 
     let paceValueLow: number | undefined;
     if (!editingPaceLowMin.trim() && !editingPaceLowSec.trim()) {
@@ -582,7 +590,19 @@ function CreateWorkoutPageInner() {
     setSelectedCatalogueId(null);
     if (editingTarget.kind === "warmup") setWarmup(next);
     else if (editingTarget.kind === "cooldown") setCooldown(next);
-    else {
+    else if (editingTarget.kind === "interval-leg") {
+      const { index, legIndex } = editingTarget;
+      setMainSegments((prev) => {
+        const slot = prev[index];
+        if (!slot?.intervalBlock) return prev;
+        const legs = slot.intervalBlock.legs.map((leg, i) =>
+          i === legIndex ? { ...leg, paceValueLow, paceValueHigh } : leg
+        );
+        const copy = [...prev];
+        copy[index] = { ...slot, intervalBlock: { ...slot.intervalBlock, legs } };
+        return copy;
+      });
+    } else {
       setMainSegments((prev) => {
         const copy = [...prev];
         copy[editingTarget.index] = next;
@@ -1865,8 +1885,33 @@ function CreateWorkoutPageInner() {
                         key={`main-${index}`}
                         className="border border-gray-200 rounded-lg mb-4 overflow-hidden bg-white"
                       >
-                        <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide bg-orange-500 text-white">
-                          {intervalBlockHeaderLabel(slot)}
+                        <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide bg-orange-500 text-white flex items-center justify-between gap-3">
+                          <span>{intervalBlockHeaderLabel(slot)}</span>
+                          <label className="flex items-center gap-1 normal-case font-medium text-white">
+                            <span>Reps</span>
+                            <input
+                              type="number"
+                              min={1}
+                              step={1}
+                              value={block.repeatCount}
+                              onChange={(e) => {
+                                const n = parseInt(e.target.value, 10);
+                                if (!Number.isFinite(n) || n < 1) return;
+                                setSelectedCatalogueId(null);
+                                setMainSegments((prev) => {
+                                  const current = prev[index];
+                                  if (!current?.intervalBlock) return prev;
+                                  const copy = [...prev];
+                                  copy[index] = {
+                                    ...current,
+                                    intervalBlock: { ...current.intervalBlock, repeatCount: n },
+                                  };
+                                  return copy;
+                                });
+                              }}
+                              className="w-14 rounded bg-white px-2 py-0.5 text-sm text-gray-900"
+                            />
+                          </label>
                         </div>
                         <div className="p-4">
                           <p className="text-sm font-medium text-gray-900 mb-2">
@@ -1874,27 +1919,138 @@ function CreateWorkoutPageInner() {
                               ? slot.segmentTitle
                               : "Intervals"}
                           </p>
-                          <ul className="space-y-1.5 list-none pl-0 m-0">
+                          <ul className="space-y-2 list-none pl-0 m-0">
                             {block.legs.map((leg, legIdx) => {
                               const paceLine = slotLegPaceLine(leg);
+                              const isEditingLeg =
+                                editingTarget?.kind === "interval-leg" &&
+                                editingTarget.index === index &&
+                                editingTarget.legIndex === legIdx;
                               return (
-                                <li
-                                  key={legIdx}
-                                  className="text-sm text-gray-800 flex flex-wrap items-baseline gap-x-2"
-                                >
-                                  <span className="font-medium text-gray-900">
-                                    {leg.segmentTitle?.trim() ||
-                                      (legIdx === 0 ? "Work" : "Recovery")}
-                                  </span>
-                                  <span className="tabular-nums text-gray-600">
-                                    {formatSegmentDuration({
-                                      durationType: leg.durationType,
-                                      durationValue: leg.durationValue,
-                                      stepOrder: legIdx + 1,
-                                    })}
-                                  </span>
-                                  {paceLine ? (
-                                    <span className="tabular-nums text-gray-500">@ {paceLine}</span>
+                                <li key={legIdx} className="text-sm text-gray-800">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-baseline gap-x-2">
+                                      <span className="font-medium text-gray-900">
+                                        {leg.segmentTitle?.trim() ||
+                                          (legIdx === 0 ? "Work" : "Recovery")}
+                                      </span>
+                                      <span className="tabular-nums text-gray-600">
+                                        {formatSegmentDuration({
+                                          durationType: leg.durationType,
+                                          durationValue: leg.durationValue,
+                                          stepOrder: legIdx + 1,
+                                        })}
+                                      </span>
+                                      {paceLine ? (
+                                        <span className="tabular-nums text-gray-700">@ {paceLine}</span>
+                                      ) : null}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (isEditingLeg) {
+                                          setEditingTarget(null);
+                                          return;
+                                        }
+                                        setEditingTarget({
+                                          kind: "interval-leg",
+                                          index,
+                                          legIndex: legIdx,
+                                        });
+                                        const sp = slotToPaceSplitState(leg);
+                                        setEditingPaceLowMin(sp.lowMin);
+                                        setEditingPaceLowSec(sp.lowSec);
+                                        setEditingPaceHighMin(sp.highMin);
+                                        setEditingPaceHighSec(sp.highSec);
+                                      }}
+                                      className="text-sm px-3 py-1.5 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 inline-flex items-center gap-1"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                      {isEditingLeg ? "Done" : "Edit"}
+                                    </button>
+                                  </div>
+                                  {isEditingLeg ? (
+                                    <div className="mt-3 pt-3 border-t border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                      <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                          Label
+                                        </label>
+                                        <input
+                                          value={leg.segmentTitle ?? ""}
+                                          onChange={(e) => {
+                                            const segmentTitle = e.target.value;
+                                            setSelectedCatalogueId(null);
+                                            setMainSegments((prev) => {
+                                              const current = prev[index];
+                                              if (!current?.intervalBlock) return prev;
+                                              const legs = current.intervalBlock.legs.map((row, i) =>
+                                                i === legIdx ? { ...row, segmentTitle } : row
+                                              );
+                                              const copy = [...prev];
+                                              copy[index] = {
+                                                ...current,
+                                                intervalBlock: { ...current.intervalBlock, legs },
+                                              };
+                                              return copy;
+                                            });
+                                          }}
+                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                          Minutes
+                                        </label>
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          step={1}
+                                          value={leg.durationValue ?? ""}
+                                          onChange={(e) => {
+                                            const durationValue = parseFloat(e.target.value) || 0;
+                                            setSelectedCatalogueId(null);
+                                            setMainSegments((prev) => {
+                                              const current = prev[index];
+                                              if (!current?.intervalBlock) return prev;
+                                              const legs = current.intervalBlock.legs.map((row, i) =>
+                                                i === legIdx
+                                                  ? { ...row, durationType: "TIME" as const, durationValue }
+                                                  : row
+                                              );
+                                              const copy = [...prev];
+                                              copy[index] = {
+                                                ...current,
+                                                intervalBlock: { ...current.intervalBlock, legs },
+                                              };
+                                              return copy;
+                                            });
+                                          }}
+                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        />
+                                      </div>
+                                      <div>
+                                        <span className="text-xs font-semibold uppercase text-gray-500 block mb-1">
+                                          Pace low
+                                        </span>
+                                        <PaceMiSplitEditor
+                                          minValue={editingPaceLowMin}
+                                          secValue={editingPaceLowSec}
+                                          onMinChange={setEditingPaceLowMin}
+                                          onSecChange={setEditingPaceLowSec}
+                                        />
+                                      </div>
+                                      <div>
+                                        <span className="text-xs font-semibold uppercase text-gray-500 block mb-1">
+                                          Pace high
+                                        </span>
+                                        <PaceMiSplitEditor
+                                          minValue={editingPaceHighMin}
+                                          secValue={editingPaceHighSec}
+                                          onMinChange={setEditingPaceHighMin}
+                                          onSecChange={setEditingPaceHighSec}
+                                        />
+                                      </div>
+                                    </div>
                                   ) : null}
                                 </li>
                               );

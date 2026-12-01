@@ -367,6 +367,32 @@ function tryParseCoachStructuredNote(text: string): ParsedPasteWorkout | null {
   return { segments, suggestedTitle, suggestedDescription: summary };
 }
 
+/**
+ * Split `2 min @ 6:55/mi + 1 min easy` on + or comma, and `1' @ 10K / 1' steady` on a
+ * spaced slash. Do not split the `/` in `6:55/mi`.
+ */
+function splitCycleInnerLegs(inner: string): string[] {
+  return inner
+    .split(/\s*(?:,|\+|(?<=\s)\/(?=\s))\s*/)
+    .map((leg) => leg.trim())
+    .filter(Boolean);
+}
+
+/** First line when it names the session, e.g. `Tuesday — CIM Race Week Tune-up`. */
+function leadingWorkoutTitle(text: string): string | null {
+  const first = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find(Boolean);
+  if (!first) return null;
+  const line = first.replace(/^[-*•]\s*/, "").replace(/\*\*/g, "").trim();
+  if (!line || line.length > 90) return null;
+  if (/^\d/.test(line)) return null;
+  if (/\d+\s*[x×]/i.test(line)) return null;
+  if (/\b(?:warm[\s-]?ups?|cool[\s-]?downs?)\b/i.test(line)) return null;
+  return line;
+}
+
 /** `20 × (1' @ 10K / 1' steady)` or `8x (3 min ON at 7:25, 3 min OFF at 8:25)` */
 function tryParseTimeCycleRepeatBlock(text: string): ParsedPasteWorkout | null {
   const m = text.match(/(\d+)\s*[x×]\s*\(\s*([^)]+)\)/i);
@@ -375,7 +401,7 @@ function tryParseTimeCycleRepeatBlock(text: string): ParsedPasteWorkout | null {
   const inner = m[2] ?? "";
   if (!Number.isFinite(repeatCount) || repeatCount < 1) return null;
 
-  const legs = inner.split(/\s*[,/]\s*/).filter(Boolean);
+  const legs = splitCycleInnerLegs(inner);
   if (legs.length < 2) return null;
 
   const cycleSteps: ParsedPasteSegment[] = [];
@@ -386,9 +412,7 @@ function tryParseTimeCycleRepeatBlock(text: string): ParsedPasteWorkout | null {
     cycleSteps.push(parsed);
   }
 
-  const bookends = scanBookendSegments(text).map((b) => b.segment);
-  const segments: ParsedPasteSegment[] = [...bookends];
-  segments.push({
+  const workSegment: ParsedPasteSegment = {
     title: "Intervals",
     durationType: "TIME",
     durationValue: cycleSteps[0]!.durationValue,
@@ -396,10 +420,23 @@ function tryParseTimeCycleRepeatBlock(text: string): ParsedPasteWorkout | null {
     cycleSteps,
     paceOffsetSecPerMile: cycleSteps[0]!.paceOffsetSecPerMile,
     effortContext: inner,
-  });
+  };
+  const segments = [
+    ...scanBookendSegments(text).map((b) => ({ index: b.index, segment: b.segment })),
+    { index: m.index, segment: workSegment },
+  ]
+    .sort((a, b) => a.index - b.index)
+    .map((piece) => piece.segment);
 
-  const summary = text.replace(/\s+/g, " ").slice(0, 160);
-  const title = /\bfartlek\b/i.test(text) ? "Fartlek" : "Track intervals";
+  const heading = leadingWorkoutTitle(text);
+  const title =
+    heading ?? (/\bfartlek\b/i.test(text) ? "Fartlek" : "Track intervals");
+  const summary = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && line.replace(/\*\*/g, "").trim() !== heading)
+    .join(" ")
+    .slice(0, 160);
 
   return { segments, suggestedTitle: title, suggestedDescription: summary };
 }
@@ -410,10 +447,13 @@ function titleForSegment(
   offset: number | null
 ): string {
   const t = context.toLowerCase();
+  if (/\beasy\b|\brecovery\b|\bjog\b/.test(t)) return "Easy";
+  if (/\bsteady\b/.test(t)) return "Steady";
   if (/\btempo\b|\bthreshold\b/.test(t)) return "Tempo";
-  if (/\b5\s*k\b|\b5k\b/.test(t)) return "Intervals";
-  if (durationType === "TIME") return "Tempo";
+  if (/\b5\s*k\b|\b5k\b|\b10\s*k\b|\b10k\b/.test(t)) return "Intervals";
   if (offset === -10 || /\binterval\b|\bspeed\b/.test(t)) return "Intervals";
+  if (/\d{1,2}:\d{2}/.test(t)) return "Work";
+  if (durationType === "TIME") return "Tempo";
   return "Work";
 }
 

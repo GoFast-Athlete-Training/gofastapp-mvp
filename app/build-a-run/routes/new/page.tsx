@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+/** Legacy URL — use Run hub route builder. */
 export default function BuildARunRoutesNewRedirectPage() {
-  redirect("/host-a-run");
+  redirect("/gorun/routes/new");
 }
