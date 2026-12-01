@@ -423,7 +423,7 @@ function tryParseTimeCycleRepeatBlock(text: string): ParsedPasteWorkout | null {
   };
   const segments = [
     ...scanBookendSegments(text).map((b) => ({ index: b.index, segment: b.segment })),
-    { index: m.index, segment: workSegment },
+    { index: m.index ?? 0, segment: workSegment },
   ]
     .sort((a, b) => a.index - b.index)
     .map((piece) => piece.segment);
