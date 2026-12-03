@@ -26,6 +26,16 @@ Cooldown,DISTANCE,1.5,9:00,`;
   assert.equal(slots.mainSegments[0]?.recoveryDurationValue, 0.5);
 });
 
+test("CSV recoveryMeters column converts to miles on work row", () => {
+  const csv = `title,durationType,durationValue,paceMin,paceMax,repeatCount,recoveryDurationType,recoveryDurationValue,recoveryMeters
+Work,DISTANCE,0.24855,6:15,6:25,10,DISTANCE,,100`;
+  const parsed = parseWorkoutSegmentsCsv(csv);
+  assert.equal(parsed.error, undefined);
+  assert.equal(parsed.steps[0]?.repeatCount, 10);
+  assert.equal(parsed.steps[0]?.recoveryDurationType, "DISTANCE");
+  assert.ok(Math.abs((parsed.steps[0]?.recoveryDurationValue ?? 0) - 100 / 1609.34) < 0.0001);
+});
+
 test("CSV recovery columns on the work row become recovery between reps", () => {
   const csv = `title,durationType,durationValue,pace,repeatCount,recoveryDurationType,recoveryDurationValue
 Warmup,DISTANCE,2,8:30,,,,

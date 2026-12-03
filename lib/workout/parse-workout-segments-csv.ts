@@ -4,10 +4,10 @@ import {
 } from "@/lib/workout-generator/pace-calculator";
 import type { WorkoutStep } from "@/lib/training/prescription";
 
-export const WORKOUT_SEGMENT_CSV_TEMPLATE = `title,durationType,durationValue,paceMin,paceMax,repeatCount,recoveryDurationType,recoveryDurationValue
-Warmup,DISTANCE,2,8:30,8:49,,,
-Work,DISTANCE,5,6:50,7:00,3,DISTANCE,0.5
-Cooldown,DISTANCE,1.5,9:00,9:10,,,
+export const WORKOUT_SEGMENT_CSV_TEMPLATE = `title,durationType,durationValue,paceMin,paceMax,repeatCount,recoveryDurationType,recoveryDurationValue,recoveryMeters
+Warmup,DISTANCE,2,8:30,8:49,,,,
+Work,DISTANCE,0.24855,6:50,7:00,10,DISTANCE,,100
+Cooldown,DISTANCE,1.5,9:00,9:10,,,,
 `;
 
 function parseCsvLine(line: string): string[] {
@@ -63,6 +63,7 @@ export function parseWorkoutSegmentsCsv(text: string): { steps: WorkoutStep[]; e
   const recoveryValueIdx = header.findIndex(
     (h) => h === "recoverydurationvalue" || h === "recoveryvalue"
   );
+  const recoveryMetersIdx = header.indexOf("recoverymeters");
   if (titleIdx < 0 || typeIdx < 0 || valueIdx < 0) {
     return {
       steps: [],
@@ -87,9 +88,18 @@ export function parseWorkoutSegmentsCsv(text: string): { steps: WorkoutStep[]; e
       recoveryTypeIdx >= 0 ? (cols[recoveryTypeIdx] ?? "").trim().toUpperCase() : "";
     const recoveryValueRaw =
       recoveryValueIdx >= 0 ? (cols[recoveryValueIdx] ?? "").trim() : "";
+    const recoveryMetersRaw =
+      recoveryMetersIdx >= 0 ? (cols[recoveryMetersIdx] ?? "").trim() : "";
     let recoveryDurationType: "DISTANCE" | "TIME" | null = null;
     let recoveryDurationValue: number | null = null;
-    if (recoveryTypeRaw || recoveryValueRaw) {
+    if (recoveryMetersRaw) {
+      const meters = parseFloat(recoveryMetersRaw);
+      if (!Number.isFinite(meters) || meters <= 0) {
+        return { steps: [], error: `Row ${i + 1}: recoveryMeters must be a positive number.` };
+      }
+      recoveryDurationType = "DISTANCE";
+      recoveryDurationValue = Math.round((meters / 1609.34) * 100000) / 100000;
+    } else if (recoveryTypeRaw || recoveryValueRaw) {
       if (recoveryTypeRaw !== "DISTANCE" && recoveryTypeRaw !== "TIME") {
         return {
           steps: [],

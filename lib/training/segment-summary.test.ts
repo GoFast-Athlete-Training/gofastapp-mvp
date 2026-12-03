@@ -81,6 +81,26 @@ test("collapses multi-step tempo block with rest between repeats", () => {
   assert.equal(groups[2]!.work.title, "Cooldown");
 });
 
+test("formatBetweenRepeatsRecoveryLabel shows inline recovery on work segment", () => {
+  const M400 = 400 / 1609.34;
+  const M100 = 100 / 1609.34;
+  const groups = groupSegmentsInDisplayOrder([
+    {
+      stepOrder: 1,
+      title: "Intervals",
+      durationType: "DISTANCE" as const,
+      durationValue: M400,
+      repeatCount: 10,
+      recoveryDurationType: "DISTANCE",
+      recoveryDurationValue: M100,
+    },
+  ]);
+  assert.equal(groups.length, 1);
+  const label = formatBetweenRepeatsRecoveryLabel(groups[0]!);
+  assert.ok(label);
+  assert.match(label!, /100m/);
+});
+
 test("collapses Runna-style multi-step repeat with trailing rest", () => {
   const segments = [
     seg(1, "Warm-Up", 1),

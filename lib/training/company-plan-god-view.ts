@@ -26,6 +26,8 @@ export type CompanyPlanGodDay = {
   garminWorkoutId: number | null;
   garminScheduleId: number | null;
   workoutCompleted: boolean;
+  workoutId: string | null;
+  garminDetailActivityId: string | null;
 };
 
 export type CompanyPlanGodWeek = {
@@ -82,9 +84,29 @@ export async function loadCompanyPlanGodWeeks(plan: {
       garminWorkoutId: true,
       garminScheduleId: true,
       workoutCompleted: true,
+      workoutId: true,
       segments: { orderBy: { stepOrder: "asc" }, select: { title: true } },
     },
   });
+
+  const stampedWorkoutIds = planned
+    .map((r) => r.workoutId)
+    .filter((id): id is string => Boolean(id));
+  const executionByWorkoutId = new Map<
+    string,
+    { garminDetailActivityId: string | null }
+  >();
+  if (stampedWorkoutIds.length > 0) {
+    const execRows = await prisma.workouts.findMany({
+      where: { id: { in: stampedWorkoutIds } },
+      select: { id: true, garminDetailActivityId: true },
+    });
+    for (const w of execRows) {
+      executionByWorkoutId.set(w.id, {
+        garminDetailActivityId: w.garminDetailActivityId,
+      });
+    }
+  }
 
   const catalogueIds = new Set<string>();
   for (const week of plan.planSchedule) {
@@ -151,6 +173,10 @@ export async function loadCompanyPlanGodWeeks(plan: {
         garminWorkoutId: row?.garminWorkoutId ?? null,
         garminScheduleId: row?.garminScheduleId ?? null,
         workoutCompleted: row?.workoutCompleted ?? false,
+        workoutId: row?.workoutId ?? null,
+        garminDetailActivityId: row?.workoutId
+          ? (executionByWorkoutId.get(row.workoutId)?.garminDetailActivityId ?? null)
+          : null,
       };
     });
     weeks.push({ weekNumber: week.weekNumber, phase, days });

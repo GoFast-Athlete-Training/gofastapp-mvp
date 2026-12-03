@@ -498,8 +498,27 @@ export function formatGroupedSegmentDuration(group: SegmentDisplayGroup): string
 /** Recovery line for between-repetition rest on a repeat block. */
 export function formatBetweenRepeatsRecoveryLabel(group: SegmentDisplayGroup): string | null {
   const rec = group.betweenRepeatsRecovery;
-  if (!rec) return null;
-  return `Between repeats: ${formatSegmentDuration(rec)}`;
+  if (rec) return `Between repeats: ${formatSegmentDuration(rec)}`;
+  const work = group.work;
+  const reps = effectiveRepeatCount(group);
+  if (
+    reps > 1 &&
+    work.recoveryDurationType &&
+    work.recoveryDurationValue != null &&
+    work.recoveryDurationValue > 0
+  ) {
+    return `Between repeats: ${formatSegmentDuration({
+      stepOrder: work.stepOrder,
+      durationType: work.recoveryDurationType === "TIME" ? "TIME" : "DISTANCE",
+      durationValue: work.recoveryDurationValue,
+      repeatCount: null,
+      title: "Recovery",
+    })}`;
+  }
+  if (group.recovery) {
+    return `Between repeats: ${formatSegmentDuration(group.recovery)}`;
+  }
+  return null;
 }
 
 /**

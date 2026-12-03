@@ -22,6 +22,25 @@ const MODIFIED_FARTLEK_NOTE = `**Workout Name:** Modified Fartlek – 3 Minutes 
 
 **Cool-Down:** 1–2 miles easy`;
 
+test("apiSegmentsToSlots maps repeatCount and inline recovery from API rows", () => {
+  const M400 = 400 / 1609.34;
+  const M100 = 100 / 1609.34;
+  const slots = apiSegmentsToSlots([
+    {
+      stepOrder: 1,
+      title: "Intervals",
+      durationType: "DISTANCE",
+      durationValue: M400,
+      repeatCount: 10,
+      recoveryDurationType: "DISTANCE",
+      recoveryDurationValue: M100,
+    },
+  ]);
+  assert.equal(slots.mainSegments.length, 1);
+  assert.equal(slots.mainSegments[0]?.repeatCount, 10);
+  assert.equal(slots.mainSegments[0]?.recoveryDurationValue, M100);
+});
+
 test("apiSegmentsToSlots groups timed ON/OFF fartlek as one interval block", () => {
   const parsed = tryParsePastedWorkoutText(MODIFIED_FARTLEK_NOTE, "Intervals");
   assert.ok(parsed);

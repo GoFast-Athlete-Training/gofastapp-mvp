@@ -393,6 +393,136 @@ function leadingWorkoutTitle(text: string): string | null {
   return line;
 }
 
+/** `400m @ 10K pace` or `100m active recovery` inside a parenthesized block. */
+function parseDistanceCycleLeg(leg: string): ParsedPasteSegment | null {
+  const trimmed = leg.trim();
+  const distM = trimmed.match(/^(\d+(?:\.\d+)?)\s*(m\b|meter|meters|mi\b|mile|miles|km\b)/i);
+  if (!distM) return null;
+  const amount = parseFloat(distM[1]!);
+  const miles = distanceTokenToMiles(amount, distM[2]!);
+  if (miles == null) return null;
+  const offset = effortTextToPaceOffsetSecPerMile(trimmed);
+  const isRest = /\brecovery\b|\bactive\b|\beasy\b|\bjog\b|\bfloat\b/i.test(trimmed);
+  const title = isRest ? "Recovery" : titleForSegment("DISTANCE", trimmed, offset);
+  return {
+    title,
+    durationType: "DISTANCE",
+    durationValue: miles,
+    paceOffsetSecPerMile: isRest ? 90 : offset,
+    effortContext: trimmed,
+  };
+}
+
+function repeatCountFromCountToken(countPart: string): number | null {
+  const trimmed = countPart.trim();
+  const range = trimmed.match(/(\d+)\s*[-–—]\s*(\d+)/);
+  if (range) {
+    const a = parseInt(range[1]!, 10);
+    const b = parseInt(range[2]!, 10);
+    if (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b >= a) {
+      return Math.round((a + b) / 2);
+    }
+  }
+  const n = parseInt(trimmed, 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * `10–14 x (400m @ 10K pace + 100m active recovery)` — distance legs in parens, not time.
+ */
+function tryParseDistanceCycleRepeatBlock(text: string): ParsedPasteWorkout | null {
+  const re =
+    /(?:^|[\n\r]|[•\-]\s*)(\d+(?:\s*[-–—]\s*\d+)?)\s*[x×]\s*\(\s*([^)]+)\)/gi;
+  let chosen: { index: number; repeatCount: number; inner: string } | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const inner = m[2] ?? "";
+    if (!/\d+\s*m\b/i.test(inner)) continue;
+    const repeatCount = repeatCountFromCountToken(m[1] ?? "");
+    if (repeatCount == null) continue;
+    const legs = splitCycleInnerLegs(inner);
+    if (legs.length < 2) continue;
+    if (!legs.every((leg) => parseDistanceCycleLeg(leg))) continue;
+    chosen = { index: m.index, repeatCount, inner };
+    break;
+  }
+  if (!chosen) return null;
+
+  const cycleSteps: ParsedPasteSegment[] = [];
+  for (const leg of splitCycleInnerLegs(chosen.inner)) {
+    const parsed = parseDistanceCycleLeg(leg);
+    if (!parsed) return null;
+    cycleSteps.push(parsed);
+  }
+
+  const workSegment: ParsedPasteSegment = {
+    title: "Intervals",
+    durationType: "DISTANCE",
+    durationValue: cycleSteps[0]!.durationValue,
+    repeatCount: chosen.repeatCount,
+    cycleSteps,
+    paceOffsetSecPerMile: cycleSteps[0]!.paceOffsetSecPerMile,
+    effortContext: chosen.inner,
+  };
+
+  const segments = [
+    ...scanBookendSegments(text).map((b) => ({ index: b.index, segment: b.segment })),
+    { index: chosen.index, segment: workSegment },
+  ]
+    .sort((a, b) => a.index - b.index)
+    .map((piece) => piece.segment);
+
+  const heading = leadingWorkoutTitle(text);
+  const title = heading ?? "Track intervals";
+  const summary = text.replace(/\s+/g, " ").slice(0, 160);
+  return { segments, suggestedTitle: title, suggestedDescription: summary };
+}
+
+/** `400s (10-14 at 10k pace) with 100m active` */
+function tryParseDistanceShorthandRepeat(text: string): ParsedPasteWorkout | null {
+  const head = text.match(
+    /\b(200|300|400|600|800|1000|1200|1600)s\b(?:\s*\(([^)]+)\))?/i
+  );
+  if (!head) return null;
+  const meters = parseInt(head[1]!, 10);
+  const miles = metersToMiles(meters);
+  const paren = head[2] ?? "";
+  const effortCtx = paren || text;
+  let repeatCount = 1;
+  const inParen = paren.match(/(\d+)\s*[-–—]\s*(\d+)/);
+  const inText = text.match(/(\d+)\s*[-–—]\s*(\d+)\s+at/i);
+  const range = inParen ?? inText;
+  if (range) {
+    repeatCount = Math.round((parseInt(range[1]!, 10) + parseInt(range[2]!, 10)) / 2);
+  } else {
+    const single = text.match(/(?:^|\s)(\d+)\s*[x×]\s*/i);
+    if (single) repeatCount = parseInt(single[1]!, 10);
+  }
+  if (!Number.isFinite(repeatCount) || repeatCount < 1) repeatCount = 8;
+
+  const offset = effortTextToPaceOffsetSecPerMile(effortCtx);
+  const recovery = parseBetweenRepRecoveryFromText(text);
+  const bookends = scanBookendSegments(text).map((b) => b.segment);
+
+  const main: ParsedPasteSegment = {
+    title: "Intervals",
+    durationType: "DISTANCE",
+    durationValue: miles,
+    repeatCount: repeatCount > 1 ? repeatCount : undefined,
+    paceOffsetSecPerMile: offset,
+    recoveryDurationType: recovery?.recoveryDurationType ?? null,
+    recoveryDurationValue: recovery?.recoveryDurationValue ?? null,
+    effortContext: head[0],
+  };
+
+  const segments = [...bookends, main];
+  return {
+    segments,
+    suggestedTitle: "Track intervals",
+    suggestedDescription: text.replace(/\s+/g, " ").slice(0, 160),
+  };
+}
+
 /** `20 × (1' @ 10K / 1' steady)` or `8x (3 min ON at 7:25, 3 min OFF at 8:25)` */
 function tryParseTimeCycleRepeatBlock(text: string): ParsedPasteWorkout | null {
   const m = text.match(/(\d+)\s*[x×]\s*\(\s*([^)]+)\)/i);
@@ -478,9 +608,33 @@ function scanPrescriptionMatches(text: string): ScanMatch[] {
     });
   }
 
+  const rangeDistRe =
+    /(\d+)\s*[-–—]\s*(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*-?\s*(k\b|m\b|meter|meters|mi\b|mile|miles|km\b)?(?!\s*-?\s*(?:min(?:ute)?s?)\b)/gi;
+  while ((m = rangeDistRe.exec(text)) !== null) {
+    const a = parseInt(m[1], 10);
+    const b = parseInt(m[2], 10);
+    const repeatCount = Math.round((a + b) / 2);
+    const amount = parseFloat(m[3]!);
+    const unitRaw = m[4];
+    if (!Number.isFinite(repeatCount) || repeatCount < 1 || !Number.isFinite(amount) || amount <= 0) {
+      continue;
+    }
+    const effortContext = localEffortContext(text, m.index, m[0].length);
+    const miles = inferRepDistanceMiles(amount, unitRaw, effortContext);
+    if (miles == null) continue;
+    matches.push({
+      index: m.index,
+      durationType: "DISTANCE",
+      repeatCount,
+      durationValue: miles,
+      effortContext,
+    });
+  }
+
   const distRe =
     /(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*-?\s*(k\b|m\b|meter|meters|mi\b|mile|miles|km\b)?(?!\s*-?\s*(?:min(?:ute)?s?)\b)/gi;
   while ((m = distRe.exec(text)) !== null) {
+    if (matches.some((hit) => Math.abs(hit.index - m!.index) < 4)) continue;
     const repeatCount = parseInt(m[1], 10);
     const amount = parseFloat(m[2]);
     const unitRaw = m[3];
@@ -883,6 +1037,12 @@ export function tryParsePastedWorkoutText(
 
   const structured = tryParseCoachStructuredNote(text);
   if (structured) return structured;
+
+  const distanceShorthand = tryParseDistanceShorthandRepeat(text);
+  if (distanceShorthand) return distanceShorthand;
+
+  const distanceCycle = tryParseDistanceCycleRepeatBlock(text);
+  if (distanceCycle) return distanceCycle;
 
   const timeCycle = tryParseTimeCycleRepeatBlock(text);
   if (timeCycle) return timeCycle;

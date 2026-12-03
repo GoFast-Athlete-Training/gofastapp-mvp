@@ -12,6 +12,7 @@ import {
   parseWorkoutSegmentsCsv,
 } from "@/lib/workout/parse-workout-segments-csv";
 import { workoutDetailPathWithBackHref } from "@/lib/training/workout-nav-query";
+import WorkoutCreateTypeField from "@/components/workouts/WorkoutCreateTypeField";
 
 export type CreateEntryPath = "ai" | "built" | "catalogue" | "paste" | null;
 
@@ -227,20 +228,7 @@ export default function WorkoutCreateEntry(props: Props) {
         <p className="text-sm text-gray-600 mb-3">
           Uses your threshold pace, 5K baseline, and recent runs.
         </p>
-        <div className="mb-3 max-w-xs">
-          <label className="block text-sm font-medium text-gray-700 mb-1">Workout type</label>
-          <select
-            value={workoutType}
-            onChange={(e) => onWorkoutTypeChange(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-orange-500"
-          >
-            {TYPE_CHIPS.filter((t) => t !== "Race").map((t) => (
-              <option key={t} value={t}>
-                {t === "LongRun" ? "Long run" : t}
-              </option>
-            ))}
-          </select>
-        </div>
+        <WorkoutCreateTypeField workoutType={workoutType} onWorkoutTypeChange={onWorkoutTypeChange} />
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Get me a workout that…
         </label>
@@ -452,9 +440,10 @@ export default function WorkoutCreateEntry(props: Props) {
     <div className="mb-8">
       {backToFork}
       <h2 className="text-lg font-semibold text-gray-900 mb-2">Your own training</h2>
+      <WorkoutCreateTypeField workoutType={workoutType} onWorkoutTypeChange={onWorkoutTypeChange} />
       <p className="text-sm text-gray-600 mb-3">
-        Paste from a coach or upload a CSV. We read the shape and your paces — no AI on this path unless
-        parsing fails.
+        Paste from a coach or upload a CSV. Simple notes parse instantly; harder structure uses AI to match
+        repeats and recovery to your paces.
       </p>
       <textarea
         value={sourceText}
@@ -479,7 +468,7 @@ export default function WorkoutCreateEntry(props: Props) {
           className="mt-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium disabled:opacity-50 flex items-center gap-2"
         >
           <FileText className="w-4 h-4" />
-          {deriving ? "Parsing…" : "Build from paste"}
+          {deriving ? "Building…" : "Build from paste"}
         </button>
       )}
 
@@ -489,7 +478,8 @@ export default function WorkoutCreateEntry(props: Props) {
           Upload CSV
         </h3>
         <p className="text-xs text-gray-600 mb-2">
-          Columns: title, durationType (DISTANCE or TIME), durationValue, paceMin and paceMax (M:SS), optional repeatCount, recoveryDurationType, recoveryDurationValue.
+          Columns: title, durationType (DISTANCE or TIME), durationValue (miles or minutes), paceMin and
+          paceMax (M:SS), repeatCount, recoveryDurationType, recoveryDurationValue (miles) or recoveryMeters.
         </p>
         <a
           href={`data:text/csv;charset=utf-8,${encodeURIComponent(WORKOUT_SEGMENT_CSV_TEMPLATE)}`}

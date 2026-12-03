@@ -17,7 +17,11 @@ import {
   tryParsePastedWorkoutText,
 } from "@/lib/training/parse-pasted-workout";
 import { coachGenerateStandaloneWorkout } from "@/lib/training/coach-generate-standalone-workout";
-import { canonicalizeSegmentsForPersist } from "@/lib/training/segment-canonicalize";
+import {
+  canonicalizeSegmentsForPersist,
+  normalizePairedRepeatCounts,
+} from "@/lib/training/segment-canonicalize";
+import { repairRepeatsFromSourceText } from "@/lib/training/repeat-aware-paste-repair";
 
 export const dynamic = "force-dynamic";
 
@@ -336,9 +340,22 @@ Rules:
 - Distance vs time: For outdoor road/track runs, use durationType "DISTANCE" and durationValue in miles whenever the user gives miles or km (convert km to miles). Use "TIME" with minutes only when they specify duration without distance (e.g. "90 minutes easy"). Do not put minutes into durationValue when the segment is meant to be miles.
 - Default (non-tabular): If the user does NOT explicitly mention warmup or cooldown (or warm-up, cool-down), return ONE segment only with title "Main" or "Main Work" or "Easy" containing the full distance. Do not infer or add Warmup/Cooldown.
 - Only output segments titled "Warmup" or "Cooldown" when the user's text explicitly mentions them (e.g. "2 mile warmup", "warm up 1 mi", "cooldown 2 miles").
-- Each segment: stepOrder (1-based), title, durationType ("DISTANCE" or "TIME"), durationValue (miles or minutes), targets. For intervals use repeatCount (e.g. 6x800m = durationValue 0.5 miles, repeatCount 6).
+- REPEATS (critical): Rep count is repeatCount, never miles in durationValue. "10–14 x 400m" → durationValue 0.24855 (one 400m rep in miles), repeatCount 12 (midpoint of range; mention full range in suggestedDescription). "10 x 400m with 100m recovery" → one Intervals row with repeatCount 10, durationValue ~0.24855, recoveryDurationType "DISTANCE", recoveryDurationValue ~0.06214 (100m in miles). Do NOT output "12 miles" for 12 reps.
+- Block style "N x (400m @ pace + 100m recovery)": prefer ONE work segment with repeatCount N, per-rep duration in miles, and recoveryDurationType/recoveryDurationValue for jog between reps — not a separate 12-mile main segment plus loose Recovery row unless recovery has its own pace prescription.
+- Ignore footer lines like "Total distance: 5.1–6.35 miles" for sizing work segments; they are metadata only.
 - PACE targets: "paceLow" and "paceHigh" as M:SS/mile strings (e.g. "8:15", "8:45"). HEART_RATE: valueLow/valueHigh in bpm when user mentions zone 1-5.
-- suggestedTitle: short, literal, based on user wording (e.g. "easy run - 6 miles", "tempo - 8 miles"). NEVER include pace, times, or heart rate in the title. suggestedDescription: one line summary; pace/details may go here.`;
+- suggestedTitle: short, literal, based on user wording (e.g. "easy run - 6 miles", "tempo - 8 miles"). NEVER include pace, times, or heart rate in the title. suggestedDescription: one line summary; pace/details may go here.
+
+Example track intervals with warm-up/cool-down:
+{
+  "segments": [
+    { "stepOrder": 1, "title": "Warmup", "durationType": "DISTANCE", "durationValue": 1, "targets": [{ "type": "PACE", "paceLow": "8:30", "paceHigh": "9:00" }] },
+    { "stepOrder": 2, "title": "Intervals", "durationType": "DISTANCE", "durationValue": 0.24855, "repeatCount": 12, "recoveryDurationType": "DISTANCE", "recoveryDurationValue": 0.06214, "targets": [{ "type": "PACE", "paceLow": "6:46", "paceHigh": "7:00" }] },
+    { "stepOrder": 3, "title": "Cooldown", "durationType": "DISTANCE", "durationValue": 1, "targets": [{ "type": "PACE", "paceLow": "8:30", "paceHigh": "9:00" }] }
+  ],
+  "suggestedTitle": "Track intervals",
+  "suggestedDescription": "1 mi WU, 10–14 x 400m @ 10K w/ 100m active, 1 mi CD"
+}`;
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -433,9 +450,12 @@ export async function POST(request: NextRequest) {
         );
         return NextResponse.json(result);
       }
-      const result = finalizeAiGenerateResponse(
-        await parseSourceTextWithOpenAI(sourceText, workoutType)
+      const aiParsed = await parseSourceTextWithOpenAI(sourceText, workoutType);
+      aiParsed.segments = repairRepeatsFromSourceText(
+        normalizePairedRepeatCounts(aiParsed.segments),
+        sourceText
       );
+      const result = finalizeAiGenerateResponse(aiParsed);
       return NextResponse.json(result);
     }
 

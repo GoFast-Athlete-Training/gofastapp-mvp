@@ -338,6 +338,34 @@ test("CIM tune-up keeps 6:55 work and a slower easy float", () => {
   assert.equal(easyHigh, "8:01");
 });
 
+const COACH_MULTILINE = `Workout structure
+- 1-mile warm-up
+- 10–14 x (400m @ 10K pace + 100m active recovery)
+- 1-mile cooldown
+Total distance: 5.1–6.35 miles.`;
+
+test("parses multiline coach note with distance block repeat and bookends", () => {
+  const parsed = tryParsePastedWorkoutText(COACH_MULTILINE, "Intervals");
+  assert.ok(parsed);
+  assert.ok(parsed.segments.some((s) => s.title === "Warmup"));
+  assert.ok(parsed.segments.some((s) => s.title === "Cooldown"));
+  const main = parsed.segments.find((s) => (s.cycleSteps?.length ?? 0) >= 2 || (s.repeatCount ?? 0) > 1);
+  assert.ok(main);
+  assert.equal(main!.repeatCount, 12);
+  assert.ok(main!.cycleSteps && main.cycleSteps.length >= 2);
+});
+
+test("parses 400s shorthand with rep range and 100m recovery", () => {
+  const parsed = tryParsePastedWorkoutText(
+    "400s (10-14 at 10k pace) with 100m active",
+    "Intervals"
+  );
+  assert.ok(parsed);
+  assert.equal(parsed.segments[0].repeatCount, 12);
+  assert.ok(Math.abs(parsed.segments[0].durationValue - 0.249) < 0.002);
+  assert.equal(parsed.segments[0].recoveryDurationType, "DISTANCE");
+});
+
 test("parses 800m repeats with between-rep recovery and explicit pace band", () => {
   const note =
     "800m repeats 4 x 800m at 7:00–7:30/mile pace (3:29–3:44 per 800m), with 400m easy jog recovery between repeats";

@@ -46,6 +46,7 @@ import {
   type DayPlanPaceSplitsPanelHandle,
 } from "@/components/training/DayPlanPaceSplitsPanel";
 import { workoutDetailPathWithBackHref } from "@/lib/training/workout-nav-query";
+import { previewGroupedRecoveryDistanceLine } from "@/lib/training/workout-segment-preview";
 import { buildRaceDayBuilderHref } from "@/lib/training/race-day-builder-href";
 import LogRaceResultSheet from "@/components/races/LogRaceResultSheet";
 import WorkoutActivityMatchPanel from "@/components/training/WorkoutActivityMatchPanel";
@@ -170,21 +171,6 @@ function previewGroupedSegmentTargetSummary(
   group: SegmentDisplayGroup<PreviewWorkout["segments"][number]>
 ): string | null {
   return previewSegmentTargetSummary(group.work);
-}
-
-function previewGroupedRecoveryDistanceLine(
-  group: SegmentDisplayGroup<PreviewWorkout["segments"][number]>
-): string | null {
-  const between = formatBetweenRepeatsRecoveryLabel(group);
-  if (between) return between.replace(/^Between repeats: /, "");
-  if (!group.recovery) return null;
-  return formatSegmentDuration({
-    stepOrder: group.recovery.stepOrder,
-    durationType: group.recovery.durationType === "TIME" ? "TIME" : "DISTANCE",
-    durationValue: group.recovery.durationValue,
-    repeatCount: group.recovery.repeatCount ?? null,
-    title: group.recovery.title,
-  });
 }
 
 export default function TrainingPlanDayPreviewPage() {

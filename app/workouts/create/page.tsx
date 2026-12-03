@@ -29,6 +29,7 @@ import type { WorkoutStep } from "@/lib/training/prescription";
 import {
   formatSegmentDistance,
   formatSegmentDuration,
+  milesToDisplayMeters,
 } from "@/lib/training/segment-summary";
 import { titleAfterSegmentCsvImport } from "@/lib/workout/parse-workout-segments-csv";
 import {
@@ -825,6 +826,45 @@ function CreateWorkoutPageInner() {
     }
   };
 
+  const derivePasteWorkoutFromText = async (text: string, options?: { closeEntryOnApply?: boolean }) => {
+    const tabular = tryParseTabularMilePacePaste(text);
+    if (tabular) {
+      const totalMi = tabular.reduce(
+        (a, s) => a + (s.durationType === "DISTANCE" ? s.durationValue : 0),
+        0
+      );
+      applyDerivedSegmentsToCreateForm({
+        segments: tabular,
+        suggestedTitle: `${workoutType} — ${totalMi.toFixed(1)} mi`,
+        suggestedDescription: `Pasted splits (${tabular.length} segments).`,
+      });
+      if (options?.closeEntryOnApply) setCreateEntryPath(null);
+      return;
+    }
+
+    const localShape = buildShapeFromPasteText(text, workoutType);
+    if (localShape) {
+      setPendingShape(localShape);
+      setPendingShapeMeta({
+        suggestedTitle: localShape.suggestedTitle,
+        suggestedDescription: localShape.suggestedDescription,
+      });
+      return;
+    }
+
+    const { data } = await api.post<{
+      segments: ApiSegment[];
+      suggestedTitle: string;
+      suggestedDescription: string;
+    }>("workouts/ai-generate", { workoutType, sourceText: text });
+    applyDerivedSegmentsToCreateForm({
+      segments: normalizeAiSegmentsForAssembler(data.segments),
+      suggestedTitle: data.suggestedTitle,
+      suggestedDescription: data.suggestedDescription,
+    });
+    if (options?.closeEntryOnApply) setCreateEntryPath(null);
+  };
+
   const handlePasteBuild = async () => {
     const text = sourceText.trim();
     if (!text) {
@@ -836,35 +876,7 @@ function CreateWorkoutPageInner() {
     setSelectedCatalogueId(null);
     setDeriving(true);
     try {
-      const tabular = tryParseTabularMilePacePaste(text);
-      if (tabular) {
-        const totalMi = tabular.reduce(
-          (a, s) => a + (s.durationType === "DISTANCE" ? s.durationValue : 0),
-          0
-        );
-        const derived = {
-          segments: tabular,
-          suggestedTitle: `${workoutType} — ${totalMi.toFixed(1)} mi`,
-          suggestedDescription: `Pasted splits (${tabular.length} segments).`,
-        };
-        applyDerivedSegmentsToCreateForm(derived);
-        setCreateEntryPath(null);
-        return;
-      }
-
-      const localShape = buildShapeFromPasteText(text, workoutType);
-      if (localShape) {
-        setPendingShape(localShape);
-        setPendingShapeMeta({
-          suggestedTitle: localShape.suggestedTitle,
-          suggestedDescription: localShape.suggestedDescription,
-        });
-        return;
-      }
-
-      setDeriveError(
-        "Could not read the workout shape from that paste. Try the Ask AI path or shorten the note."
-      );
+      await derivePasteWorkoutFromText(text, { closeEntryOnApply: true });
     } catch (err: unknown) {
       let display = "Failed to derive workout";
       if (err && typeof err === "object" && "response" in err) {
@@ -898,41 +910,7 @@ function CreateWorkoutPageInner() {
     setSelectedCatalogueId(null);
     setDeriving(true);
     try {
-      const tabular = tryParseTabularMilePacePaste(text);
-      if (tabular) {
-        const totalMi = tabular.reduce(
-          (a, s) => a + (s.durationType === "DISTANCE" ? s.durationValue : 0),
-          0
-        );
-        const derived = {
-          segments: tabular,
-          suggestedTitle: `${workoutType} — ${totalMi.toFixed(1)} mi`,
-          suggestedDescription: `Pasted splits (${tabular.length} segments).`,
-        };
-        applyDerivedSegmentsToCreateForm(derived);
-        return;
-      }
-
-      const localShape = buildShapeFromPasteText(text, workoutType);
-      if (localShape) {
-        setPendingShape(localShape);
-        setPendingShapeMeta({
-          suggestedTitle: localShape.suggestedTitle,
-          suggestedDescription: localShape.suggestedDescription,
-        });
-        return;
-      }
-
-      const { data } = await api.post<{
-        segments: ApiSegment[];
-        suggestedTitle: string;
-        suggestedDescription: string;
-      }>("workouts/ai-generate", { workoutType, sourceText: text });
-      applyDerivedSegmentsToCreateForm({
-        segments: normalizeAiSegmentsForAssembler(data.segments),
-        suggestedTitle: data.suggestedTitle,
-        suggestedDescription: data.suggestedDescription,
-      });
+      await derivePasteWorkoutFromText(text);
     } catch (err: unknown) {
       let display = "Failed to derive workout";
       if (err && typeof err === "object" && "response" in err) {
@@ -2223,6 +2201,14 @@ function CreateWorkoutPageInner() {
                                   className="min-w-[6rem] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                   placeholder={slot.recoveryDurationType === "TIME" ? "2" : "0.25"}
                                 />
+                              ) : null}
+                              {slot.recoveryDurationType === "DISTANCE" &&
+                              slot.recoveryDurationValue != null &&
+                              slot.recoveryDurationValue > 0 &&
+                              slot.recoveryDurationValue < 0.2 ? (
+                                <p className="mt-1 text-xs text-gray-500">
+                                  ≈ {milesToDisplayMeters(slot.recoveryDurationValue)}m jog between reps
+                                </p>
                               ) : null}
                             </div>
                           </div>

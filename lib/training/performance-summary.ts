@@ -9,9 +9,10 @@ import {
   currentTrainingWeekNumber,
   effectiveTrainingWeekCount,
 } from "@/lib/training/plan-utils";
-import { buildPlanWeekCards } from "@/lib/training/plan-week-cards";
-import { deriveSessionStatus, sessionStatusLabel } from "@/lib/training/session-status";
-import { loadWeekPerformanceSnapshot } from "@/lib/training/week-performance-metrics";
+import {
+  loadPlanWeekPerformance,
+  type PerformanceWeekDay,
+} from "@/lib/training/plan-week-performance";
 import type { WeekPerformanceSnapshot } from "@/lib/training/week-performance-types";
 import {
   loadWhereYouStandSnapshot,
@@ -22,15 +23,7 @@ import { goalAthleteRaceSelect } from "@/lib/goal-race-display";
 import { ensureRetiredActivePlansForPastRaces } from "@/lib/training/plan-lifecycle";
 import { isInRaceCloseOutWindow } from "@/lib/training/race-plan-closeout";
 
-export type PerformanceWeekDay = {
-  workoutId: string | null;
-  dateKey: string;
-  title: string;
-  workoutType: string;
-  status: string;
-  statusLabel: string;
-  paceDeltaSecPerMile: number | null;
-};
+export type { PerformanceWeekDay } from "@/lib/training/plan-week-performance";
 
 export type PerformanceSummary = {
   planId: string | null;
@@ -105,16 +98,8 @@ export async function loadPerformanceSummary(
     );
     weekNumber = currentTrainingWeekNumber(activePlan.startDate, effectiveWeeks);
 
-    const [wp, cards, stand] = await Promise.all([
-      loadWeekPerformanceSnapshot({
-        planId: activePlan.id,
-        athleteId,
-        planStartDate: activePlan.startDate,
-        weekNumber,
-        storedTotalWeeks: activePlan.totalWeeks,
-        raceDate,
-      }),
-      buildPlanWeekCards({
+    const [weekBundle, stand] = await Promise.all([
+      loadPlanWeekPerformance({
         planId: activePlan.id,
         athleteId,
         planStartDate: activePlan.startDate,
@@ -138,47 +123,9 @@ export async function loadPerformanceSummary(
       }),
     ]);
 
-    weekPerformance = wp;
+    weekPerformance = weekBundle.weekPerformance;
     whereYouStand = stand;
-
-    const workoutIds = cards
-      .map((c) => c.workoutId)
-      .filter((id): id is string => id != null);
-
-    const paceDeltaByWorkoutId = new Map<string, number | null>();
-    if (workoutIds.length > 0) {
-      const instances = await prisma.workouts.findMany({
-        where: { id: { in: workoutIds }, athleteId },
-        select: { id: true, paceDeltaSecPerMile: true },
-      });
-      for (const w of instances) {
-        paceDeltaByWorkoutId.set(w.id, w.paceDeltaSecPerMile);
-      }
-    }
-
-    weekDays = cards
-      .filter((c) => c.workoutType !== "Rest" && c.title !== "Rest")
-      .map((c) => {
-        const status = deriveSessionStatus({
-          dateKey: c.dateKey,
-          garminDetailActivityId: c.garminDetailActivityId,
-          skippedAt: c.skippedAt,
-          workoutType: c.workoutType,
-          title: c.title,
-        });
-        return {
-          workoutId: c.workoutId,
-          dateKey: c.dateKey,
-          title: c.title,
-          workoutType: c.workoutType,
-          status,
-          statusLabel: sessionStatusLabel(status),
-          paceDeltaSecPerMile:
-            c.workoutId != null
-              ? paceDeltaByWorkoutId.get(c.workoutId) ?? null
-              : null,
-        };
-      });
+    weekDays = weekBundle.weekDays;
     }
   }
 
