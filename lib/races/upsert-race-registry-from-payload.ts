@@ -18,7 +18,7 @@ import {
 } from "@/lib/plan-calendar-day";
 import {
   isValidIanaTimezone,
-  resolveEventTimezoneForWrite,
+  normalizeEventTimezoneInput,
 } from "@/lib/city-run/normalize-event-timezone";
 import { DEFAULT_SOURCE_TRUST } from "@/lib/races/race-lifecycle/race-source-trust";
 
@@ -244,12 +244,22 @@ export async function upsertRaceRegistryFromPayload(
       racePayload,
       "gearDropInstructions"
     );
-    let timezone: string | undefined;
+    let timezone: string | null | undefined = undefined;
     if ("timezone" in racePayload) {
-      const resolved = resolveEventTimezoneForWrite(
-        readOptionalTrimmedString(racePayload, "timezone"),
-      );
-      timezone = isValidIanaTimezone(resolved) ? resolved : undefined;
+      const raw = racePayload.timezone;
+      if (raw === null) {
+        timezone = null;
+      } else if (typeof raw === "string" && !raw.trim()) {
+        timezone = null;
+      } else {
+        const trimmed = readOptionalTrimmedString(racePayload, "timezone");
+        if (trimmed === null) {
+          timezone = null;
+        } else if (trimmed) {
+          const resolved = normalizeEventTimezoneInput(trimmed);
+          timezone = isValidIanaTimezone(resolved) ? resolved : undefined;
+        }
+      }
     }
     const courseMapUrlFromPayload = readOptionalTrimmedString(
       racePayload,
