@@ -106,7 +106,7 @@ export function RunManageThisWeekQueue() {
     try {
       const res = await runmanageApi.post(
         `/api/runmanage/run-series/${encodeURIComponent(row.seriesId)}/advance-slot`,
-        { targetDateYmd }
+        { targetRunDay: targetDateYmd }
       );
       if (!res.data?.success) {
         setError(res.data?.error || "Could not reuse last run");

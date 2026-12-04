@@ -2,7 +2,7 @@
 export type RunInstanceSummary = {
   id: string;
   title: string;
-  date: string;
+  runDay: string;
   published: boolean;
   workflowStatus: string;
   runSeriesId: string | null;

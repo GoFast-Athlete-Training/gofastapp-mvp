@@ -49,7 +49,7 @@ export default function CityRunTogetherMeetupStrip({ run }: Props) {
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800">
-      <p className="font-semibold text-gray-900">{formatDate(run.date)}</p>
+      <p className="font-semibold text-gray-900">{formatDate(run.runDay)}</p>
       {timeLine ? <p className="text-gray-700">{timeLine}</p> : null}
       <div className="mt-2 flex gap-2">
         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" aria-hidden />

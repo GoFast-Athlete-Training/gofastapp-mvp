@@ -34,7 +34,7 @@ export async function upsertRunPlannedWorkoutForRun(input: UpsertRunPlannedWorko
 
   const run = await prisma.city_runs.findUnique({
     where: { id: cityRunId },
-    select: { id: true, date: true, plannedWorkoutId: true },
+    select: { id: true, runDay: true, plannedWorkoutId: true },
   });
   if (!run) throw new Error("cityRunId not found");
 

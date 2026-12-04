@@ -15,10 +15,13 @@ import {
   parseCityRunExecutionStatus,
 } from "@/lib/city-run/execution-status";
 import { normalizeProfileEmoji } from "@/lib/city-run/run-profile-visual";
+import { isDateKey } from "@/lib/calendar-date";
+import { isValidIanaTimezone } from "@/lib/city-run/normalize-event-timezone";
 
 type PatchBody = {
   title?: string;
-  date?: string;
+  runDay?: string;
+  timezone?: string;
   meetUpPoint?: string;
   meetUpStreetAddress?: string;
   meetUpCity?: string;
@@ -102,10 +105,14 @@ export async function PATCH(
     }
   }
 
-  let runDate = new Date(existing.date);
-  if (typeof body.date === "string" && body.date.trim()) {
-    const d = new Date(`${body.date.trim()}T12:00:00.000Z`);
-    if (!Number.isNaN(d.getTime())) runDate = d;
+  const runDay =
+    typeof body.runDay === "string" && isDateKey(body.runDay) ? body.runDay : existing.runDay;
+  const timezone =
+    typeof body.timezone === "string" && isValidIanaTimezone(body.timezone)
+      ? body.timezone.trim()
+      : existing.timezone;
+  if (!timezone) {
+    return NextResponse.json({ error: "Canonical IANA timezone is required" }, { status: 400 });
   }
 
   const executionPatch =
@@ -124,7 +131,8 @@ export async function PATCH(
     data: {
       title,
       citySlug,
-      date: runDate,
+      runDay,
+      timezone,
       meetUpPoint:
         typeof body.meetUpPoint === "string" && body.meetUpPoint.trim()
           ? body.meetUpPoint.trim()

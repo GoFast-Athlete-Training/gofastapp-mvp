@@ -56,7 +56,7 @@ function RunInviteCard({ run }: { run: NonNullable<ContainerHubMessage['cityRun'
       <p className="text-[10px] font-bold uppercase tracking-wide text-orange-800">Join this run</p>
       <p className="text-sm font-semibold text-gray-900 mt-1">{run.title}</p>
       <p className="text-xs text-gray-600 mt-1">
-        {new Date(run.date).toLocaleString(undefined, {
+        {formatCityRunDateInZone(run.runDay, run.timezone, {
           weekday: 'short',
           month: 'short',
           day: 'numeric',
@@ -368,7 +368,7 @@ export default function GoFastWithMeHubFeed({
                   <option value="">No run attached</option>
                   {upcomingRuns.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.title} — {formatCityRunDateInZone(r.date, r.timezone)}
+                      {r.title} — {formatCityRunDateInZone(r.runDay, r.timezone)}
                     </option>
                   ))}
                 </select>

@@ -75,6 +75,9 @@ export async function GET(
           citySlug: true,
         },
       },
+      race_registry: {
+        select: { timezone: true },
+      },
     };
 
     let run = await prisma.city_runs.findUnique({ where: { id: segment }, include });
@@ -113,7 +116,7 @@ export async function GET(
         title: run.title,
         citySlug: run.citySlug,
         dayOfWeek: run.dayOfWeek,
-        date: run.date.toISOString(),
+        runDay: run.runDay,
         runClubId: run.runClubId,
         runClubSlug: run.runClub?.slug || null,
         meetUpPoint: run.meetUpPoint,
@@ -137,8 +140,7 @@ export async function GET(
         runBrandId: run.runBrandId ?? null,
         runBrandName: brandDisplay.runBrandName?.trim() || null,
         runBrandLogoUrl: brandDisplay.runBrandLogoUrl?.trim() || null,
-        timezone: run.timezone,
-        startsAt: run.startsAt?.toISOString() ?? null,
+        timezone: run.race_registry?.timezone ?? run.timezone,
         totalMiles: run.totalMiles,
         pace: run.pace,
         runDescription,

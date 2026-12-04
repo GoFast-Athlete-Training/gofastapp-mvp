@@ -9,13 +9,9 @@ import {
   getForwardedStaffId,
 } from "@/lib/training/training-engine-auth";
 import {
-  applyCityRunCalendarAnchorOnly,
-  calendarDateKeyFromDateInput,
-  isValidIanaTimezone,
-  resolveEventTimezoneForWrite,
+  applyCityRunCalendarDateKeyUtcNoon,
 } from "@/lib/city-run/city-run-zoned-format";
-import { CityRunTimezoneRequiredError } from "@/lib/city-run/city-run-starts-at-setter";
-import { stampCityRunStartsAtOnCreateData } from "@/lib/city-run/stamp-city-run-write";
+import { isDateKey } from "@/lib/calendar-date";
 import { normalizeRunType } from "@/lib/runTypes";
 import { parseWallClockFromBody } from "@/lib/city-run/parse-wall-clock-body";
 import {
@@ -46,10 +42,16 @@ export async function GET(
     if (!race) {
       return NextResponse.json({ error: "Race not found" }, { status: 404 });
     }
+    if (!race.timezone?.trim()) {
+      return NextResponse.json(
+        { error: "Race canonical IANA timezone is required" },
+        { status: 409 }
+      );
+    }
 
     const runs = await prisma.city_runs.findMany({
       where: { raceRegistryId: race.id },
-      orderBy: { date: "asc" },
+      orderBy: { runDay: "asc" },
       include: {
         city_run_rsvps: {
           include: {
@@ -65,6 +67,7 @@ export async function GET(
         },
         runClub: { select: { id: true, name: true, slug: true } },
         runStore: { select: { id: true, name: true, slug: true } },
+        race_registry: { select: { timezone: true } },
       },
     });
 
@@ -102,6 +105,12 @@ export async function POST(
     if (!race) {
       return NextResponse.json({ error: "Race not found" }, { status: 404 });
     }
+    if (!race.timezone?.trim()) {
+      return NextResponse.json(
+        { error: "Race canonical IANA timezone is required" },
+        { status: 409 }
+      );
+    }
 
     const body = await request.json().catch(() => ({}));
 
@@ -131,25 +140,13 @@ export async function POST(
         ? body.meetUpPoint.trim().slice(0, 500)
         : "";
     const calendarDateKeyRaw =
-      typeof body.calendarDateKey === "string" && body.calendarDateKey.trim()
-        ? body.calendarDateKey.trim()
-        : typeof body.date === "string" && body.date.trim()
-          ? calendarDateKeyFromDateInput(body.date)
-          : body.date instanceof Date
-            ? calendarDateKeyFromDateInput(body.date.toISOString())
-            : null;
-
-    const timezoneInput =
-      typeof body.timezone === "string" && body.timezone.trim()
-        ? body.timezone.trim()
+      typeof body.runDay === "string" && isDateKey(body.runDay)
+        ? body.runDay.trim()
         : null;
-    const timezoneResolved = timezoneInput
-      ? resolveEventTimezoneForWrite(timezoneInput)
-      : null;
 
     if (!title || !meetUpPoint || !calendarDateKeyRaw) {
       return NextResponse.json(
-        { error: "title, meetUpPoint, and valid date (YYYY-MM-DD) required" },
+        { error: "title, meetUpPoint, and runDay (YYYY-MM-DD) required" },
         { status: 400 }
       );
     }
@@ -162,26 +159,9 @@ export async function POST(
 
     const startClock = parseWallClockFromBody(body as Record<string, unknown>, "startTime");
     const checkInClock = parseWallClockFromBody(body as Record<string, unknown>, "checkInTime");
-    const hasStartClock = startClock.hasClock;
     const hour = startClock.hour;
     const minute = startClock.minute;
     const period = startClock.period;
-
-    if (hasStartClock && (!timezoneResolved || !isValidIanaTimezone(timezoneResolved))) {
-      return NextResponse.json(
-        {
-          error:
-            "Timezone is required when start time is set (e.g. EST or Eastern)",
-        },
-        { status: 400 }
-      );
-    }
-    if (timezoneInput && (!timezoneResolved || !isValidIanaTimezone(timezoneResolved))) {
-      return NextResponse.json(
-        { error: "Timezone not recognized (try EST, Eastern, Central, or Pacific)" },
-        { status: 400 }
-      );
-    }
 
     const runTypeRaw =
       body.runType != null && String(body.runType).trim() ? String(body.runType).trim() : "";
@@ -217,8 +197,6 @@ export async function POST(
         id,
         title,
         runDay: calendarDateKeyRaw,
-        calendarDateKey: calendarDateKeyRaw,
-        timezone: timezoneResolved,
         meetUpPoint,
         meetUpStreetAddress:
           body.meetUpStreetAddress != null && String(body.meetUpStreetAddress).trim()
@@ -342,25 +320,16 @@ export async function POST(
         updatedAt: new Date(),
     };
 
-    if (hasStartClock) {
-      try {
-        stampCityRunStartsAtOnCreateData(createData);
-      } catch (stampErr) {
-        if (stampErr instanceof CityRunTimezoneRequiredError) {
-          return NextResponse.json(
-            { success: false, error: stampErr.message },
-            { status: 400 },
-          );
-        }
-        throw stampErr;
-      }
-    } else if (timezoneResolved) {
-      applyCityRunCalendarAnchorOnly(createData);
-    } else {
+    try {
+      applyCityRunCalendarDateKeyUtcNoon(createData);
+    } catch (anchorErr) {
       return NextResponse.json(
         {
           success: false,
-          error: "Shakeout timezone is required (IANA, e.g. America/Los_Angeles)",
+          error:
+            anchorErr instanceof Error
+              ? anchorErr.message
+              : "Valid calendar date (YYYY-MM-DD) required",
         },
         { status: 400 },
       );
@@ -373,6 +342,7 @@ export async function POST(
         city_run_rsvps: true,
         runClub: { select: { id: true, name: true, slug: true } },
         runStore: { select: { id: true, name: true, slug: true } },
+        race_registry: { select: { timezone: true } },
       },
     });
 

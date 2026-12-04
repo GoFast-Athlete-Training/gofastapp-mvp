@@ -46,10 +46,7 @@ import {
   postRunBrandStampFromProdBrand,
 } from '@/lib/runmanage/post-run-brand-stamp';
 import { maybeStampCityRunStartsAtOnUpdate } from '@/lib/city-run/stamp-city-run-write';
-import {
-  calendarDateKeyFromDateInput,
-  isCalendarDateKey,
-} from '@/lib/city-run/city-run-zoned-format';
+import { isDateKey } from '@/lib/calendar-date';
 import {
   normalizeRegistrationUrl,
   registrationRequiredFromBody,
@@ -192,12 +189,13 @@ export async function GET(
           title: true,
           citySlug: true,
           dayOfWeek: true,
-          date: true,
+          runDay: true,
           runClubId: true,
           runBrandId: true,
           runStoreId: true,
           meetUpStoreId: true,
           raceRegistryId: true,
+          race_registry: { select: { timezone: true } },
           partnerExtras: true,
           athleteGeneratedId: true,
           cityRunType: true,
@@ -396,12 +394,13 @@ export async function GET(
           title: true,
           citySlug: true,
           dayOfWeek: true,
-          date: true,
+          runDay: true,
           runClubId: true,
           runBrandId: true,
           runStoreId: true,
           meetUpStoreId: true,
           raceRegistryId: true,
+          race_registry: { select: { timezone: true } },
           partnerExtras: true,
           athleteGeneratedId: true,
           cityRunType: true,
@@ -580,7 +579,8 @@ export async function GET(
         dayOfWeek: run.runSeries?.dayOfWeek ?? run.dayOfWeek,
         runSeriesId: run.runSeriesId ?? null,
         runSeries: run.runSeries ? { id: run.runSeries.id, dayOfWeek: run.runSeries.dayOfWeek, name: run.runSeries.name, meetUpPoint: run.runSeries.meetUpPoint, startTimeHour: run.runSeries.startTimeHour, startTimeMinute: run.runSeries.startTimeMinute, startTimePeriod: run.runSeries.startTimePeriod, description: run.runSeries.description } : null,
-        date: run.date.toISOString(),
+        runDay: run.runDay,
+        timezone: run.race_registry?.timezone ?? run.timezone,
         runClubId: run.runClubId,
         meetUpStoreId: run.meetUpStoreId ?? null,
         meetUpStore: run.meetUpStore ?? null,
@@ -636,7 +636,6 @@ export async function GET(
         checkInTimeHour: run.checkInTimeHour,
         checkInTimeMinute: run.checkInTimeMinute,
         checkInTimePeriod: run.checkInTimePeriod,
-        timezone: run.timezone,
         totalMiles: run.totalMiles,
         pace: run.pace,
         description: run.description,
@@ -761,7 +760,6 @@ export async function PUT(
         cityRunType: true,
         clubReviewStatus: true,
         citySlug: true,
-        date: true,
         runDay: true,
         startTimeHour: true,
         startTimeMinute: true,
@@ -1041,16 +1039,12 @@ export async function PUT(
           ? null
           : String(body.checkInTimePeriod);
     }
-    const runDayFromBody =
-      typeof body.runDay === 'string' && body.runDay.trim()
-        ? body.runDay.trim()
-        : typeof body.calendarDateKey === 'string' && body.calendarDateKey.trim()
-          ? body.calendarDateKey.trim()
-          : body.date != null && body.date !== ''
-            ? calendarDateKeyFromDateInput(String(body.date))
-            : null;
-    if (runDayFromBody && isCalendarDateKey(runDayFromBody)) {
-      updateData.runDay = runDayFromBody;
+    if (body.runDay !== undefined) {
+      const runDay = typeof body.runDay === 'string' ? body.runDay.trim() : '';
+      if (!isDateKey(runDay)) {
+        return NextResponse.json({ error: 'runDay must be YYYY-MM-DD' }, { status: 400 });
+      }
+      updateData.runDay = runDay;
     }
 
     // Relationship FKs that determine cityRunType
@@ -1198,7 +1192,6 @@ export async function PUT(
     const { mergeValidationResets } = await import("@/lib/city-run/week-validate-stamps");
     mergeValidationResets(
       {
-        date: run.date,
         runDay: run.runDay ?? null,
         startTimeHour: run.startTimeHour,
         startTimeMinute: run.startTimeMinute,
@@ -1216,13 +1209,12 @@ export async function PUT(
     );
 
     maybeStampCityRunStartsAtOnUpdate(updateData, {
-      date: run.date,
-      runDay: run.runDay ?? null,
+      runDay: run.runDay,
       startTimeHour: run.startTimeHour,
       startTimeMinute: run.startTimeMinute,
       startTimePeriod: run.startTimePeriod,
       timezone: run.timezone,
-      citySlug: run.citySlug,
+      raceRegistryId: mergedRelationships.raceRegistryId,
     });
 
     if (Object.keys(updateData).length <= 1) {

@@ -102,7 +102,7 @@ export interface CityRunDetails {
   citySlug?: string;
   metroBadge?: string | null;
   dayOfWeek: string | null;
-  date: string;
+  runDay: string;
   runSeriesId?: string | null;
   cityRunType?: string | null;
   athleteGeneratedId?: string | null;
@@ -228,7 +228,7 @@ export function runHasWorkoutContent(run: {
 export interface PostRunRun {
   id: string;
   title: string;
-  date: string;
+  runDay: string;
   cityRunType?: string | null;
   runClub?: { name: string; logoUrl: string | null } | null;
 }
@@ -253,7 +253,7 @@ export function formatRunDate(d: string, includeYear = true): string {
 }
 
 export function isRunPast(
-  date: string,
+  runDay: string,
   clock?: {
     startTimeHour?: number | null;
     startTimeMinute?: number | null;
@@ -261,11 +261,12 @@ export function isRunPast(
     timezone?: string | null;
   }
 ): boolean {
+  if (!clock?.timezone) return false;
   return isCityRunPast({
-    date,
+    runDay,
     startTimeHour: clock?.startTimeHour,
     startTimeMinute: clock?.startTimeMinute,
     startTimePeriod: clock?.startTimePeriod,
-    timezone: clock?.timezone,
+    timezone: clock.timezone,
   });
 }

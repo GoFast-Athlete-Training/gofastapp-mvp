@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { addCalendarDays, dateKeyFromDate, formatCalendarDate } from '@/lib/calendar-date';
 
 type RunItem = {
   id: string;
   title: string;
-  date: string;
+  runDay: string;
+  timezone: string | null;
   citySlug: string;
   meetUpPoint: string;
   gorunPath: string;
@@ -15,42 +17,31 @@ type Props = {
   runs: RunItem[];
 };
 
-function startOfWeekMonday(d: Date): Date {
-  const x = new Date(d);
-  const day = x.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  x.setDate(x.getDate() + diff);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-
-function ymd(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function weekdaySundayZero(runDay: string): number {
+  let [year, month, day] = runDay.split('-').map(Number);
+  const offsets = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+  if (month < 3) year -= 1;
+  return (year + Math.floor(year / 4) - Math.floor(year / 100) + Math.floor(year / 400) + offsets[month - 1] + day) % 7;
 }
 
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function HubWeeklyRunStrip({ runs }: Props) {
-  const now = new Date();
-  const weekStart = startOfWeekMonday(now);
-  const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(weekStart);
-    d.setDate(weekStart.getDate() + i);
-    return d;
-  });
+  const today = dateKeyFromDate(new Date());
+  const weekday = weekdaySundayZero(today);
+  const weekStart = addCalendarDays(today, weekday === 0 ? -6 : 1 - weekday);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addCalendarDays(weekStart, i));
 
   const runsByDay = new Map<string, RunItem[]>();
   for (const run of runs) {
-    const key = run.date.slice(0, 10);
+    const key = run.runDay;
     const list = runsByDay.get(key) ?? [];
     list.push(run);
     runsByDay.set(key, list);
   }
 
-  const weekRuns = runs.filter((r) => {
-    const d = new Date(r.date);
-    return d >= weekStart && d < new Date(weekStart.getTime() + 7 * 86400000);
-  });
+  const weekEnd = addCalendarDays(weekStart, 7);
+  const weekRuns = runs.filter((r) => r.runDay >= weekStart && r.runDay < weekEnd);
 
   if (weekRuns.length === 0 && runs.length === 0) {
     return (
@@ -73,10 +64,9 @@ export default function HubWeeklyRunStrip({ runs }: Props) {
       </div>
 
       <div className="grid grid-cols-7 gap-1">
-        {weekDays.map((d, i) => {
-          const key = ymd(d);
+        {weekDays.map((key, i) => {
           const dayRuns = runsByDay.get(key) ?? [];
-          const isToday = ymd(now) === key;
+          const isToday = today === key;
           return (
             <div
               key={key}
@@ -85,7 +75,7 @@ export default function HubWeeklyRunStrip({ runs }: Props) {
               }`}
             >
               <p className="text-[10px] font-semibold text-gray-500 uppercase">{DAY_LABELS[i]}</p>
-              <p className="text-xs font-medium text-gray-800">{d.getDate()}</p>
+              <p className="text-xs font-medium text-gray-800">{Number(key.slice(8, 10))}</p>
               {dayRuns.length > 0 ? (
                 <ul className="mt-1 space-y-1">
                   {dayRuns.map((run) => (
@@ -121,7 +111,7 @@ export default function HubWeeklyRunStrip({ runs }: Props) {
                 >
                   <span className="font-medium text-gray-900">{r.title}</span>
                   <span className="block text-xs text-gray-500 mt-0.5">
-                    {new Date(r.date).toLocaleString()} · {r.citySlug}
+                    {formatCalendarDate(r.runDay)} · {r.citySlug}
                   </span>
                 </Link>
               </li>

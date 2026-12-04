@@ -17,7 +17,7 @@ export type RunClubMetaForValidate = {
 export type RunValidatePacketInput = {
   id: string;
   title: string;
-  date: string | Date;
+  runDay: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
@@ -32,14 +32,6 @@ export type RunValidatePacketInput = {
   clubMeta?: RunClubMetaForValidate | null;
 };
 
-function dateYmdFromRun(date: string | Date): string {
-  if (typeof date === "string") return date.slice(0, 10);
-  if (date instanceof Date && !Number.isNaN(date.getTime())) {
-    return date.toISOString().slice(0, 10);
-  }
-  return "";
-}
-
 function startTimeLabel(input: RunValidatePacketInput): string {
   if (input.startTimeHourStr !== undefined) {
     return (
@@ -53,7 +45,7 @@ function startTimeLabel(input: RunValidatePacketInput): string {
   const row = dayRunRowFromManageRun({
     id: input.id,
     title: input.title,
-    date: input.date,
+    runDay: input.runDay,
     startTimeHour: input.startTimeHour,
     startTimeMinute: input.startTimeMinute,
     startTimePeriod: input.startTimePeriod,
@@ -69,7 +61,7 @@ function buildSnapshot(input: RunValidatePacketInput): RunValidateSnapshot {
   const time = startTimeLabel(input);
   return {
     title: input.title.trim(),
-    date: dateYmdFromRun(input.date),
+    runDay: input.runDay,
     startTime: time === "(not set)" ? "" : time,
     meetUpPoint: (input.meetUpPoint ?? "").trim(),
   };
@@ -101,7 +93,7 @@ export function buildRunValidateLlmPacket(opts: {
   const row = dayRunRowFromManageRun({
     id: opts.run.id,
     title: opts.run.title,
-    date: opts.run.date,
+    runDay: opts.run.runDay,
     startTimeHour: opts.run.startTimeHour,
     startTimeMinute: opts.run.startTimeMinute,
     startTimePeriod: opts.run.startTimePeriod,
@@ -125,7 +117,7 @@ export function buildRunValidateLlmPacket(opts: {
   const meta: string[] = [
     `Run: ${opts.run.title.trim() || "(no title)"}`,
     `City: ${opts.cityLabel}`,
-    `Date: ${snapshot.date || "(not set)"}`,
+    `Run day: ${snapshot.runDay || "(not set)"}`,
     `Start time: ${startTimeLabel(opts.run)}`,
     `Meet-up: ${snapshot.meetUpPoint || "(not set)"}`,
     clubNameLine(opts.run.clubMeta?.name),

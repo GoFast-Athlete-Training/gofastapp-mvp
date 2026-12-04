@@ -209,7 +209,7 @@ interface Workout {
     lifecycleStatus?: string;
   } | null;
   slug?: string | null;
-  city_runs?: Array<{ id: string; date: string; createdAt?: string }>;
+  city_runs?: Array<{ id: string; runDay: string; createdAt?: string }>;
   prescriptionNarrative?: string | null;
   analysisJson?: unknown | null;
   runContextTags?: string[] | null;

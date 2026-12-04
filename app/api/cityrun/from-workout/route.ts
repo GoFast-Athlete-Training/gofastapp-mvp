@@ -8,7 +8,8 @@ import {
 } from "@/lib/slug-utils";
 import { getPublicRunDetailPageUrl } from "@/lib/public-run-detail-url";
 import { assignUniqueWorkoutShareSlug } from "@/lib/workout-public-slug";
-import { parseCalendarDateForWrite } from "@/lib/calendar-date";
+import { isDateKey } from "@/lib/calendar-date";
+import { isValidIanaTimezone } from "@/lib/city-run/normalize-event-timezone";
 import { WORKOUT_BACKED_CITY_RUN_VISIBILITY } from '@/lib/cityrun/workout-backed-run-visibility';
 import { autoRsvpHostRole, buildJoinRunSignupUrl } from "@/lib/host-run-rsvp";
 import { stampPlannedWorkoutCityRun } from "@/lib/city-run/stamp-planned-city-run";
@@ -111,7 +112,8 @@ type FromWorkoutBody = {
   citySlug?: string;
   cityName?: string;
   state?: string;
-  date?: string;
+  runDay?: string;
+  timezone?: string;
   meetUpPoint?: string;
   meetUpStreetAddress?: string;
   meetUpCity?: string;
@@ -165,7 +167,8 @@ export async function POST(request: NextRequest) {
       citySlug,
       cityName,
       state,
-      date,
+      runDay,
+      timezone,
       meetUpPoint,
       meetUpStreetAddress,
       meetUpCity,
@@ -196,8 +199,11 @@ export async function POST(request: NextRequest) {
 
     const workoutIdTrimmed = workoutId?.trim() || null;
 
-    if (!date?.trim()) {
-      return NextResponse.json({ error: "date is required" }, { status: 400 });
+    if (!runDay?.trim() || !isDateKey(runDay.trim())) {
+      return NextResponse.json({ error: "runDay must be YYYY-MM-DD" }, { status: 400 });
+    }
+    if (!timezone?.trim() || !isValidIanaTimezone(timezone.trim())) {
+      return NextResponse.json({ error: "canonical IANA timezone is required" }, { status: 400 });
     }
     if (!meetUpPoint?.trim()) {
       return NextResponse.json({ error: "meetUpPoint is required" }, { status: 400 });
@@ -322,19 +328,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid city slug" }, { status: 400 });
     }
 
-    let runDateObj: Date;
-    try {
-      runDateObj = parseCalendarDateForWrite(date);
-    } catch {
-      return NextResponse.json({ error: "Invalid date" }, { status: 400 });
-    }
-
     const finalTitle = socialTitle;
 
     let runSlug: string | null = null;
     try {
       runSlug = await generateUniqueCityRunSlug(finalTitle, {
-        date: runDateObj,
+        date: runDay,
         clubSlug: null,
       });
     } catch (e) {
@@ -436,11 +435,11 @@ export async function POST(request: NextRequest) {
       title: finalTitle,
       ...WORKOUT_BACKED_CITY_RUN_VISIBILITY,
       dayOfWeek: null,
-      date: runDateObj,
+      runDay,
       startTimeHour: parsedHour,
       startTimeMinute: parsedMinute,
       startTimePeriod: parsedPeriod,
-      timezone: null,
+      timezone: timezone.trim(),
       meetUpPoint: meetUpPoint.trim(),
       meetUpStreetAddress: streetFallback,
       meetUpCity: meetUpCity?.trim() || cityName?.trim() || null,

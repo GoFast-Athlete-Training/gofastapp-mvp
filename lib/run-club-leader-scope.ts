@@ -77,7 +77,7 @@ export const LEADER_RUN_SERIES_UPDATABLE_FIELDS = [
 /** Fields managers may update on `city_runs`. */
 export const LEADER_CITY_RUN_UPDATABLE_FIELDS = [
   'title',
-  'date',
+  'runDay',
   'dayOfWeek',
   'startTimeHour',
   'startTimeMinute',

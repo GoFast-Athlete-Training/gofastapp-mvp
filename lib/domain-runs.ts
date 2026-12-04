@@ -10,6 +10,7 @@ import {
 import { DMV_REGION_SLUG } from '@/lib/region-slug';
 import { getDayOfWeekFromDate } from '@/lib/utils/dayOfWeek';
 import { sameDayOfWeek } from '@/lib/utils/dayOfWeekConverter';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
 
 export interface GetRunsFilters {
   citySlug?: string;
@@ -28,7 +29,7 @@ const CITY_RUN_DISCOVER_SELECT = {
   citySlug: true,
   dayOfWeek: true,
   runSeriesId: true,
-  date: true,
+  runDay: true,
   runClubId: true,
   cityRunType: true,
   athleteGeneratedId: true,
@@ -43,7 +44,9 @@ const CITY_RUN_DISCOVER_SELECT = {
   startTimeMinute: true,
   startTimePeriod: true,
   timezone: true,
-  startsAt: true,
+  race_registry: {
+    select: { timezone: true },
+  },
   totalMiles: true,
   pace: true,
   description: true,
@@ -144,7 +147,7 @@ function mapCityRunForResponse(run: Awaited<ReturnType<typeof queryCityRunsForDi
     runSeries: run.runSeries
       ? { id: run.runSeries.id, dayOfWeek: run.runSeries.dayOfWeek, name: run.runSeries.name }
       : null,
-    date: run.date,
+    runDay: run.runDay,
     runClubId: run.runClubId,
     cityRunType: run.cityRunType,
     athleteGeneratedId: run.athleteGeneratedId ?? null,
@@ -172,8 +175,7 @@ function mapCityRunForResponse(run: Awaited<ReturnType<typeof queryCityRunsForDi
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
     startTimePeriod: run.startTimePeriod,
-    timezone: run.timezone,
-    startsAt: run.startsAt,
+    timezone: run.race_registry?.timezone ?? run.timezone,
     totalMiles: run.totalMiles,
     pace: run.pace,
     description: run.description,
@@ -217,9 +219,8 @@ async function buildCityRunDiscoverWhere(filters: GetRunsFilters, mode: GetRunsM
     }
   }
 
-  const startOfToday = new Date();
-  startOfToday.setUTCHours(0, 0, 0, 0);
-  andParts.push({ date: { gte: startOfToday } });
+  const conservativeFromDay = addCalendarDays(dateKeyFromDate(new Date()), -1);
+  andParts.push({ runDay: { gte: conservativeFromDay } });
 
   if (mode === 'discovery') {
     andParts.push({
@@ -256,7 +257,7 @@ async function queryCityRunsForDiscover(filters: GetRunsFilters, mode: GetRunsMo
   try {
     allRuns = await prisma.city_runs.findMany({
       where,
-      orderBy: { date: 'asc' },
+      orderBy: { runDay: 'asc' },
       select: CITY_RUN_DISCOVER_SELECT,
     });
 
@@ -276,12 +277,11 @@ async function queryCityRunsForDiscover(filters: GetRunsFilters, mode: GetRunsMo
 
   const now = new Date();
   const clockFields = (run: (typeof allRuns)[number]) => ({
-    date: run.date,
-    startsAt: run.startsAt,
+    runDay: run.runDay,
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
     startTimePeriod: run.startTimePeriod,
-    timezone: run.timezone,
+    timezone: run.race_registry?.timezone ?? run.timezone ?? '',
   });
   let filteredRuns = allRuns.filter((run) =>
     mode === 'discovery'
@@ -294,7 +294,7 @@ async function queryCityRunsForDiscover(filters: GetRunsFilters, mode: GetRunsMo
       const runDay =
         run.runSeriesId != null
           ? (run.runSeries?.dayOfWeek ?? run.dayOfWeek)
-          : getDayOfWeekFromDate(run.date);
+          : getDayOfWeekFromDate(run.runDay);
       return sameDayOfWeek(runDay, filters.day);
     });
   }

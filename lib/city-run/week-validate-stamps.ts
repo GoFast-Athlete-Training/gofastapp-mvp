@@ -1,8 +1,5 @@
-import { calendarDateKeyFromDateInput } from "@/lib/city-run/city-run-zoned-format";
-
 type PriorRun = {
-  date: Date;
-  runDay: string | null;
+  runDay: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
@@ -16,10 +13,6 @@ type PriorRun = {
   meetUpLng: number | null;
 };
 
-function priorDateKey(run: PriorRun): string {
-  return run.runDay?.trim() || run.date.toISOString().split("T")[0];
-}
-
 /** When core facts change, clear the matching staff validation stamp. */
 export function mergeValidationResets(
   prior: PriorRun,
@@ -28,11 +21,9 @@ export function mergeValidationResets(
   const runDayFromBody =
     typeof updateData.runDay === "string" && updateData.runDay.trim()
       ? updateData.runDay.trim()
-      : updateData.date != null && updateData.date !== ""
-        ? calendarDateKeyFromDateInput(String(updateData.date))
-        : null;
+      : null;
 
-  if (runDayFromBody && runDayFromBody !== priorDateKey(prior)) {
+  if (runDayFromBody && runDayFromBody !== prior.runDay) {
     updateData.dateValidate = false;
   }
 

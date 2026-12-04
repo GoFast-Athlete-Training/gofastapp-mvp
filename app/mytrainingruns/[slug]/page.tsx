@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Calendar, MapPin, User, ListTree } from "lucide-react";
 import { formatSegmentDuration } from "@/lib/training/segment-summary";
+import { formatCalendarDate } from "@/lib/calendar-date";
 
 type Segment = {
   id: string;
@@ -42,7 +43,8 @@ type Payload = {
     id: string;
     slug: string | null;
     title: string;
-    date: string;
+    runDay: string;
+    timezone: string;
     citySlug: string;
     meetUpPoint: string;
     meetUpStreetAddress: string | null;
@@ -55,15 +57,11 @@ type Payload = {
   } | null;
 };
 
-function formatRunWhen(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
+function formatRunWhen(runDay: string): string {
+  return formatCalendarDate(runDay, {
     weekday: "short",
     month: "short",
     day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   });
 }
 
@@ -217,7 +215,7 @@ export default function MyTrainingRunPublicPage() {
               <p className="font-semibold text-slate-900">{cityRun.title}</p>
               <p className="text-slate-600 text-sm flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 shrink-0" />
-                {formatRunWhen(cityRun.date)}
+                {formatRunWhen(cityRun.runDay)}
               </p>
               <p className="text-slate-600 text-sm flex items-start gap-1.5">
                 <MapPin className="w-4 h-4 shrink-0 mt-0.5" />

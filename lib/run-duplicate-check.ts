@@ -7,23 +7,18 @@ import type { PrismaClient } from "@prisma/client";
 export type RunDuplicateCheckParams = {
   runClubId: string | null;
   title: string;
-  startDate: Date;
+  runDay: string;
   webUrl?: string | null;
 };
 
 export async function findExistingRun(
   prisma: PrismaClient,
   params: RunDuplicateCheckParams
-): Promise<{ id: string; title: string; date: Date } | null> {
-  const { runClubId, title, startDate, webUrl } = params;
+): Promise<{ id: string; title: string; runDay: string } | null> {
+  const { runClubId, title, runDay, webUrl } = params;
   if (!runClubId) return null;
 
   const normalizedTitle = title.trim().toLowerCase();
-  const dayStart = new Date(startDate);
-  dayStart.setUTCHours(0, 0, 0, 0);
-  const dayEnd = new Date(dayStart);
-  dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
-
   // Match by webUrl first if provided (one run per source URL per club)
   if (webUrl && webUrl.trim()) {
     const byUrl = await prisma.city_runs.findFirst({
@@ -31,7 +26,7 @@ export async function findExistingRun(
         runClubId,
         webUrl: { equals: webUrl.trim(), mode: "insensitive" },
       },
-      select: { id: true, title: true, date: true },
+      select: { id: true, title: true, runDay: true },
     });
     if (byUrl) return byUrl;
   }
@@ -40,9 +35,9 @@ export async function findExistingRun(
   const runs = await prisma.city_runs.findMany({
     where: {
       runClubId,
-      date: { gte: dayStart, lt: dayEnd },
+      runDay,
     },
-    select: { id: true, title: true, date: true },
+    select: { id: true, title: true, runDay: true },
   });
   for (const run of runs) {
     if (run.title.trim().toLowerCase() === normalizedTitle) return run;

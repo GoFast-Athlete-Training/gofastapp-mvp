@@ -25,12 +25,13 @@ export async function GET(request: Request) {
           select: {
             id: true,
             title: true,
-            date: true,
+            runDay: true,
             citySlug: true,
             startTimeHour: true,
             startTimeMinute: true,
             startTimePeriod: true,
             timezone: true,
+            race_registry: { select: { timezone: true } },
             runClubId: true,
             runClub: {
               select: { slug: true, name: true, logoUrl: true },
@@ -42,20 +43,22 @@ export async function GET(request: Request) {
           },
         },
       },
-      orderBy: { city_runs: { date: "asc" } },
+      orderBy: { city_runs: { runDay: "asc" } },
       take: 20,
     });
 
     const runs = rsvps
       .filter((r) => {
         const run = r.city_runs;
+        const timezone = run.race_registry?.timezone ?? run.timezone;
+        if (!timezone) return false;
         return !isCityRunPast(
           {
-            date: run.date,
+            runDay: run.runDay,
             startTimeHour: run.startTimeHour,
             startTimeMinute: run.startTimeMinute,
             startTimePeriod: run.startTimePeriod,
-            timezone: run.timezone,
+            timezone,
           },
           nowMs
         );
@@ -64,12 +67,12 @@ export async function GET(request: Request) {
       .map((r) => ({
         id: r.city_runs.id,
         title: r.city_runs.title,
-        date: r.city_runs.date.toISOString(),
+        runDay: r.city_runs.runDay,
         city: r.city_runs.citySlug,
         startTimeHour: r.city_runs.startTimeHour,
         startTimeMinute: r.city_runs.startTimeMinute,
         startTimePeriod: r.city_runs.startTimePeriod,
-        timezone: r.city_runs.timezone,
+        timezone: r.city_runs.race_registry?.timezone ?? r.city_runs.timezone,
         runClubId: r.city_runs.runClubId,
         runClub: r.city_runs.runClub,
         attachedWorkout: r.city_runs.plannedWorkout

@@ -1,4 +1,4 @@
-export type DayCorrectionField = "title" | "date" | "startTime" | "meetUpPoint";
+export type DayCorrectionField = "title" | "runDay" | "startTime" | "meetUpPoint";
 
 export type DayCorrectionRow = {
   line: number;
@@ -10,7 +10,7 @@ export type DayCorrectionRow = {
 
 const CSV_HEADER = "runId,field,action,value";
 
-const FIELD_SET = new Set<DayCorrectionField>(["title", "date", "startTime", "meetUpPoint"]);
+const FIELD_SET = new Set<DayCorrectionField>(["title", "runDay", "startTime", "meetUpPoint"]);
 
 function parseCsvLine(line: string): string[] {
   const out: string[] = [];

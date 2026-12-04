@@ -18,7 +18,7 @@ export type DiscoverRunnerCard = {
   nextRun: {
     id: string;
     title: string;
-    date: string;
+    runDay: string;
     meetUpPoint: string;
     citySlug: string;
     gorunPath: string;

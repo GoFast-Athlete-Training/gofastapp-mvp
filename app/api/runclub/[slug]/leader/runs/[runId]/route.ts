@@ -10,7 +10,8 @@ import {
 } from '@/lib/run-club-leader-scope';
 import { parseRunTotalMiles } from '@/lib/parse-run-total-miles';
 import { toCanonicalDayOfWeek } from '@/lib/utils/dayOfWeekConverter';
-import { parseCalendarDateForWrite } from '@/lib/calendar-date';
+import { isDateKey } from '@/lib/calendar-date';
+import { maybeStampCityRunStartsAtOnUpdate } from '@/lib/city-run/stamp-city-run-write';
 import {
   fieldsWhenSettingWorkflowStatus,
   type RunWorkflowStatus,
@@ -33,7 +34,17 @@ export async function PATCH(
 
     const run = await prisma.city_runs.findUnique({
       where: { id: runId },
-      select: { id: true, runClubId: true, workflowStatus: true },
+      select: {
+        id: true,
+        runClubId: true,
+        workflowStatus: true,
+        runDay: true,
+        timezone: true,
+        raceRegistryId: true,
+        startTimeHour: true,
+        startTimeMinute: true,
+        startTimePeriod: true,
+      },
     });
 
     if (!run || run.runClubId !== auth.club.id) {
@@ -47,8 +58,12 @@ export async function PATCH(
     if (patch.title !== undefined && String(patch.title).trim()) {
       updateData.title = String(patch.title).trim();
     }
-    if (patch.date !== undefined && patch.date) {
-      updateData.date = parseCalendarDateForWrite(String(patch.date));
+    if (patch.runDay !== undefined) {
+      const runDay = String(patch.runDay).trim();
+      if (!isDateKey(runDay)) {
+        return NextResponse.json({ success: false, error: 'runDay must be YYYY-MM-DD' }, { status: 400 });
+      }
+      updateData.runDay = runDay;
     }
     if (patch.dayOfWeek !== undefined) {
       const canonical =
@@ -177,6 +192,8 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: 'No allowed fields to update' }, { status: 400 });
     }
 
+    maybeStampCityRunStartsAtOnUpdate(updateData, run);
+
     const updated = await prisma.city_runs.update({
       where: { id: runId },
       data: updateData as Parameters<typeof prisma.city_runs.update>[0]['data'],
@@ -189,7 +206,7 @@ export async function PATCH(
       success: true,
       run: {
         ...updated,
-        date: updated.date.toISOString(),
+        runDay: updated.runDay,
         postRunPublishedAt: updated.postRunPublishedAt?.toISOString() ?? null,
       },
       message: publishedPostRun

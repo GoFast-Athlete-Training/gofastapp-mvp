@@ -7,7 +7,7 @@ export type PublicCityRunPayload = {
   title: string;
   citySlug?: string;
   dayOfWeek?: string | null;
-  date: string;
+  runDay: string;
   meetUpPoint?: string | null;
   meetUpStreetAddress?: string | null;
   meetUpCity?: string | null;
@@ -90,7 +90,7 @@ export function mapPublicRunToCityRunDetails(
     title: publicRun.title,
     citySlug: publicRun.citySlug,
     dayOfWeek: publicRun.dayOfWeek ?? null,
-    date: publicRun.date,
+    runDay: publicRun.runDay,
     runSeriesId,
     cityRunType: publicRun.cityRunType ?? null,
     runSeries: series,

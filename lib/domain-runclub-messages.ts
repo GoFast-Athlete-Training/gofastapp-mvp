@@ -20,7 +20,7 @@ export type RunClubMessageRow = {
   linkedRun?: {
     id: string;
     title: string;
-    date: Date;
+    runDay: string;
     slug: string | null;
   } | null;
   membershipRole?: string | null;
@@ -64,7 +64,7 @@ export async function listRunClubMessages(runClubId: string): Promise<RunClubMes
         select: {
           id: true,
           title: true,
-          date: true,
+          runDay: true,
           slug: true,
         },
       },
@@ -133,7 +133,7 @@ export async function postRunClubMessage(params: {
         select: {
           id: true,
           title: true,
-          date: true,
+          runDay: true,
           slug: true,
         },
       },

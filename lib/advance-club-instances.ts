@@ -2,18 +2,17 @@ import { Prisma } from "@prisma/client";
 import {
   addCalendarDays,
   dateKeyFromDate,
-  dateKeyToUtcNoonDate,
-  dateKeyToUtcStartOfDay,
 } from "@/lib/calendar-date";
 import { prisma } from "@/lib/prisma";
 import { generateUniqueCityRunSlug } from "@/lib/slug-utils";
 import { inferRegionSlugFromCitySlug } from "@/lib/region-slug";
 import { isClubRunAutoAdvanceEnabled } from "@/lib/club-run-auto-advance";
+import { todayKeyInTimezone } from "@/lib/run-discover-freshness";
 
 export type RunInstanceSummary = {
   id: string;
   title: string;
-  date: string;
+  runDay: string;
   published: boolean;
   workflowStatus: string;
   runSeriesId: string;
@@ -52,35 +51,10 @@ function generateId(): string {
   return `c${timestamp}${random}`;
 }
 
-export function getStartOfTodayUTC(): Date {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
-}
-
-export function dateToYmd(date: Date): string {
-  return dateKeyFromDate(date);
-}
-
-export function parseYmd(ymd: string): Date {
-  return dateKeyToUtcNoonDate(ymd);
-}
-
-export function addDaysUtc(date: Date, days: number): Date {
-  return dateKeyToUtcNoonDate(addCalendarDays(date, days));
-}
-
-function dayRangeUtc(ymd: string): { start: Date; end: Date } {
-  const start = dateKeyToUtcStartOfDay(ymd);
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 1);
-  return { start, end };
-}
-
 function mapRunSummary(run: {
   id: string;
   title: string;
-  date: Date;
+  runDay: string;
   published: boolean;
   workflowStatus: string;
   runSeriesId: string | null;
@@ -95,7 +69,7 @@ function mapRunSummary(run: {
   return {
     id: run.id,
     title: run.title,
-    date: run.date.toISOString(),
+    runDay: run.runDay,
     published: run.published,
     workflowStatus: run.workflowStatus,
     runSeriesId: run.runSeriesId,
@@ -122,40 +96,40 @@ export function titleForAdvancedDate(priorTitle: string, targetYmd: string): str
 
 /** Next N weekly dates on or after today, stepping from the latest prior occurrence. */
 export function getHorizonTargetDatesFromPrior(
-  priorDate: Date,
+  priorDay: string,
   horizonWeeks: number = DEFAULT_ADVANCE_HORIZON_WEEKS,
-  startOfToday: Date = getStartOfTodayUTC()
+  today: string = dateKeyFromDate(new Date())
 ): string[] {
-  let target = addDaysUtc(priorDate, 7);
-  while (target < startOfToday) {
-    target = addDaysUtc(target, 7);
+  let target = addCalendarDays(priorDay, 7);
+  while (target < today) {
+    target = addCalendarDays(target, 7);
   }
   const dates: string[] = [];
   for (let i = 0; i < horizonWeeks; i++) {
-    dates.push(dateToYmd(addDaysUtc(target, i * 7)));
+    dates.push(addCalendarDays(target, i * 7));
   }
   return dates;
 }
 
 export function computeLaneAdvanceState(
-  latestPriorDate: Date | null,
-  futureOrTodayDates: Date[],
+  latestPriorDay: string | null,
+  futureOrTodayDays: string[],
   horizonWeeks: number = DEFAULT_ADVANCE_HORIZON_WEEKS,
-  startOfToday: Date = getStartOfTodayUTC()
+  today: string = dateKeyFromDate(new Date())
 ): {
   needsAdvance: boolean;
   expectedNextDateYmd: string | null;
   horizonDates: string[];
 } {
-  if (!latestPriorDate) {
+  if (!latestPriorDay) {
     return { needsAdvance: false, expectedNextDateYmd: null, horizonDates: [] };
   }
   const horizonDates = getHorizonTargetDatesFromPrior(
-    latestPriorDate,
+    latestPriorDay,
     horizonWeeks,
-    startOfToday
+    today
   );
-  const futureYmds = new Set(futureOrTodayDates.map((d) => dateToYmd(d)));
+  const futureYmds = new Set(futureOrTodayDays);
   const missing = horizonDates.filter((d) => !futureYmds.has(d));
   return {
     needsAdvance: missing.length > 0,
@@ -167,7 +141,7 @@ export function computeLaneAdvanceState(
 const CLUB_RUN_SELECT = {
   id: true,
   title: true,
-  date: true,
+  runDay: true,
   published: true,
   workflowStatus: true,
   runSeriesId: true,
@@ -225,7 +199,7 @@ export async function fetchClubSeriesRuns(runClubId: string) {
       runSeriesId: { not: null },
     },
     select: CLUB_RUN_SELECT,
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ runDay: "desc" }, { createdAt: "desc" }],
   });
 }
 
@@ -234,17 +208,16 @@ async function findRunOnDate(
   runSeriesId: string,
   dateYmd: string
 ) {
-  const { start, end } = dayRangeUtc(dateYmd);
   return prisma.city_runs.findFirst({
     where: {
       runClubId,
       runSeriesId,
-      date: { gte: start, lt: end },
+      runDay: dateYmd,
     },
     select: {
       id: true,
       title: true,
-      date: true,
+      runDay: true,
       published: true,
       workflowStatus: true,
       runSeriesId: true,
@@ -258,7 +231,6 @@ export async function resolveClubInstanceLanes(
   runClubId: string
 ): Promise<InstanceLane[]> {
   const runs = await fetchClubSeriesRuns(runClubId);
-  const startOfToday = getStartOfTodayUTC();
 
   const bySeries = new Map<string, typeof runs>();
   for (const run of runs) {
@@ -271,24 +243,27 @@ export async function resolveClubInstanceLanes(
   const lanes: InstanceLane[] = [];
 
   for (const [runSeriesId, seriesRuns] of bySeries) {
+    const timezone = seriesRuns.find((run) => run.timezone)?.timezone;
+    if (!timezone) continue;
+    const today = todayKeyInTimezone(new Date(), timezone);
     const summaries = seriesRuns
       .map(mapRunSummary)
       .filter((r): r is RunInstanceSummary => r != null);
 
-    const historical = summaries.filter((r) => new Date(r.date) < startOfToday);
-    const futureOrToday = summaries.filter((r) => new Date(r.date) >= startOfToday);
+    const historical = summaries.filter((r) => r.runDay < today);
+    const futureOrToday = summaries.filter((r) => r.runDay >= today);
 
-    historical.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    futureOrToday.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    historical.sort((a, b) => b.runDay.localeCompare(a.runDay));
+    futureOrToday.sort((a, b) => a.runDay.localeCompare(b.runDay));
 
     const latestPriorRun = historical[0] ?? null;
     const nextRun = futureOrToday[0] ?? null;
 
     const { needsAdvance, expectedNextDateYmd } = computeLaneAdvanceState(
-      latestPriorRun ? new Date(latestPriorRun.date) : null,
-      futureOrToday.map((r) => new Date(r.date)),
+      latestPriorRun?.runDay ?? null,
+      futureOrToday.map((r) => r.runDay),
       DEFAULT_ADVANCE_HORIZON_WEEKS,
-      startOfToday
+      today
     );
 
     lanes.push({
@@ -302,9 +277,9 @@ export async function resolveClubInstanceLanes(
   }
 
   lanes.sort((a, b) => {
-    const aDate = a.nextRun?.date ?? a.latestPriorRun?.date ?? "";
-    const bDate = b.nextRun?.date ?? b.latestPriorRun?.date ?? "";
-    return new Date(bDate).getTime() - new Date(aDate).getTime();
+    const aDate = a.nextRun?.runDay ?? a.latestPriorRun?.runDay ?? "";
+    const bDate = b.nextRun?.runDay ?? b.latestPriorRun?.runDay ?? "";
+    return bDate.localeCompare(aDate);
   });
 
   return lanes;
@@ -317,7 +292,6 @@ export async function duplicateRunForward(
   staffGeneratedId?: string | null,
   publishLive = false
 ) {
-  const targetDate = parseYmd(targetYmd);
   const title = titleForAdvancedDate(prior.title, targetYmd);
 
   let clubSlug: string | null = null;
@@ -332,7 +306,7 @@ export async function duplicateRunForward(
   let runSlug: string | null = null;
   try {
     runSlug = await generateUniqueCityRunSlug(title, {
-      date: targetDate,
+      date: targetYmd,
       clubSlug,
     });
   } catch {
@@ -353,7 +327,7 @@ export async function duplicateRunForward(
     workflowStatus: publishLive ? "APPROVED" : "DEVELOP",
     published: publishLive,
     dayOfWeek: prior.dayOfWeek,
-    date: targetDate,
+    runDay: targetYmd,
     startTimeHour: prior.startTimeHour,
     startTimeMinute: prior.startTimeMinute,
     startTimePeriod: prior.startTimePeriod,
@@ -410,7 +384,7 @@ export async function duplicateRunForward(
     select: {
       id: true,
       title: true,
-      date: true,
+      runDay: true,
       published: true,
       workflowStatus: true,
       runSeriesId: true,
@@ -453,7 +427,6 @@ export async function advanceClubInstances(opts: {
       : null;
 
   const runs = await fetchClubSeriesRuns(runClubId);
-  const startOfToday = getStartOfTodayUTC();
 
   const bySeries = new Map<string, (typeof runs)[number][]>();
   for (const run of runs) {
@@ -467,23 +440,35 @@ export async function advanceClubInstances(opts: {
   const results: AdvanceResult[] = [];
 
   for (const [runSeriesId, seriesRuns] of bySeries) {
-    const historical = seriesRuns.filter((run) => run.date < startOfToday);
+    const timezone = seriesRuns.find((run) => run.timezone)?.timezone;
+    if (!timezone) {
+      results.push({
+        runSeriesId,
+        priorRunId: "",
+        targetDateYmd: "",
+        outcome: "error",
+        error: "Canonical IANA timezone is required",
+      });
+      continue;
+    }
+    const today = todayKeyInTimezone(new Date(), timezone);
+    const historical = seriesRuns.filter((run) => run.runDay < today);
     if (historical.length === 0) {
       continue;
     }
 
-    historical.sort((a, b) => b.date.getTime() - a.date.getTime());
+    historical.sort((a, b) => b.runDay.localeCompare(a.runDay));
     const latestPrior = historical[0];
-    const futureOrToday = seriesRuns.filter((run) => run.date >= startOfToday);
-    futureOrToday.sort((a, b) => b.date.getTime() - a.date.getTime());
+    const futureOrToday = seriesRuns.filter((run) => run.runDay >= today);
+    futureOrToday.sort((a, b) => b.runDay.localeCompare(a.runDay));
 
     let template: (typeof runs)[number] = futureOrToday[0] ?? latestPrior;
     const horizonDates = getHorizonTargetDatesFromPrior(
-      latestPrior.date,
+      latestPrior.runDay,
       horizonWeeks,
-      startOfToday
+      today
     );
-    const existingYmds = new Set(seriesRuns.map((run) => dateToYmd(run.date)));
+    const existingYmds = new Set(seriesRuns.map((run) => run.runDay));
 
     for (const targetYmd of horizonDates) {
       try {
@@ -538,7 +523,9 @@ export async function advanceClubInstances(opts: {
   if (filterIds) {
     for (const seriesId of filterIds) {
       const seriesRuns = bySeries.get(seriesId) ?? [];
-      const hasPrior = seriesRuns.some((run) => run.date < startOfToday);
+      const timezone = seriesRuns.find((run) => run.timezone)?.timezone;
+      const today = timezone ? todayKeyInTimezone(new Date(), timezone) : null;
+      const hasPrior = today != null && seriesRuns.some((run) => run.runDay < today);
       if (!hasPrior) {
         results.push({
           runSeriesId: seriesId,

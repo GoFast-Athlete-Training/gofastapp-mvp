@@ -2,6 +2,7 @@ import { WorkoutType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { buildCourseSnapFromRun, courseSnapToJson } from '@/lib/city-run/course-snap';
 import { buildCityRunMatchLabel } from '@/lib/city-run/match-label';
+import { dateKeyToUtcNoonDate } from '@/lib/calendar-date';
 
 function generateId(): string {
   const timestamp = Date.now().toString(36);
@@ -64,7 +65,7 @@ export async function upsertIndividualCityRunStampForAthlete(
     ? buildCityRunMatchLabel({
         club: clubForMatch,
         dayOfWeek: run.dayOfWeek,
-        runDate: run.date,
+        runDate: run.runDay,
         workoutTitle: run.title,
       })
     : run.title.trim() || 'Run';
@@ -83,7 +84,8 @@ export async function upsertIndividualCityRunStampForAthlete(
       where: { id: existing.id },
       data: {
         title,
-        date: run.date,
+        date: dateKeyToUtcNoonDate(run.runDay),
+        planDay: run.runDay,
         estimatedDistanceInMeters,
         courseSnapJson: courseJson,
         cityRunMatchLabel: matchLabel,
@@ -101,7 +103,8 @@ export async function upsertIndividualCityRunStampForAthlete(
       athleteId,
       planId: null,
       cityRunId,
-      date: run.date,
+      date: dateKeyToUtcNoonDate(run.runDay),
+      planDay: run.runDay,
       estimatedDistanceInMeters,
       courseSnapJson: courseJson,
       cityRunMatchLabel: matchLabel,

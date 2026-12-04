@@ -38,7 +38,7 @@ export default function RunManageRunCheckBar({
         run: {
           id: cityRunId,
           title: values.title,
-          date: values.date,
+          runDay: values.date,
           startTimeHour: values.startTimeHour ? Number(values.startTimeHour) : null,
           startTimeMinute: values.startTimeMinute ? Number(values.startTimeMinute) : null,
           startTimePeriod: values.startTimePeriod || null,

@@ -7,6 +7,7 @@ import { ClipboardCopy, Upload } from "lucide-react";
 import runmanageApi from "@/lib/runmanage/api-client";
 import { RUN_MANAGE_THIS_WEEK_PATH, runManageCreatePath } from "@/lib/runmanage/paths";
 import { dayRunRowFromManageRun } from "@/lib/runmanage/day-validate-llm-packet";
+import { formatCalendarDate } from "@/lib/calendar-date";
 import { RunManageDayCorrectionsDialog } from "@/components/runmanage/RunManageDayCorrectionsDialog";
 import {
   RunManageWeekStrip,
@@ -16,13 +17,13 @@ import {
 
 interface Run {
   id: string;
-  date: string;
+  runDay: string;
 }
 
 type DayRun = {
   id: string;
   title: string;
-  date: string;
+  runDay: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
@@ -36,21 +37,20 @@ type DayRun = {
   } | null;
 };
 
-function formatRunDate(iso: string) {
+function formatRunDate(runDay: string) {
   try {
-    return new Date(iso).toLocaleDateString(undefined, {
+    return formatCalendarDate(runDay, {
       weekday: "short",
       month: "short",
       day: "numeric",
     });
   } catch {
-    return iso;
+    return runDay;
   }
 }
 
 function dateKeyFromRun(run: Run): string {
-  if (!run.date) return "";
-  return ymdLocal(new Date(run.date));
+  return run.runDay;
 }
 
 export function RunManageDashboardHome() {
@@ -150,9 +150,8 @@ export function RunManageDashboardHome() {
   const runsByDayInWeek = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of runs) {
-      if (!r.date) continue;
-      const d = new Date(r.date);
-      if (d < weekStart || d >= weekEndExclusive) continue;
+      if (!r.runDay) continue;
+      if (r.runDay < ymdLocal(weekStart) || r.runDay >= ymdLocal(weekEndExclusive)) continue;
       const key = dateKeyFromRun(r);
       if (!key) continue;
       map.set(key, (map.get(key) ?? 0) + 1);
@@ -166,7 +165,7 @@ export function RunManageDashboardHome() {
         dayRunRowFromManageRun({
           id: r.id,
           title: r.title,
-          date: r.date ?? selectedDayYmd ?? "",
+          runDay: r.runDay ?? selectedDayYmd ?? "",
           startTimeHour: r.startTimeHour,
           startTimeMinute: r.startTimeMinute,
           startTimePeriod: r.startTimePeriod,

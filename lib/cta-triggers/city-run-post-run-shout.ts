@@ -5,6 +5,7 @@ import {
   isCityRunWithinPostRunCheckinWindow,
   RUN_PAST_BUFFER_MS,
 } from '@/lib/city-run-clock';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
 
 export { RUN_PAST_BUFFER_MS };
 
@@ -13,20 +14,21 @@ export const POST_RUN_CTA_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const LOOKBACK_MS = POST_RUN_CTA_MAX_AGE_MS;
 
 type RunClockRow = {
-  date: Date;
+  runDay: string;
   startTimeHour?: number | null;
   startTimeMinute?: number | null;
   startTimePeriod?: string | null;
-  timezone?: string | null;
+  timezone: string | null;
+  race_registry?: { timezone: string | null } | null;
 };
 
 function runClock(run: RunClockRow) {
   return {
-    date: run.date,
+    runDay: run.runDay,
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
     startTimePeriod: run.startTimePeriod,
-    timezone: run.timezone,
+    timezone: run.race_registry?.timezone ?? run.timezone ?? '',
   };
 }
 
@@ -57,11 +59,12 @@ const RUN_CLUB_SELECT = {
 const RUN_CLOCK_SELECT = {
   id: true,
   title: true,
-  date: true,
+  runDay: true,
   startTimeHour: true,
   startTimeMinute: true,
   startTimePeriod: true,
   timezone: true,
+  race_registry: { select: { timezone: true } },
   cityRunType: true,
   runClubId: true,
   athleteGeneratedId: true,
@@ -72,7 +75,7 @@ export type CityRunPostRunShoutCta = {
   type: 'cityRunPostRunShoutCta';
   runId: string;
   runTitle: string;
-  runDate: string;
+  runDay: string;
   cityRunType?: string | null;
   runClub: {
     id: string;
@@ -145,7 +148,7 @@ export async function findCityRunPostRunShoutCta(
       type: 'cityRunPostRunShoutCta',
       runId: run.id,
       runTitle: run.title,
-      runDate: run.date.toISOString(),
+      runDay: run.runDay,
       cityRunType: run.cityRunType,
       runClub: run.runClub,
       hasCheckin: true,
@@ -169,7 +172,7 @@ export async function findCityRunPostRunShoutCta(
       athleteId,
       status: 'going',
       city_runs: {
-        date: { gte: since },
+        runDay: { gte: addCalendarDays(dateKeyFromDate(since), -1) },
       },
     },
     include: {
@@ -178,7 +181,7 @@ export async function findCityRunPostRunShoutCta(
   });
 
   const sortedGoingRsvps = goingRsvps.sort(
-    (a, b) => b.city_runs.date.getTime() - a.city_runs.date.getTime()
+    (a, b) => b.city_runs.runDay.localeCompare(a.city_runs.runDay)
   );
 
   for (const rsvp of sortedGoingRsvps) {
@@ -217,7 +220,7 @@ export async function findCityRunPostRunShoutCta(
       type: 'cityRunPostRunShoutCta',
       runId: run.id,
       runTitle: run.title,
-      runDate: run.date.toISOString(),
+      runDay: run.runDay,
       cityRunType: run.cityRunType,
       runClub: run.runClub,
       hasCheckin: false,

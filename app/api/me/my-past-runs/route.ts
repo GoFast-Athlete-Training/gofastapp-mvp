@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 import { prisma } from "@/lib/prisma";
 import { isCityRunPast, isCityRunWithinPostRunCheckinWindow } from "@/lib/city-run-clock";
+import { addCalendarDays, dateKeyFromDate } from "@/lib/calendar-date";
 
 /**
  * GET /api/me/my-past-runs — city runs this athlete RSVP'd "going", past the check-in window,
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   }
   const { athlete } = auth;
   const nowMs = Date.now();
-  const lookbackStart = new Date(nowMs - 24 * 60 * 60 * 1000);
+  const lookbackStart = addCalendarDays(dateKeyFromDate(new Date(nowMs)), -2);
 
   try {
     const rsvps = await prisma.city_run_rsvps.findMany({
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
         status: "going",
         city_runs: {
           cityRunType: { in: ['CLUB', 'INDIVIDUAL', 'RUN_CREW'] },
-          date: { gte: lookbackStart },
+          runDay: { gte: lookbackStart },
           city_run_checkins: {
             none: { athleteId: athlete.id },
           },
@@ -36,12 +37,13 @@ export async function GET(request: Request) {
           select: {
             id: true,
             title: true,
-            date: true,
+            runDay: true,
             citySlug: true,
             startTimeHour: true,
             startTimeMinute: true,
             startTimePeriod: true,
             timezone: true,
+            race_registry: { select: { timezone: true } },
             runClub: {
               select: {
                 id: true,
@@ -54,19 +56,21 @@ export async function GET(request: Request) {
           },
         },
       },
-      orderBy: { city_runs: { date: "desc" } },
+      orderBy: { city_runs: { runDay: "desc" } },
       take: 20,
     });
 
     const runs = rsvps
       .filter((r) => {
         const run = r.city_runs;
+        const timezone = run.race_registry?.timezone ?? run.timezone;
+        if (!timezone) return false;
         const clock = {
-          date: run.date,
+          runDay: run.runDay,
           startTimeHour: run.startTimeHour,
           startTimeMinute: run.startTimeMinute,
           startTimePeriod: run.startTimePeriod,
-          timezone: run.timezone,
+          timezone,
         };
         return (
           isCityRunPast(clock, nowMs) &&
@@ -77,7 +81,7 @@ export async function GET(request: Request) {
       .map((r) => ({
         id: r.city_runs.id,
         title: r.city_runs.title,
-        date: r.city_runs.date.toISOString(),
+        runDay: r.city_runs.runDay,
         city: r.city_runs.citySlug,
         runClub: r.city_runs.runClub,
       }));

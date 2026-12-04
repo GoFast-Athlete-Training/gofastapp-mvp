@@ -2,10 +2,10 @@
 
 import { Camera, MessageSquare } from 'lucide-react';
 import type { CompletedRunFeedItem } from '@/lib/runclub/completed-run-feed';
+import { formatCalendarDate } from '@/lib/calendar-date';
 
 function formatFeedDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('en-US', {
+  return formatCalendarDate(dateStr, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -26,7 +26,7 @@ function FeedCard({ item }: { item: CompletedRunFeedItem }) {
       ) : null}
       <div className="px-4 py-3">
         <p className="text-sm font-semibold text-gray-900">{item.runTitle}</p>
-        <p className="text-xs text-gray-500 mt-0.5">{formatFeedDate(item.runDate)}</p>
+        <p className="text-xs text-gray-500 mt-0.5">{formatFeedDate(item.runDay)}</p>
         {item.meetUpPoint ? (
           <p className="text-xs text-gray-400 mt-1 truncate">{item.meetUpPoint}</p>
         ) : null}

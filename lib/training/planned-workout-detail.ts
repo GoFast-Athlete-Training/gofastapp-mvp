@@ -59,7 +59,7 @@ const instanceDetailInclude = {
     },
   },
   city_runs: {
-    select: { id: true, date: true, createdAt: true },
+    select: { id: true, runDay: true, createdAt: true },
     orderBy: { createdAt: "desc" as const },
     take: 3,
   },

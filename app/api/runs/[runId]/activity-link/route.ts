@@ -4,12 +4,8 @@ import { NextResponse } from "next/server";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 import { prisma } from "@/lib/prisma";
 import { resolveCityRunIdBySegment } from "@/lib/city-run-resolve-segment";
-
-function utcCalendarDaysApart(a: Date, b: Date): number {
-  const ua = Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate());
-  const ub = Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate());
-  return Math.round((ua - ub) / 86400000);
-}
+import { addCalendarDays } from "@/lib/calendar-date";
+import { instantCivilDayInTimezone } from "@/lib/city-run-clock";
 
 /**
  * GET /api/runs/[runId]/activity-link
@@ -92,7 +88,10 @@ export async function POST(
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const run = await prisma.city_runs.findUnique({ where: { id: resolvedId } });
+    const run = await prisma.city_runs.findUnique({
+      where: { id: resolvedId },
+      include: { race_registry: { select: { timezone: true } } },
+    });
     if (!run) return NextResponse.json({ error: "Run not found" }, { status: 404 });
 
     const body = (await request.json().catch(() => ({}))) as {
@@ -115,10 +114,17 @@ export async function POST(
           { status: 400 }
         );
       }
-      const apart = utcCalendarDaysApart(run.date, activity.startTime);
-      if (apart > 1) {
+      const timezone = run.race_registry?.timezone ?? run.timezone;
+      if (!timezone) {
+        return NextResponse.json({ error: "Run canonical timezone is missing" }, { status: 409 });
+      }
+      const activityDay = instantCivilDayInTimezone(activity.startTime, timezone);
+      if (
+        activityDay < addCalendarDays(run.runDay, -1) ||
+        activityDay > addCalendarDays(run.runDay, 1)
+      ) {
         return NextResponse.json(
-          { error: "Activity must be within one calendar day (UTC) of the run" },
+          { error: "Activity must be within one local calendar day of the run" },
           { status: 400 }
         );
       }

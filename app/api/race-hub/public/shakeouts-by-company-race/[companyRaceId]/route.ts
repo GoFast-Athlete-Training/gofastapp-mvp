@@ -35,9 +35,10 @@ export async function GET(
         cityRunType: "RACE_SHAKEOUT",
         published: true,
       },
-      orderBy: { date: "asc" },
+      orderBy: { runDay: "asc" },
       include: {
         runClub: { select: { id: true, name: true, slug: true } },
+        race_registry: { select: { timezone: true } },
       },
     });
 

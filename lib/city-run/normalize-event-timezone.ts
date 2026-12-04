@@ -1,8 +1,3 @@
-export const DEFAULT_EVENT_TIMEZONE = 'America/New_York';
-
-/** Default spreadsheet / staff label (East Coast). */
-export const DEFAULT_EVENT_TIMEZONE_STAFF = 'EST';
-
 export function isValidIanaTimezone(tz: string): boolean {
   const trimmed = tz.trim();
   if (!trimmed) return false;
@@ -48,15 +43,4 @@ export function normalizeEventTimezoneInput(raw: string): string {
   if (aliased) return aliased;
   if (isValidIanaTimezone(trimmed)) return trimmed;
   return trimmed;
-}
-
-export function resolveEventTimezoneForWrite(
-  raw: string | null | undefined,
-  fallback: string = DEFAULT_EVENT_TIMEZONE_STAFF,
-): string {
-  const trimmed = raw?.trim() ?? '';
-  if (trimmed) return normalizeEventTimezoneInput(trimmed);
-  const fromFallback = normalizeEventTimezoneInput(fallback);
-  if (fromFallback && isValidIanaTimezone(fromFallback)) return fromFallback;
-  return DEFAULT_EVENT_TIMEZONE;
 }

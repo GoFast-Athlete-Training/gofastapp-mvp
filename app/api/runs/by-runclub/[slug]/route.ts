@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { addCalendarDays, dateKeyFromDate } from "@/lib/calendar-date";
+import { isCityRunPast } from "@/lib/city-run-clock";
 
 export const dynamic = "force-dynamic";
 
@@ -43,13 +45,13 @@ export async function GET(
     }
 
     // Get upcoming runs for this run club
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const now = new Date();
+    const fromDay = addCalendarDays(dateKeyFromDate(now), -1);
 
     const runs = await prisma.city_runs.findMany({
       where: {
         runClubId: runClub.id,
-        date: { gte: today },
+        runDay: { gte: fromDay },
       },
       include: {
         runClub: {
@@ -62,17 +64,25 @@ export async function GET(
         },
       },
       orderBy: {
-        date: "asc",
+        runDay: "asc",
       },
-      take: 20, // Limit to 20 upcoming runs
+      take: 40,
     });
 
     // Transform to public-safe format (include slug for share URLs)
-    const publicRuns = runs.map((run) => ({
+    const publicRuns = runs.filter((run) =>
+      Boolean(run.timezone) && !isCityRunPast({
+        runDay: run.runDay,
+        timezone: run.timezone!,
+        startTimeHour: run.startTimeHour,
+        startTimeMinute: run.startTimeMinute,
+        startTimePeriod: run.startTimePeriod,
+      }, now.getTime())
+    ).slice(0, 20).map((run) => ({
       id: run.id,
       slug: run.slug ?? null,
       title: run.title,
-      date: run.date.toISOString(),
+      runDay: run.runDay,
       startTimeHour: run.startTimeHour,
       startTimeMinute: run.startTimeMinute,
       startTimePeriod: run.startTimePeriod,

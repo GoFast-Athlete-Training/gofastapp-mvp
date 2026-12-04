@@ -7,6 +7,7 @@ import {
   athletePublicLandingUrl,
 } from '@/lib/gofast-with-me/athlete-community-routes';
 import { runnerPublicSegmentUrl } from '@/lib/gofast-with-me/runner-public-url';
+import { formatCityRunDateInZone } from '@/lib/city-run/city-run-zoned-format';
 
 type Props = {
   community: AthleteCommunityPayload;
@@ -124,7 +125,7 @@ export default function PublicContainerPreview({ community, handle, firstName }:
             >
               <p className="text-base font-bold text-gray-900">{nextRun.title}</p>
               <p className="mt-1 text-sm text-gray-600">
-                {formatWhen(nextRun.date)} · {nextRun.gofastCity}
+                {formatCityRunDateInZone(nextRun.runDay, nextRun.timezone)} · {nextRun.gofastCity}
                 {nextRun.meetUpPoint ? ` · ${nextRun.meetUpPoint}` : ''}
               </p>
               <span className="mt-3 inline-block rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white">

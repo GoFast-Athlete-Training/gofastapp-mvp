@@ -13,11 +13,9 @@ test("serializeHubShakeout includes import stub fields", () => {
   const run = {
     id: "c1",
     title: "Shakeout",
-    date: new Date("2026-10-24T12:00:00.000Z"),
     runDay: "2026-10-24",
     meetUpPoint: "Start",
     timezone: "America/New_York",
-    startsAt: null,
     meetUpLat: null,
     meetUpLng: null,
     totalMiles: 3,

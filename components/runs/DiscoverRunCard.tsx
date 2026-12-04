@@ -8,7 +8,7 @@ export type DiscoverRunCardRun = {
   id: string;
   slug?: string | null;
   title: string;
-  date: string;
+  runDay: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
@@ -60,7 +60,7 @@ export default function DiscoverRunCard({ run }: { run: DiscoverRunCardRun }) {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-gray-700">
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="h-4 w-4 text-gray-400 shrink-0" aria-hidden />
-              {formatRunDate(run.date)}
+              {formatRunDate(run.runDay)}
             </span>
             {time ? (
               <span className="inline-flex items-center gap-1.5">

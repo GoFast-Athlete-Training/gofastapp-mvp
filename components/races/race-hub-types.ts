@@ -54,9 +54,8 @@ export type RaceEventRow = {
 export type ShakeoutRunRow = {
   id: string;
   title: string;
-  date: string;
+  runDay: string;
   timezone?: string | null;
-  startsAt?: string | null;
   meetUpPoint: string;
   meetUpLat: number | null;
   meetUpLng: number | null;

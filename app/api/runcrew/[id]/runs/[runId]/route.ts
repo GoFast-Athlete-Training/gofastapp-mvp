@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { requireAthleteFromBearer } from '@/lib/training/require-athlete';
 import { hydrateCrew } from '@/lib/domain-runcrew';
+import { maybeStampCityRunStartsAtOnUpdate } from '@/lib/city-run/stamp-city-run-write';
 
 // PUT /api/runcrew/[id]/runs/[runId] - Update a run
 export async function PUT(
@@ -59,8 +60,11 @@ export async function PUT(
     if (body.title !== undefined) {
       updateData.title = body.title.trim();
     }
-    if (body.date !== undefined) {
-      updateData.date = new Date(body.date);
+    if (body.runDay !== undefined) {
+      updateData.runDay = body.runDay;
+    }
+    if (body.timezone !== undefined) {
+      updateData.timezone = body.timezone;
     }
     if (body.startTimeHour !== undefined) {
       updateData.startTimeHour = body.startTimeHour ? parseInt(body.startTimeHour, 10) : null;
@@ -101,6 +105,13 @@ export async function PUT(
 
     // Update the run — preserve RUN_CREW type for crew-owned runs
     if (Object.keys(updateData).length > 0) {
+      maybeStampCityRunStartsAtOnUpdate(updateData, {
+        runDay: run.runDay,
+        timezone: run.timezone,
+        startTimeHour: run.startTimeHour,
+        startTimeMinute: run.startTimeMinute,
+        startTimePeriod: run.startTimePeriod,
+      });
       const updated = await prisma.city_runs.update({
         where: { id: runId },
         data: {

@@ -1,9 +1,10 @@
 import { prisma } from '@/lib/prisma';
 import { RUNNING_ACTIVITY_TYPES } from '@/lib/training/activity-type-sets';
-import { getCityRunStartMs } from '@/lib/city-run-clock';
 import { stampPlannedWorkoutIRan } from '@/lib/planned-workouts/i-ran';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
+import { todayKeyInTimezone } from '@/lib/run-discover-freshness';
 
-const CITY_RUN_MATCH_WINDOW_MS = 36 * 60 * 60 * 1000;
+const CITY_RUN_MATCH_WINDOW_MINUTES = 36 * 60;
 
 export type CityRunActivityMatchResult = {
   linked: boolean;
@@ -28,18 +29,36 @@ function generateCheckinId() {
   return generateLinkId();
 }
 
-function runAnchorMs(
-  runDate: Date,
+function activityNearRun(
+  activityStart: Date,
+  runDay: string,
   startTimeHour: number | null,
   startTimeMinute: number | null,
-  startTimePeriod: string | null
-): number {
-  return getCityRunStartMs({
-    date: runDate,
-    startTimeHour,
-    startTimeMinute,
-    startTimePeriod,
-  });
+  startTimePeriod: string | null,
+  timezone: string
+): boolean {
+  if (startTimeHour == null || !timezone) return false;
+  const activityDay = todayKeyInTimezone(activityStart, timezone);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(activityStart);
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const activityMinutes = read('hour') * 60 + read('minute');
+  let hour = startTimeHour;
+  const period = startTimePeriod?.toUpperCase();
+  if (period === 'PM' && hour < 12) hour += 12;
+  if (period === 'AM' && hour === 12) hour = 0;
+  const runMinutes = hour * 60 + (startTimeMinute ?? 0);
+  const dayOffset = [-2, -1, 0, 1, 2].find(
+    (offset) => addCalendarDays(activityDay, offset) === runDay
+  );
+  if (dayOffset == null) return false;
+  return Math.abs(dayOffset * 1440 + runMinutes - activityMinutes) <=
+    CITY_RUN_MATCH_WINDOW_MINUTES;
 }
 
 function normalizeLabel(value: string | null | undefined): string {
@@ -139,26 +158,27 @@ async function matchStampedPlannedWorkout(
 ): Promise<CityRunActivityMatchResult | null> {
   if (!activity.startTime) return null;
 
-  const activityStartMs = activity.startTime.getTime();
-  const activityDayStart = new Date(activity.startTime);
-  activityDayStart.setUTCHours(0, 0, 0, 0);
-  const activityDayEnd = new Date(activityDayStart);
-  activityDayEnd.setUTCDate(activityDayEnd.getUTCDate() + 1);
+  const activityDay = dateKeyFromDate(activity.startTime);
 
   const stamps = await prisma.planned_workouts.findMany({
     where: {
       athleteId: activity.athleteId,
       cityRunId: { not: null },
-      date: { gte: activityDayStart, lt: activityDayEnd },
+      planDay: {
+        gte: addCalendarDays(activityDay, -2),
+        lte: addCalendarDays(activityDay, 2),
+      },
     },
     include: {
       city_run: {
         select: {
           id: true,
-          date: true,
+          runDay: true,
           startTimeHour: true,
           startTimeMinute: true,
           startTimePeriod: true,
+          timezone: true,
+          race_registry: { select: { timezone: true } },
           runClub: { select: { slug: true } },
         },
       },
@@ -192,13 +212,14 @@ async function matchStampedPlannedWorkout(
   const timeCandidates = candidates.filter((stamp) => {
     const run = stamp.city_run;
     if (!run) return false;
-    const anchorMs = runAnchorMs(
-      run.date,
+    return activityNearRun(
+      activity.startTime!,
+      run.runDay,
       run.startTimeHour,
       run.startTimeMinute,
-      run.startTimePeriod
+      run.startTimePeriod,
+      run.race_registry?.timezone ?? run.timezone ?? ''
     );
-    return Math.abs(anchorMs - activityStartMs) <= CITY_RUN_MATCH_WINDOW_MS;
   });
 
   if (timeCandidates.length === 1 && timeCandidates[0].cityRunId && timeCandidates[0].city_run) {
@@ -253,10 +274,12 @@ export async function tryMatchActivityToCityRun(
       city_runs: {
         select: {
           id: true,
-          date: true,
+          runDay: true,
           startTimeHour: true,
           startTimeMinute: true,
           startTimePeriod: true,
+          timezone: true,
+          race_registry: { select: { timezone: true } },
           runClub: { select: { slug: true } },
         },
       },
@@ -267,13 +290,14 @@ export async function tryMatchActivityToCityRun(
   const candidates = checkins.filter((checkin) => {
     const run = checkin.city_runs;
     if (!run) return false;
-    const anchorMs = runAnchorMs(
-      run.date,
+    return activityNearRun(
+      activity.startTime!,
+      run.runDay,
       run.startTimeHour,
       run.startTimeMinute,
-      run.startTimePeriod
+      run.startTimePeriod,
+      run.race_registry?.timezone ?? run.timezone ?? ''
     );
-    return Math.abs(anchorMs - activityStartMs) <= CITY_RUN_MATCH_WINDOW_MS;
   });
 
   if (candidates.length !== 1) {

@@ -32,14 +32,14 @@ export type {
 export { buildRunnerAgenda };
 
 function mapRunClock(run: {
-  date: Date;
+  runDay: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
-  timezone: string | null;
+  timezone: string;
 }) {
   return {
-    date: run.date,
+    runDay: run.runDay,
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
     startTimePeriod: run.startTimePeriod,
@@ -51,7 +51,7 @@ const cityRunSelect = {
   id: true,
   slug: true,
   title: true,
-  date: true,
+  runDay: true,
   citySlug: true,
   cityRunType: true,
   meetUpPoint: true,
@@ -64,6 +64,7 @@ const cityRunSelect = {
   startTimeMinute: true,
   startTimePeriod: true,
   timezone: true,
+  race_registry: { select: { timezone: true } },
   cityRunExecutionStatus: true,
   workoutId: true,
   plannedWorkoutId: true,
@@ -83,7 +84,7 @@ function mapCityRunToJoinedRun(
     id: string;
     slug: string | null;
     title: string;
-    date: Date;
+    runDay: string;
     citySlug: string | null;
     cityRunType: string | null;
     meetUpPoint: string;
@@ -96,6 +97,7 @@ function mapCityRunToJoinedRun(
     startTimeMinute: number | null;
     startTimePeriod: string | null;
     timezone: string | null;
+    race_registry: { timezone: string | null } | null;
     cityRunExecutionStatus: CityRunExecutionStatus;
     workoutId: string | null;
     plannedWorkoutId: string | null;
@@ -108,14 +110,16 @@ function mapCityRunToJoinedRun(
   rsvpRole: string | null,
   nowMs: number,
 ): RunnerJoinedRun {
-  const clock = mapRunClock(run);
+  const timezone = run.race_registry?.timezone ?? run.timezone;
+  if (!timezone) throw new Error(`City run ${run.id} is missing canonical timezone context`);
+  const clock = mapRunClock({ ...run, timezone });
   const checkin = run.city_run_checkins[0] ?? null;
-  const dateKey = ymdFromDate(run.date);
+  const dateKey = run.runDay;
   return {
     id: run.id,
     slug: run.slug,
     title: run.title,
-    date: run.date.toISOString(),
+    runDay: run.runDay,
     dateKey,
     city: run.citySlug,
     cityRunType: run.cityRunType,
@@ -128,7 +132,7 @@ function mapCityRunToJoinedRun(
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
     startTimePeriod: run.startTimePeriod,
-    timezone: run.timezone,
+    timezone,
     runClub: run.runClub,
     runClubId: run.runClubId,
     plannedWorkoutId: run.plannedWorkoutId,
@@ -200,7 +204,7 @@ export async function fetchRunnerAgendaForAthlete(
         },
       },
     },
-    orderBy: { city_runs: { date: 'asc' } },
+    orderBy: { city_runs: { runDay: 'asc' } },
     take: 80,
   });
 
@@ -220,7 +224,7 @@ export async function fetchRunnerAgendaForAthlete(
         take: 1,
       },
     },
-    orderBy: { date: 'asc' },
+    orderBy: { runDay: 'asc' },
     take: 40,
   });
 

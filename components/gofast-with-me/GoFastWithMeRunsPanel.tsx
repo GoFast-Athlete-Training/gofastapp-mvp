@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Route } from 'lucide-react';
 import api from '@/lib/api';
 import type { ContainerHubPayload } from '@/lib/gofast-with-me/container-hub-service';
+import { formatCityRunDateInZone } from '@/lib/city-run/city-run-zoned-format';
 
 type Props = {
   athleteId: string;
@@ -93,7 +94,7 @@ export default function GoFastWithMeRunsPanel({
                 >
                   <span className="font-medium text-gray-900">{r.title}</span>
                   <span className="block text-gray-500 mt-1">
-                    {new Date(r.date).toLocaleString(undefined, {
+                    {formatCityRunDateInZone(r.runDay, r.timezone, {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',

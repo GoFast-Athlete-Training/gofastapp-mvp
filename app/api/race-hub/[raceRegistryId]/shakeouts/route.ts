@@ -22,6 +22,9 @@ export async function GET(
     if (!race) {
       return NextResponse.json({ error: "Race not found" }, { status: 404 });
     }
+    if (!race.timezone?.trim()) {
+      return NextResponse.json({ error: "Race canonical timezone missing" }, { status: 409 });
+    }
 
     const access = await assertRaceHubReadAccessOrPublic(request, race.id);
     if ("error" in access) {
@@ -35,10 +38,11 @@ export async function GET(
         cityRunType: "RACE_SHAKEOUT",
         ...(publishedOnly ? { published: true } : {}),
       },
-      orderBy: { date: "asc" },
+      orderBy: { runDay: "asc" },
       include: {
         city_run_rsvps: true,
         runClub: { select: { id: true, name: true, slug: true } },
+        race_registry: { select: { timezone: true } },
       },
     });
 

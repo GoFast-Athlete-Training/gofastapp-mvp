@@ -6,15 +6,6 @@ export function generateCityRunId(): string {
   return `c${timestamp}${random}`;
 }
 
-export function utcTo12h(d: Date): { hour: number; minute: number; period: string } {
-  const h24 = d.getUTCHours();
-  const m = d.getUTCMinutes();
-  const period = h24 >= 12 ? "PM" : "AM";
-  let h12 = h24 % 12;
-  if (h12 === 0) h12 = 12;
-  return { hour: h12, minute: m, period };
-}
-
 export function citySlugFromRegistry(city: string | null | undefined, slug: string | null): string {
   const fromCity = city?.trim().toLowerCase().replace(/\s+/g, "-");
   if (fromCity) return fromCity.slice(0, 64);
@@ -39,6 +30,7 @@ type RunStoreSnap = { id: string; name: string; slug: string };
 type RunWithClub = city_runs & {
   runClub?: Pick<run_clubs, "id" | "name" | "slug"> | null;
   runStore?: RunStoreSnap | null;
+  race_registry?: { timezone: string | null } | null;
   city_run_rsvps?: ShakeoutRsvpRow[];
 };
 
@@ -69,7 +61,7 @@ export function serializePublicShakeout(
     slug: run.slug,
     title: hub.title,
     companyEventId: run.id,
-    date: hub.date,
+    runDay: hub.runDay,
     meetUpPoint: hub.meetUpPoint,
     totalMiles: hub.totalMiles,
     pace: hub.pace,
@@ -88,7 +80,6 @@ export function serializePublicShakeout(
     organizerName: hub.organizerName,
     shakeoutClubName: hub.shakeoutClubName,
     timezone: hub.timezone,
-    startsAt: hub.startsAt,
   };
 }
 
@@ -98,10 +89,8 @@ export function serializeHubShakeout(run: RunWithClub, viewerAthleteId?: string)
   return {
     id: run.id,
     title: run.title,
-    runDay: run.runDay?.trim() || null,
-    date: run.date.toISOString(),
-    timezone: run.timezone ?? null,
-    startsAt: run.startsAt ? run.startsAt.toISOString() : null,
+    runDay: run.runDay,
+    timezone: run.race_registry?.timezone ?? run.timezone ?? null,
     meetUpPoint: run.meetUpPoint,
     meetUpLat: run.meetUpLat,
     meetUpLng: run.meetUpLng,

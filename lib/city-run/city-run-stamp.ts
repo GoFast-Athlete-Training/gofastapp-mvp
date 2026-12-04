@@ -7,8 +7,8 @@ import {
   resyncAthleteStampFromTemplate,
 } from '@/lib/club-planned-workouts/clone-planned-for-athlete';
 import { pushPlannedWorkoutToGarminForAthlete } from '@/lib/garmin-workouts/push-workout-for-athlete';
-import { ymdFromDate } from '@/lib/training/plan-utils';
 import { resolveWorkoutTargetForAthlete } from '@/lib/training/workout-or-planned-resolve';
+import { dateKeyToUtcNoonDate } from '@/lib/calendar-date';
 
 export type CityRunStampMode = 'use_city' | 'keep_mine';
 
@@ -128,7 +128,7 @@ export async function upsertCityRunStampForAthlete(
   const matchLabel = buildCityRunMatchLabel({
     club: run.runClub,
     dayOfWeek: run.dayOfWeek,
-    runDate: run.date,
+    runDate: run.runDay,
     workoutTitle,
   });
   const courseSnap = buildCourseSnapFromRun(run, 'city_run_rsvp');
@@ -138,16 +138,13 @@ export async function upsertCityRunStampForAthlete(
     where: { athleteId, cityRunId },
   });
 
-  const runDayStart = new Date(run.date);
-  runDayStart.setUTCHours(0, 0, 0, 0);
-  const runDayEnd = new Date(runDayStart);
-  runDayEnd.setUTCDate(runDayEnd.getUTCDate() + 1);
+  const plannedDateAnchor = dateKeyToUtcNoonDate(run.runDay);
 
   const planDayOnDate = await prisma.planned_workouts.findFirst({
     where: {
       athleteId,
       planId: { not: null },
-      date: { gte: runDayStart, lt: runDayEnd },
+      planDay: run.runDay,
       cityRunId: null,
     },
     orderBy: { updatedAt: 'desc' },
@@ -182,7 +179,7 @@ export async function upsertCityRunStampForAthlete(
       plannedWorkoutId = existingStamp.id;
       if (template?.id) {
         await resyncAthleteStampFromTemplate(existingStamp.id, template.id, {
-          date: run.date,
+          date: plannedDateAnchor,
           courseSnapJson: courseJson,
           cityRunMatchLabel: matchLabel,
         });
@@ -190,7 +187,8 @@ export async function upsertCityRunStampForAthlete(
         await prisma.planned_workouts.update({
           where: { id: existingStamp.id },
           data: {
-            date: run.date,
+            date: plannedDateAnchor,
+            planDay: run.runDay,
             courseSnapJson: courseJson,
             cityRunMatchLabel: matchLabel,
             updatedAt: new Date(),
@@ -200,7 +198,7 @@ export async function upsertCityRunStampForAthlete(
     } else if (template?.id) {
       const cloned = await clonePlannedWorkoutForAthlete(template.id, athleteId, {
         cityRunId,
-        date: run.date,
+        date: plannedDateAnchor,
         courseSnapJson: courseJson,
         cityRunMatchLabel: matchLabel,
       });
@@ -217,7 +215,8 @@ export async function upsertCityRunStampForAthlete(
           athleteId,
           planId: null,
           cityRunId,
-          date: run.date,
+          date: plannedDateAnchor,
+          planDay: run.runDay,
           estimatedDistanceInMeters:
             run.totalMiles != null ? Math.round(run.totalMiles * 1609.34) : null,
           courseSnapJson: courseJson,
@@ -237,7 +236,7 @@ export async function upsertCityRunStampForAthlete(
     plannedWorkoutId = existingStamp.id;
     if (existingStamp.planId == null && template?.id) {
       await resyncAthleteStampFromTemplate(existingStamp.id, template.id, {
-        date: run.date,
+        date: plannedDateAnchor,
         courseSnapJson: courseJson,
         cityRunMatchLabel: matchLabel,
       });
@@ -245,7 +244,8 @@ export async function upsertCityRunStampForAthlete(
       await prisma.planned_workouts.update({
         where: { id: existingStamp.id },
         data: {
-          date: run.date,
+          date: plannedDateAnchor,
+          planDay: run.runDay,
           courseSnapJson: courseJson,
           cityRunMatchLabel: matchLabel,
           updatedAt: new Date(),
@@ -269,7 +269,7 @@ export async function upsertCityRunStampForAthlete(
       where: {
         athleteId,
         cityRunId: { not: null },
-        date: { gte: runDayStart, lt: runDayEnd },
+        planDay: run.runDay,
         NOT: { cityRunId },
       },
     });
@@ -285,7 +285,7 @@ export async function upsertCityRunStampForAthlete(
     if (template?.id) {
       const cloned = await clonePlannedWorkoutForAthlete(template.id, athleteId, {
         cityRunId,
-        date: run.date,
+        date: plannedDateAnchor,
         courseSnapJson: courseJson,
         cityRunMatchLabel: matchLabel,
       });
@@ -301,7 +301,8 @@ export async function upsertCityRunStampForAthlete(
           athleteId,
           planId: null,
           cityRunId,
-          date: run.date,
+          date: plannedDateAnchor,
+          planDay: run.runDay,
           estimatedDistanceInMeters:
             run.totalMiles != null ? Math.round(run.totalMiles * 1609.34) : null,
           courseSnapJson: courseJson,
@@ -334,7 +335,7 @@ export async function upsertCityRunStampForAthlete(
   let garminPush: { ok: boolean; message?: string } | undefined;
   try {
     const pushResult = await pushPlannedWorkoutToGarminForAthlete(athleteId, plannedWorkoutId, {
-      scheduleDateYmdOverride: ymdFromDate(run.date),
+      scheduleDateYmdOverride: run.runDay,
     });
     garminPush = pushResult.ok
       ? { ok: true }

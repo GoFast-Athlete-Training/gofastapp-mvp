@@ -8,10 +8,7 @@ import { findExistingRun } from "@/lib/run-duplicate-check";
 import { parseRunTotalMiles } from "@/lib/parse-run-total-miles";
 import { toCanonicalDayOfWeek } from "@/lib/utils/dayOfWeekConverter";
 import { resolveCityRunType } from "@/lib/city-run-type";
-import {
-  calendarDateKeyFromDateInput,
-  cityRunStorageDateFromCalendarKey,
-} from "@/lib/city-run/city-run-zoned-format";
+import { calendarDateKeyFromDateInput } from "@/lib/city-run/city-run-zoned-format";
 import { autoRsvpHostRole } from "@/lib/host-run-rsvp";
 import { stampPlannedWorkoutCityRun } from "@/lib/city-run/stamp-planned-city-run";
 import { resolveWorkoutTargetForAthlete } from "@/lib/training/workout-or-planned-resolve";
@@ -20,7 +17,6 @@ import { cityRunTypeForWrite } from "@/lib/city-run-type";
 import { resolveActiveRaceByCompanyRaceId } from "@/lib/race-hub-internal-company";
 import { partnerExtrasForWrite } from "@/lib/runmanage/partner-extras";
 import { runBrandStampFieldsFromBody } from "@/lib/runmanage/run-brand-stamp";
-import { CityRunTimezoneRequiredError } from "@/lib/city-run/city-run-starts-at-setter";
 import { stampCityRunStartsAtOnCreateData } from "@/lib/city-run/stamp-city-run-write";
 import {
   associatedRunClubIdFromBody,
@@ -236,6 +232,18 @@ export async function POST(request: NextRequest) {
     if (!resolvedRaceRegistryId && bodyCompanyRaceId) {
       const reg = await resolveActiveRaceByCompanyRaceId(bodyCompanyRaceId);
       if (reg) resolvedRaceRegistryId = reg.id;
+    }
+    if (resolvedRaceRegistryId) {
+      const registry = await prisma.race_registry.findUnique({
+        where: { id: resolvedRaceRegistryId },
+        select: { timezone: true },
+      });
+      if (!registry?.timezone?.trim()) {
+        return NextResponse.json(
+          { success: false, error: "Race canonical IANA timezone is required" },
+          { status: 400, headers: corsHeaders }
+        );
+      }
     }
 
     const hadExplicitCity = !!(
@@ -504,13 +512,6 @@ export async function POST(request: NextRequest) {
         { status: 400, headers: corsHeaders }
       );
     }
-    const statedTimezone =
-      typeof timezone === "string" && timezone.trim() ? timezone.trim() : null;
-    const runDateObj = cityRunStorageDateFromCalendarKey(
-      calendarDateKey,
-      statedTimezone ?? "America/New_York"
-    );
-
     // If runClub object is provided, ensure RunClub exists in DB (dual save)
     // GoFastCompany sends full RunClub object when admin selects from dropdown
     // Smart: Check if exists first, only save if needed
@@ -599,7 +600,7 @@ export async function POST(request: NextRequest) {
       const existing = await findExistingRun(prisma, {
         runClubId: finalRunClubId,
         title: title.trim(),
-        startDate: runDateObj,
+        runDay: calendarDateKey,
         webUrl: webUrl?.trim() || null,
       });
       if (existing) {
@@ -609,7 +610,7 @@ export async function POST(request: NextRequest) {
             duplicate: true,
             error: "A run for this club with the same title and date (or same source URL) already exists.",
             existingRunId: existing.id,
-            existingRun: { id: existing.id, title: existing.title, date: existing.date },
+            existingRun: { id: existing.id, title: existing.title, runDay: existing.runDay },
           },
           { status: 409 }
         );
@@ -668,8 +669,7 @@ export async function POST(request: NextRequest) {
       workflowStatus: isAthleteJoinMyWorkoutShare ? 'APPROVED' : 'DEVELOP',
       published,
       dayOfWeek: toCanonicalDayOfWeek(dayOfWeek) ?? (dayOfWeek?.trim() || null) as string | null,
-      calendarDateKey,
-      date: runDateObj,
+      runDay: calendarDateKey,
       startTimeHour: startTimeHour ? parseInt(startTimeHour) : null,
       startTimeMinute: startTimeMinute ? parseInt(startTimeMinute) : null,
       startTimePeriod: startTimePeriod?.trim() || null,
@@ -772,15 +772,11 @@ export async function POST(request: NextRequest) {
     try {
       stampCityRunStartsAtOnCreateData(createData);
     } catch (stampErr) {
-      if (stampErr instanceof CityRunTimezoneRequiredError) {
-        return NextResponse.json(
-          { success: false, error: stampErr.message },
-          { status: 400 },
-        );
-      }
-      throw stampErr;
+      return NextResponse.json(
+        { success: false, error: stampErr instanceof Error ? stampErr.message : "Invalid schedule" },
+        { status: 400 },
+      );
     }
-    delete createData.calendarDateKey;
 
     // Create the run
     let run;

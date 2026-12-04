@@ -1,4 +1,4 @@
-import { dateKeyToUtcNoonDate } from "@/lib/calendar-date";
+import { isDateKey } from "@/lib/calendar-date";
 import { prisma } from "@/lib/prisma";
 import {
   type DayCorrectionRow,
@@ -38,7 +38,7 @@ export async function previewDayCorrections(
       where: { id: row.runId },
       select: {
         title: true,
-        date: true,
+        runDay: true,
         startTimeHour: true,
         startTimeMinute: true,
         startTimePeriod: true,
@@ -59,7 +59,7 @@ export async function previewDayCorrections(
     }
     let before = "";
     if (row.field === "title") before = run.title;
-    if (row.field === "date") before = run.date.toISOString().slice(0, 10);
+    if (row.field === "runDay") before = run.runDay;
     if (row.field === "startTime") {
       before = `${run.startTimeHour ?? "?"}:${String(run.startTimeMinute ?? 0).padStart(2, "0")} ${run.startTimePeriod ?? ""}`.trim();
     }
@@ -100,7 +100,7 @@ export async function previewDayCorrections(
       });
       continue;
     }
-    if (row.field === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(row.value)) {
+    if (row.field === "runDay" && !isDateKey(row.value)) {
       out.push({
         line: row.line,
         runId: row.runId,
@@ -140,8 +140,8 @@ export async function applyDayCorrections(rows: DayCorrectionRow[], allowedRunId
     for (const row of patchRows) {
       if (row.field === "title") data.title = row.value;
       if (row.field === "meetUpPoint") data.meetUpPoint = row.value;
-      if (row.field === "date") {
-        data.date = dateKeyToUtcNoonDate(row.value);
+      if (row.field === "runDay") {
+        data.runDay = row.value;
         data.dateValidate = true;
       }
       if (row.field === "startTime") {
@@ -158,20 +158,16 @@ export async function applyDayCorrections(rows: DayCorrectionRow[], allowedRunId
     const existing = await prisma.city_runs.findUnique({
       where: { id: runId },
       select: {
-        date: true,
         runDay: true,
         startTimeHour: true,
         startTimeMinute: true,
         startTimePeriod: true,
         timezone: true,
-        citySlug: true,
+        raceRegistryId: true,
       },
     });
     if (existing) {
-      maybeStampCityRunStartsAtOnUpdate(data, {
-        ...existing,
-        citySlug: existing.citySlug ?? "",
-      });
+      maybeStampCityRunStartsAtOnUpdate(data, existing);
     }
     try {
       await prisma.city_runs.update({

@@ -9,6 +9,7 @@ import {
   formatCompletedRunFeedItem,
 } from '@/lib/runclub/completed-run-feed';
 import { createCityRunForClubLeader } from '@/lib/club-manager-create-run';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
 
 /**
  * GET /api/runclub/[slug]/leader/runs
@@ -26,12 +27,13 @@ export async function GET(
     }
 
     const now = new Date();
+    const todayFloor = addCalendarDays(dateKeyFromDate(now), -1);
     const windowStart = completedRunFeedWindowStart(now);
 
     const [upcoming, completed] = await Promise.all([
       prisma.city_runs.findMany({
-        where: { runClubId: auth.club.id, date: { gte: now } },
-        orderBy: { date: 'asc' },
+        where: { runClubId: auth.club.id, runDay: { gte: todayFloor } },
+        orderBy: { runDay: 'asc' },
         take: 30,
         include: {
           city_run_rsvps: {
@@ -47,15 +49,15 @@ export async function GET(
       prisma.city_runs.findMany({
         where: {
           runClubId: auth.club.id,
-          date: { lt: now, gte: windowStart },
+          runDay: { lt: addCalendarDays(dateKeyFromDate(now), 2), gte: windowStart },
         },
-        orderBy: { date: 'desc' },
+        orderBy: { runDay: 'desc' },
         take: 30,
         select: {
           id: true,
           slug: true,
           title: true,
-          date: true,
+          runDay: true,
           workflowStatus: true,
           meetUpPoint: true,
           postRunNote: true,
@@ -73,7 +75,7 @@ export async function GET(
         id: run.id,
         slug: run.slug,
         title: run.title,
-        date: run.date.toISOString(),
+        runDay: run.runDay,
         workflowStatus: run.workflowStatus,
         meetUpPoint: run.meetUpPoint,
         startTimeHour: run.startTimeHour,
@@ -114,7 +116,8 @@ export async function POST(
 
     const body = (await request.json()) as {
       title?: string;
-      date?: string;
+      runDay?: string;
+      timezone?: string;
       meetUpPoint?: string;
       meetUpCity?: string | null;
       meetUpState?: string | null;
@@ -128,7 +131,8 @@ export async function POST(
       athleteGeneratedId: auth.athlete.id,
       input: {
         title: body.title ?? '',
-        date: body.date ?? '',
+        runDay: body.runDay ?? '',
+        timezone: body.timezone ?? '',
         meetUpPoint: body.meetUpPoint ?? '',
         meetUpCity: body.meetUpCity,
         meetUpState: body.meetUpState,

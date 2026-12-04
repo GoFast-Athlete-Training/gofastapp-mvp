@@ -9,7 +9,7 @@ import { isRunStillUpcomingForDiscover } from './run-discover-freshness';
  */
 test('unpublished morning club run stays discoverable before local grace cutoff', () => {
   const run = {
-    date: new Date('2026-07-08T00:00:00.000Z'),
+    runDay: '2026-07-08',
     startTimeHour: 6,
     startTimeMinute: 15,
     startTimePeriod: 'AM',

@@ -4,40 +4,22 @@ import assert from 'node:assert/strict';
 import {
   isRunOnOrAfterToday,
   isRunStillUpcomingForDiscover,
-  runCalendarStartMs,
   SAME_DAY_RUN_START_GRACE_MS,
-  zonedLocalWallClockToUtcMs,
+  todayKeyInTimezone,
 } from './run-discover-freshness';
 
-test('runCalendarStartMs uses run timezone for wall-clock start (Eastern)', () => {
-  const ms = runCalendarStartMs({
-    date: new Date('2026-07-01T00:00:00.000Z'),
-    startTimeHour: 6,
-    startTimeMinute: 15,
-    startTimePeriod: 'AM',
-    timezone: 'America/New_York',
-  });
-  assert.ok(ms);
-  const d = new Date(ms!);
-  // July 1 2026 is EDT (UTC-4): 6:15 AM ET = 10:15 UTC
-  assert.equal(d.getUTCHours(), 10);
-  assert.equal(d.getUTCMinutes(), 15);
-});
-
-test('zonedLocalWallClockToUtcMs resolves Eastern morning runs', () => {
-  const ms = zonedLocalWallClockToUtcMs(2026, 7, 8, 6, 15, 'America/New_York');
-  const d = new Date(ms);
-  assert.equal(d.getUTCHours(), 10);
-  assert.equal(d.getUTCMinutes(), 15);
+test('todayKeyInTimezone renders the instant in canonical context', () => {
+  const instant = new Date('2026-07-02T02:00:00.000Z');
+  assert.equal(todayKeyInTimezone(instant, 'America/New_York'), '2026-07-01');
+  assert.equal(todayKeyInTimezone(instant, 'Europe/London'), '2026-07-02');
 });
 
 test('same-day run without start time stays visible all day in run timezone', () => {
-  const runDate = new Date('2026-07-01T12:00:00.000Z');
   const now = new Date('2026-07-01T22:00:00.000Z');
   assert.equal(
     isRunStillUpcomingForDiscover(
       {
-        date: runDate,
+        runDay: '2026-07-01',
         startTimeHour: null,
         startTimeMinute: null,
         startTimePeriod: null,
@@ -50,17 +32,16 @@ test('same-day run without start time stays visible all day in run timezone', ()
 });
 
 test('same-day run hides after local start time plus grace window', () => {
-  const runDate = new Date('2026-07-01T00:00:00.000Z');
   const run = {
-    date: runDate,
+    runDay: '2026-07-01',
     startTimeHour: 6,
     startTimeMinute: 15,
     startTimePeriod: 'AM',
     timezone: 'America/New_York',
   };
-  const startMs = runCalendarStartMs(run)!;
-  const beforeGrace = new Date(startMs + SAME_DAY_RUN_START_GRACE_MS - 60_000);
-  const afterGrace = new Date(startMs + SAME_DAY_RUN_START_GRACE_MS + 60_000);
+  const beforeGrace = new Date('2026-07-01T10:44:00.000Z');
+  const afterGrace = new Date('2026-07-01T10:46:00.000Z');
+  assert.equal(SAME_DAY_RUN_START_GRACE_MS, 30 * 60 * 1000);
 
   assert.equal(isRunStillUpcomingForDiscover(run, beforeGrace), true);
   assert.equal(isRunStillUpcomingForDiscover(run, afterGrace), false);
@@ -68,7 +49,7 @@ test('same-day run hides after local start time plus grace window', () => {
 
 test('Ballston-style morning run stays visible at 6:30 AM Eastern same day', () => {
   const run = {
-    date: new Date('2026-07-08T00:00:00.000Z'),
+    runDay: '2026-07-08',
     startTimeHour: 6,
     startTimeMinute: 15,
     startTimePeriod: 'AM',
@@ -85,8 +66,7 @@ test('Ballston-style morning run stays visible at 6:30 AM Eastern same day', () 
 
 test('Find a Run day gate keeps same calendar day even after startsAt', () => {
   const run = {
-    date: new Date('2026-10-17T00:00:00.000Z'),
-    startsAt: new Date('2026-10-17T13:00:00.000Z'),
+    runDay: '2026-10-17',
     startTimeHour: 9,
     startTimeMinute: 0,
     startTimePeriod: 'AM',
@@ -99,7 +79,7 @@ test('Find a Run day gate keeps same calendar day even after startsAt', () => {
 
 test('future calendar day runs always stay visible', () => {
   const run = {
-    date: new Date('2026-07-02T00:00:00.000Z'),
+    runDay: '2026-07-02',
     startTimeHour: 6,
     startTimeMinute: 0,
     startTimePeriod: 'AM',

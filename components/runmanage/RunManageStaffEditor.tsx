@@ -95,8 +95,7 @@ export interface CityRunData {
   meetUpPlaceId?: string | null;
   meetUpLat?: number | null;
   meetUpLng?: number | null;
-  date: string;
-  runDay?: string | null;
+  runDay: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
@@ -772,7 +771,7 @@ export default function RunManageStaffEditor({
                   const state = instanceStaffState({
                     id: run.id,
                     title: run.title,
-                    date: run.date,
+                    runDay: run.runDay,
                     published: Boolean(run.published),
                     workflowStatus: run.workflowStatus ?? "DEVELOP",
                     runSeriesId: run.runSeriesId ?? null,

@@ -5,16 +5,13 @@ import Link from 'next/link';
 import { Calendar, MapPin, Target, Timer, User, Flag } from 'lucide-react';
 import type { DiscoverRunnerCard } from '@/lib/find-runners-types';
 import { athletePublicLandingUrl } from '@/lib/gofast-with-me/athlete-community-routes';
+import { formatCalendarDate } from '@/lib/calendar-date';
 
-function formatRunWhen(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
+function formatRunWhen(runDay: string): string {
+  return formatCalendarDate(runDay, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
   });
 }
 
@@ -118,7 +115,7 @@ export default function RunnerCard({ runner }: Props) {
               Next run
             </div>
             <p className="font-semibold text-gray-900">{runner.nextRun.title}</p>
-            <p className="text-sm text-gray-600 mt-0.5">{formatRunWhen(runner.nextRun.date)}</p>
+            <p className="text-sm text-gray-600 mt-0.5">{formatRunWhen(runner.nextRun.runDay)}</p>
             <p className="text-sm text-gray-600 flex items-start gap-1 mt-1">
               <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>

@@ -10,8 +10,8 @@ import { formatCityRunDateInZone } from "@/lib/city-run/city-run-zoned-format";
 function formatShakeoutSummary(shakeouts: ShakeoutRunRow[]): string | null {
   if (shakeouts.length === 0) return "No runs yet";
   const next = shakeouts[0];
-  const when = next.date
-    ? formatCityRunDateInZone(next.date, next.timezone, {
+  const when = next.runDay
+    ? formatCityRunDateInZone(next.runDay, next.timezone, {
         weekday: "short",
         month: "short",
         day: "numeric",

@@ -10,6 +10,7 @@ import ClubManagerShell from '@/components/runclub/manager/ClubManagerShell';
 import { clubManagerClubPath, clubManagerHubPath } from '@/lib/club-manager-paths';
 import type { CompletedRunFeedItem } from '@/lib/runclub/completed-run-feed';
 import { runManageEditorPath } from '@/lib/app-urls';
+import { formatCalendarDate } from '@/lib/calendar-date';
 
 interface ManageUpcomingRun {
   id: string;
@@ -113,7 +114,7 @@ function CompletedRunEditor({
         <div>
           <p className="font-semibold text-gray-900">{run.runTitle}</p>
           <p className="text-sm text-gray-500 mt-0.5">
-            {new Date(run.runDate).toLocaleString(undefined, {
+            {formatCalendarDate(run.runDay, {
               weekday: 'short',
               month: 'short',
               day: 'numeric',

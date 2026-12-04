@@ -20,7 +20,7 @@ export default function CityRunRunDayCompanion({
 }: CityRunRunDayCompanionProps) {
   const past =
     runIsPast ??
-    isRunPast(run.date, {
+    isRunPast(run.runDay, {
       startTimeHour: run.startTimeHour,
       startTimeMinute: run.startTimeMinute,
       startTimePeriod: run.startTimePeriod,

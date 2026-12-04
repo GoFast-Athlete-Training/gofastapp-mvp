@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import {
-  calendarDateKeyFromDateInput,
-  cityRunStorageDateFromCalendarKey,
-} from "@/lib/city-run/city-run-zoned-format";
+import { calendarDateKeyFromDateInput } from "@/lib/city-run/city-run-zoned-format";
 import { inferRegionSlugFromCitySlug } from "@/lib/region-slug";
 
 export const dynamic = "force-dynamic";
@@ -25,19 +22,13 @@ function generateCityRunId(): string {
   return `c${timestamp}${random}`;
 }
 
-function utcTo12h(d: Date): { hour: number; minute: number; period: string } {
-  const h24 = d.getUTCHours();
-  const m = d.getUTCMinutes();
-  const period = h24 >= 12 ? "PM" : "AM";
-  let h12 = h24 % 12;
-  if (h12 === 0) h12 = 12;
-  return { hour: h12, minute: m, period };
-}
-
 type ShakeoutIn = {
   companyEventId?: string;
   windowIndex?: number;
-  runAtIso?: string;
+  runDay?: string;
+  startTimeHour?: number | null;
+  startTimeMinute?: number | null;
+  startTimePeriod?: string | null;
   title?: string;
   meetUpPoint?: string;
   meetUpPlaceId?: string | null;
@@ -96,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     const registries = await prisma.race_registry.findMany({
       where: { companyRaceId, isActive: true },
-      select: { id: true },
+      select: { id: true, timezone: true },
     });
 
     if (registries.length === 0) {
@@ -109,26 +100,21 @@ export async function POST(request: NextRequest) {
         { status: 404, headers: corsHeaders }
       );
     }
+    if (registries.some((registry) => !registry.timezone?.trim())) {
+      return NextResponse.json(
+        { success: false, error: "Race canonical IANA timezone is required" },
+        { status: 400, headers: corsHeaders }
+      );
+    }
 
     let synced = 0;
     const results: Array<{ cityRunId: string }> = [];
 
     for (const reg of registries) {
       for (const raw of shakeoutsIn as ShakeoutIn[]) {
-        const runAtIso =
-          typeof raw.runAtIso === "string" && raw.runAtIso.trim()
-            ? raw.runAtIso.trim()
-            : "";
-        const runAtInstant = runAtIso ? new Date(runAtIso) : null;
-        if (!runAtInstant || Number.isNaN(runAtInstant.getTime())) continue;
-
-        const calendarDateKey = calendarDateKeyFromDateInput(runAtIso);
+        const calendarDateKey =
+          typeof raw.runDay === "string" ? calendarDateKeyFromDateInput(raw.runDay) : null;
         if (!calendarDateKey) continue;
-        const legacyTimezone = "America/New_York";
-        const runCalendarDate = cityRunStorageDateFromCalendarKey(
-          calendarDateKey,
-          legacyTimezone
-        );
 
         const title =
           typeof raw.title === "string" && raw.title.trim()
@@ -139,13 +125,11 @@ export async function POST(request: NextRequest) {
             ? raw.meetUpPoint.trim().slice(0, 500)
             : "Shakeout meetup";
 
-        const { hour, minute, period } = utcTo12h(runAtInstant);
-
         const existing = await prisma.city_runs.findFirst({
           where: {
             raceRegistryId: reg.id,
             cityRunType: "RACE_SHAKEOUT",
-            date: runCalendarDate,
+            runDay: calendarDateKey,
             title,
           },
         });
@@ -153,7 +137,6 @@ export async function POST(request: NextRequest) {
         const common = {
           title,
           runDay: calendarDateKey,
-          date: runCalendarDate,
           meetUpPoint,
           meetUpPlaceId:
             raw.meetUpPlaceId != null && String(raw.meetUpPlaceId).trim()
@@ -180,10 +163,9 @@ export async function POST(request: NextRequest) {
             raw.postRunActivity != null && String(raw.postRunActivity).trim()
               ? String(raw.postRunActivity).trim()
               : null,
-          startTimeHour: hour,
-          startTimeMinute: minute,
-          startTimePeriod: period,
-          timezone: legacyTimezone,
+          startTimeHour: raw.startTimeHour ?? null,
+          startTimeMinute: raw.startTimeMinute ?? null,
+          startTimePeriod: raw.startTimePeriod?.trim().toUpperCase() || null,
           citySlug,
           regionSlug: inferRegionSlugFromCitySlug(citySlug),
           raceRegistryId: reg.id,

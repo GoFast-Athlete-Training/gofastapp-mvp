@@ -55,7 +55,7 @@ export function RaceHubShakeoutsSection({
               return `${sh.startTimeHour}:${min} ${sh.startTimePeriod ?? ""}`.trim();
             })();
 
-            const dateLabel = formatCityRunDateInZone(sh.date, sh.timezone, {
+            const dateLabel = formatCityRunDateInZone(sh.runDay, sh.timezone, {
               weekday: "long",
               month: "long",
               day: "numeric",

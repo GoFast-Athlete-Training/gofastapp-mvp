@@ -1,4 +1,4 @@
-import { getStartOfTodayUTC, type RunInstanceSummary } from "@/lib/advance-club-instances";
+import { type RunInstanceSummary } from "@/lib/advance-club-instances";
 import { dateKeyFromDate } from "@/lib/calendar-date";
 import { prisma } from "@/lib/prisma";
 import { localCalendarYmd } from "@/lib/date-local";
@@ -65,7 +65,7 @@ export type OperationalSeriesRow = {
 function mapWeekRunSummary(run: {
   id: string;
   title: string;
-  date: Date;
+  runDay: string;
   published: boolean;
   workflowStatus: string;
   runSeriesId: string | null;
@@ -83,7 +83,7 @@ function mapWeekRunSummary(run: {
   return {
     id: run.id,
     title: run.title,
-    date: run.date.toISOString(),
+    runDay: run.runDay,
     published: run.published,
     workflowStatus: run.workflowStatus,
     runSeriesId: run.runSeriesId,
@@ -102,7 +102,7 @@ function mapWeekRunSummary(run: {
 function mapRunSummary(run: {
   id: string;
   title: string;
-  date: Date;
+  runDay: string;
   published: boolean;
   workflowStatus: string;
   runSeriesId: string | null;
@@ -112,7 +112,7 @@ function mapRunSummary(run: {
   return {
     id: run.id,
     title: run.title,
-    date: run.date.toISOString(),
+    runDay: run.runDay,
     published: run.published,
     workflowStatus: run.workflowStatus,
     runSeriesId: run.runSeriesId,
@@ -138,7 +138,7 @@ export function nextYmdForDayOfWeek(dayOfWeek: string, from = new Date()): strin
 const RUN_SELECT = {
   id: true,
   title: true,
-  date: true,
+  runDay: true,
   published: true,
   workflowStatus: true,
   runSeriesId: true,
@@ -163,7 +163,7 @@ export async function buildWeekBoardSeriesList(opts: {
   const citySlug = opts.citySlug.trim();
   const runClubId = opts.runClubId?.trim() || null;
   const window = weekWindowContaining(new Date(), opts.weekOffset ?? 0);
-  const startOfToday = getStartOfTodayUTC();
+  const startOfToday = dateKeyFromDate(new Date());
 
   const city = await prisma.cities.findFirst({
     where: { slug: citySlug, region: { slug: regionSlug } },
@@ -193,7 +193,7 @@ export async function buildWeekBoardSeriesList(opts: {
       : await prisma.city_runs.findMany({
           where: { runSeriesId: { in: seriesIds } },
           select: RUN_SELECT,
-          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+          orderBy: [{ runDay: "desc" }, { createdAt: "desc" }],
         });
 
   const bySeries = new Map<string, (typeof runs)[number][]>();
@@ -211,12 +211,12 @@ export async function buildWeekBoardSeriesList(opts: {
     const weekSlotYmd = ymdForDayInWeek(s.dayOfWeek, window);
 
     const weekRunRaw = weekSlotYmd
-      ? seriesRuns.find((r) => dateKeyFromDate(r.date) === weekSlotYmd)
+      ? seriesRuns.find((r) => r.runDay === weekSlotYmd)
       : undefined;
     const weekRun = weekRunRaw ? mapWeekRunSummary(weekRunRaw) : null;
 
-    const historical = seriesRuns.filter((r) => r.date < startOfToday);
-    historical.sort((a, b) => b.date.getTime() - a.date.getTime());
+    const historical = seriesRuns.filter((r) => r.runDay < startOfToday);
+    historical.sort((a, b) => b.runDay.localeCompare(a.runDay));
     const latestPriorRun = historical[0] ? mapRunSummary(historical[0]) : null;
 
     const validationReady = Boolean(
@@ -268,7 +268,7 @@ export async function buildOperationalSeriesList(opts?: {
   runClubId?: string | null;
 }): Promise<OperationalSeriesRow[]> {
   const runClubId = opts?.runClubId?.trim() || null;
-  const startOfToday = getStartOfTodayUTC();
+  const startOfToday = dateKeyFromDate(new Date());
   const window = weekWindowContaining(new Date(), 0);
 
   const seriesRows = await prisma.run_series.findMany({
@@ -286,7 +286,7 @@ export async function buildOperationalSeriesList(opts?: {
       ...(runClubId ? { runClubId } : {}),
     },
     select: RUN_SELECT,
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ runDay: "desc" }, { createdAt: "desc" }],
   });
 
   const bySeries = new Map<string, typeof runs>();
@@ -303,12 +303,12 @@ export async function buildOperationalSeriesList(opts?: {
     const seriesRuns = bySeries.get(s.id) ?? [];
     const weekSlotYmd = ymdForDayInWeek(s.dayOfWeek, window);
     const weekRunRaw = weekSlotYmd
-      ? seriesRuns.find((r) => dateKeyFromDate(r.date) === weekSlotYmd)
+      ? seriesRuns.find((r) => r.runDay === weekSlotYmd)
       : undefined;
     const weekRun = weekRunRaw ? mapWeekRunSummary(weekRunRaw) : null;
 
-    const historical = seriesRuns.filter((r) => r.date < startOfToday);
-    historical.sort((a, b) => b.date.getTime() - a.date.getTime());
+    const historical = seriesRuns.filter((r) => r.runDay < startOfToday);
+    historical.sort((a, b) => b.runDay.localeCompare(a.runDay));
     const latestPriorRun = historical[0] ? mapRunSummary(historical[0]) : null;
 
     const validationReady = Boolean(
@@ -374,7 +374,7 @@ export async function buildWeekQueueSeriesList(opts: {
   }
 
   const window = weekWindowContaining(new Date(), opts.weekOffset ?? 0);
-  const startOfToday = getStartOfTodayUTC();
+  const startOfToday = dateKeyFromDate(new Date());
 
   let cityIds: string[] | null = null;
   let citySlugs: string[] | null = null;
@@ -426,7 +426,7 @@ export async function buildWeekQueueSeriesList(opts: {
       : await prisma.city_runs.findMany({
           where: { runSeriesId: { in: seriesIds } },
           select: RUN_SELECT,
-          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+          orderBy: [{ runDay: "desc" }, { createdAt: "desc" }],
         });
 
   const bySeries = new Map<string, (typeof runs)[number][]>();
@@ -444,12 +444,12 @@ export async function buildWeekQueueSeriesList(opts: {
     const weekSlotYmd = ymdForDayInWeek(s.dayOfWeek, window);
 
     const weekRunRaw = weekSlotYmd
-      ? seriesRuns.find((r) => dateKeyFromDate(r.date) === weekSlotYmd)
+      ? seriesRuns.find((r) => r.runDay === weekSlotYmd)
       : undefined;
     const weekRun = weekRunRaw ? mapWeekRunSummary(weekRunRaw) : null;
 
-    const historical = seriesRuns.filter((r) => r.date < startOfToday);
-    historical.sort((a, b) => b.date.getTime() - a.date.getTime());
+    const historical = seriesRuns.filter((r) => r.runDay < startOfToday);
+    historical.sort((a, b) => b.runDay.localeCompare(a.runDay));
     const latestPriorRun = historical[0] ? mapRunSummary(historical[0]) : null;
 
     const validationReady = Boolean(

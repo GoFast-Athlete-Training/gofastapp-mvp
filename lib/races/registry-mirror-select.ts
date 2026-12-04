@@ -24,6 +24,7 @@ export const registryMirrorSelect = {
   packetPickupDate: true,
   packetPickupTime: true,
   packetPickupDescription: true,
+  packetPickupSchedule: true,
   courseMapUrl: true,
   courseSlug: true,
   spectatorInfo: true,
@@ -67,6 +68,7 @@ export type RegistryMirrorRow = {
   packetPickupDate: Date | null;
   packetPickupTime: string | null;
   packetPickupDescription: string | null;
+  packetPickupSchedule: string | null;
   courseMapUrl: string | null;
   courseSlug: string | null;
   spectatorInfo: string | null;
@@ -108,6 +110,7 @@ export function serializeRegistryMirror(row: RegistryMirrorRow) {
     packetPickupDate: row.packetPickupDate?.toISOString() ?? null,
     packetPickupTime: row.packetPickupTime,
     packetPickupDescription: row.packetPickupDescription,
+    packetPickupSchedule: row.packetPickupSchedule,
     courseMapUrl: row.courseMapUrl,
     courseSlug: row.courseSlug,
     spectatorInfo: row.spectatorInfo,

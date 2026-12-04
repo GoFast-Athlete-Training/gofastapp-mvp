@@ -41,7 +41,7 @@ export default function CityRunDetailsSection({
   compact = false,
 }: CityRunDetailsSectionProps) {
   const timeLabel = formatRunTime(run.startTimeHour, run.startTimeMinute, run.startTimePeriod);
-  const dateLabel = formatRunDate(run.date, includeYear);
+  const dateLabel = formatRunDate(run.runDay, includeYear);
   const metroBadge =
     run.metroBadge?.trim() ||
     formatCityRunMetroBadge({
@@ -194,7 +194,7 @@ export default function CityRunDetailsSection({
             <Calendar className="h-4 w-4 text-gray-400 shrink-0" />
             <span>
               {run.dayOfWeek
-                ? `Every ${run.dayOfWeek} · Next: ${formatRunDate(run.date, false)}`
+                ? `Every ${run.dayOfWeek} · Next: ${formatRunDate(run.runDay, false)}`
                 : dateLabel}
             </span>
           </div>

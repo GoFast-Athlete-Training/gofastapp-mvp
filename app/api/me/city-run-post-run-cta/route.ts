@@ -31,7 +31,7 @@ export async function GET(request: Request) {
       cityRunType: cta.cityRunType,
       runClub: cta.runClub,
       runTitle: cta.runTitle,
-      runDate: cta.runDate,
+      runDate: cta.runDay,
       ctaTarget: cta.ctaTarget,
     });
 
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       cta: {
         runId: cta.runId,
         runTitle: cta.runTitle,
-        runDate: cta.runDate,
+        runDay: cta.runDay,
         runClub: cta.runClub,
         hasCheckin: cta.hasCheckin,
         checkedInAt: cta.checkedInAt,

@@ -9,7 +9,7 @@ interface CityRunCardProps {
   run: {
     id: string;
     title: string;
-    date: string;
+    runDay: string;
     startTimeHour?: number | null;
     startTimeMinute?: number | null;
     startTimePeriod?: string | null;
@@ -65,7 +65,7 @@ export default function CityRunCard({ run, citySlug }: CityRunCardProps) {
       </div>
       <div className="space-y-1 text-sm text-gray-600">
         <div>
-          {formatCalendarDate(run.date)} {timeStr && `at ${timeStr}`}
+          {formatCalendarDate(run.runDay)} {timeStr && `at ${timeStr}`}
         </div>
         <div>{run.meetUpPoint}</div>
         {run.meetUpAddress && (

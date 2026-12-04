@@ -47,7 +47,7 @@ export async function POST(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
-    const { title, date, startTimeHour, startTimeMinute, startTimePeriod, meetUpPoint, meetUpAddress, meetUpStreetAddress, meetUpPlaceId, meetUpLat, meetUpLng, totalMiles, pace, stravaMapUrl, description } = body;
+    const { title, runDay, timezone, startTimeHour, startTimeMinute, startTimePeriod, meetUpPoint, meetUpAddress, meetUpStreetAddress, meetUpPlaceId, meetUpLat, meetUpLng, totalMiles, pace, stravaMapUrl, description } = body;
 
     let run;
     try {
@@ -55,7 +55,8 @@ export async function POST(
         runCrewId: id,
         athleteId: athlete.id, // Use athleteId (from authenticated user)
         title,
-        date: new Date(date),
+        runDay,
+        timezone,
         startTimeHour,
         startTimeMinute,
         startTimePeriod,

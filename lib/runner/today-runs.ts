@@ -6,14 +6,15 @@ import {
 } from '@/lib/city-run-clock';
 import { RSVP_ROLE_GOING, RSVP_ROLE_HOST } from '@/lib/city-run/rsvp-role';
 import { hasSocialRunLifecycle } from '@/lib/city-run-type';
-import { localTodayKey, ymdFromDate } from '@/lib/training/plan-utils';
+import { localTodayKey } from '@/lib/training/plan-utils';
 import { prisma } from '@/lib/prisma';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
 
 export type TodayRunPayload = {
   id: string;
   slug: string | null;
   title: string;
-  date: string;
+  runDay: string;
   dateKey: string;
   city: string | null;
   meetUpPoint: string;
@@ -22,7 +23,7 @@ export type TodayRunPayload = {
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
-  timezone: string | null;
+  timezone: string;
   runClub: { slug: string; name: string; logoUrl: string | null } | null;
   runClubId: string | null;
   /** Legacy check-in row or planned_workouts.iRanAt */
@@ -66,18 +67,18 @@ export type MyDayResponse = {
 };
 
 type RunClockInput = {
-  date: Date;
+  runDay: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
-  timezone: string | null;
+  timezone: string;
 };
 
 type RunSelectRow = {
   id: string;
   slug: string | null;
   title: string;
-  date: Date;
+  runDay: string;
   citySlug: string | null;
   cityRunType: string | null;
   meetUpPoint: string;
@@ -87,6 +88,7 @@ type RunSelectRow = {
   startTimeMinute: number | null;
   startTimePeriod: string | null;
   timezone: string | null;
+  race_registry: { timezone: string | null } | null;
   runClubId: string | null;
   runClub: { slug: string; name: string; logoUrl: string | null } | null;
   city_run_checkins: Array<{ id: string; checkedInAt: Date }>;
@@ -101,7 +103,7 @@ const RUN_SELECT = {
   id: true,
   slug: true,
   title: true,
-  date: true,
+  runDay: true,
   citySlug: true,
   cityRunType: true,
   meetUpPoint: true,
@@ -111,6 +113,7 @@ const RUN_SELECT = {
   startTimeMinute: true,
   startTimePeriod: true,
   timezone: true,
+  race_registry: { select: { timezone: true } },
   runClubId: true,
   runClub: {
     select: { slug: true, name: true, logoUrl: true },
@@ -122,7 +125,7 @@ const RUN_SELECT = {
 
 function mapRunClock(run: RunClockInput) {
   return {
-    date: run.date,
+    runDay: run.runDay,
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
     startTimePeriod: run.startTimePeriod,
@@ -157,7 +160,9 @@ function mapRunToTodayPayload(
   const iRanDeclined = stamp?.iRanDeclined ?? false;
   const hasIRan = Boolean(iRanAt) || Boolean(checkin);
   const hasCheckin = hasIRan;
-  const clock = mapRunClock(run);
+  const timezone = run.race_registry?.timezone ?? run.timezone;
+  if (!timezone) throw new Error(`City run ${run.id} is missing canonical timezone context`);
+  const clock = mapRunClock({ ...run, timezone });
 
   if (iRanDeclined) return null;
 
@@ -170,8 +175,8 @@ function mapRunToTodayPayload(
     id: run.id,
     slug: run.slug,
     title: run.title,
-    date: run.date.toISOString(),
-    dateKey: ymdFromDate(run.date),
+    runDay: run.runDay,
+    dateKey: run.runDay,
     city: run.citySlug,
     meetUpPoint: run.meetUpPoint,
     meetUpCity: run.meetUpCity,
@@ -179,7 +184,7 @@ function mapRunToTodayPayload(
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
     startTimePeriod: run.startTimePeriod,
-    timezone: run.timezone,
+    timezone,
     runClub: run.runClub,
     runClubId: run.runClubId,
     hasCheckin,
@@ -205,7 +210,7 @@ function sortTodayRuns(runs: TodayRunPayload[]): TodayRunPayload[] {
     if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
     if (a.needsWereYouThere !== b.needsWereYouThere) return a.needsWereYouThere ? -1 : 1;
     if (a.isToday !== b.isToday) return a.isToday ? -1 : 1;
-    return a.date.localeCompare(b.date);
+    return a.runDay.localeCompare(b.runDay);
   });
 }
 
@@ -264,7 +269,7 @@ async function fetchRsvpRunsForRole(
   role: typeof RSVP_ROLE_GOING | typeof RSVP_ROLE_HOST,
   opts: { todayKey: string; nowMs: number }
 ): Promise<TodayRunPayload[]> {
-  const lookbackStart = new Date(opts.nowMs - 24 * 60 * 60 * 1000);
+  const lookbackStart = addCalendarDays(dateKeyFromDate(new Date(opts.nowMs)), -2);
 
   const rsvps = await prisma.city_run_rsvps.findMany({
     where: {
@@ -272,7 +277,7 @@ async function fetchRsvpRunsForRole(
       status: 'going',
       role,
       city_runs: {
-        date: { gte: lookbackStart },
+        runDay: { gte: lookbackStart },
       },
     },
     include: {
@@ -287,7 +292,7 @@ async function fetchRsvpRunsForRole(
         },
       },
     },
-    orderBy: { city_runs: { date: 'asc' } },
+    orderBy: { city_runs: { runDay: 'asc' } },
     take: 20,
   });
 

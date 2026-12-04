@@ -7,6 +7,8 @@ import {
 import { normalizeInstagramUrl, normalizeStravaUrl, normalizeWebsiteUrl } from '@/lib/runclub-urls';
 
 import { computeSetupCompleteness } from '@/lib/run-club-leader-setup';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
+import { isCityRunPast } from '@/lib/city-run-clock';
 
 function generateId(): string {
   const timestamp = Date.now().toString(36);
@@ -240,19 +242,20 @@ export async function getLeaderDashboard(runClubId: string, membershipRole?: str
       },
     }),
     prisma.city_runs.findMany({
-      where: { runClubId, date: { gte: now } },
-      orderBy: { date: 'asc' },
+      where: { runClubId, runDay: { gte: addCalendarDays(dateKeyFromDate(now), -1) } },
+      orderBy: { runDay: 'asc' },
       take: 20,
       select: {
         id: true,
         slug: true,
         title: true,
-        date: true,
+        runDay: true,
         workflowStatus: true,
         meetUpPoint: true,
         startTimeHour: true,
         startTimeMinute: true,
         startTimePeriod: true,
+        timezone: true,
         _count: { select: { city_run_rsvps: { where: { status: 'going' } } } },
         city_run_rsvps: {
           where: { status: 'going' },
@@ -279,11 +282,19 @@ export async function getLeaderDashboard(runClubId: string, membershipRole?: str
     }),
   ]);
 
-  const upcomingRuns = upcomingRunsRaw.map((r) => ({
+  const upcomingRuns = upcomingRunsRaw.filter((r) =>
+    Boolean(r.timezone) && !isCityRunPast({
+      runDay: r.runDay,
+      timezone: r.timezone!,
+      startTimeHour: r.startTimeHour,
+      startTimeMinute: r.startTimeMinute,
+      startTimePeriod: r.startTimePeriod,
+    }, now.getTime())
+  ).map((r) => ({
     id: r.id,
     slug: r.slug,
     title: r.title,
-    date: r.date.toISOString(),
+    runDay: r.runDay,
     workflowStatus: r.workflowStatus,
     meetUpPoint: r.meetUpPoint,
     startTimeHour: r.startTimeHour,

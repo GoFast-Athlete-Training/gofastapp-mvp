@@ -23,19 +23,19 @@ export async function GET(request: Request) {
           select: {
             id: true,
             title: true,
-            date: true,
+            runDay: true,
             citySlug: true,
           },
         },
       },
-      orderBy: { city_runs: { date: "desc" } },
+      orderBy: { city_runs: { runDay: "desc" } },
       take: 10,
     });
 
     const runs = checkins.map((c) => ({
       id: c.city_runs.id,
       title: c.city_runs.title,
-      date: c.city_runs.date.toISOString(),
+      runDay: c.city_runs.runDay,
       city: c.city_runs.citySlug,
     }));
 

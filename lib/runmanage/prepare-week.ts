@@ -1,8 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import {
-  dateToYmd,
   duplicateRunForward,
-  getStartOfTodayUTC,
 } from "@/lib/advance-club-instances";
 import {
   isYmdInWeek,
@@ -10,7 +8,7 @@ import {
   ymdForDayInWeek,
   type WeekWindow,
 } from "@/lib/runmanage/calendar-week";
-import { dateKeyToUtcStartOfDay } from "@/lib/calendar-date";
+import { dateKeyFromDate } from "@/lib/calendar-date";
 
 export type PrepareWeekResult = {
   seriesId: string;
@@ -20,36 +18,27 @@ export type PrepareWeekResult = {
   error?: string;
 };
 
-function dayRangeUtc(ymd: string): { start: Date; end: Date } {
-  const start = dateKeyToUtcStartOfDay(ymd);
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 1);
-  return { start, end };
-}
-
 async function findSeriesRunOnYmd(runSeriesId: string, ymd: string) {
-  const { start, end } = dayRangeUtc(ymd);
   return prisma.city_runs.findFirst({
     where: {
       runSeriesId,
-      date: { gte: start, lt: end },
+      runDay: ymd,
     },
     select: { id: true },
   });
 }
 
 async function latestPriorRunForSeries(runSeriesId: string, beforeYmd: string) {
-  const before = dateKeyToUtcStartOfDay(beforeYmd);
   return prisma.city_runs.findFirst({
     where: {
       runSeriesId,
-      date: { lt: before },
+      runDay: { lt: beforeYmd },
     },
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ runDay: "desc" }, { createdAt: "desc" }],
     select: {
       id: true,
       title: true,
-      date: true,
+      runDay: true,
       published: true,
       workflowStatus: true,
       runSeriesId: true,
@@ -114,7 +103,7 @@ export async function prepareWeekForRegionCity(opts: {
   }
 
   const window = weekWindowContaining(new Date(), opts.weekOffset ?? 0);
-  const startOfToday = getStartOfTodayUTC();
+  const startOfToday = dateKeyFromDate(new Date());
 
   const city = await prisma.cities.findFirst({
     where: {
@@ -151,7 +140,7 @@ export async function prepareWeekForRegionCity(opts: {
       continue;
     }
 
-    if (new Date(`${targetYmd}T12:00:00.000Z`) < startOfToday) {
+    if (targetYmd < startOfToday) {
       results.push({
         seriesId: series.id,
         targetDateYmd: targetYmd,

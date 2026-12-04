@@ -25,7 +25,7 @@ import { dayRunRowFromManageRun } from "@/lib/runmanage/day-validate-llm-packet"
 type DayRun = {
   id: string;
   title: string;
-  date?: string;
+  runDay?: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
@@ -270,7 +270,7 @@ export function RunManageThisWeekHome() {
         dayRunRowFromManageRun({
           id: r.id,
           title: r.title,
-          date: r.date ?? selectedDayYmd,
+          runDay: r.runDay ?? selectedDayYmd,
           startTimeHour: r.startTimeHour,
           startTimeMinute: r.startTimeMinute,
           startTimePeriod: r.startTimePeriod,
@@ -289,7 +289,7 @@ export function RunManageThisWeekHome() {
     try {
       const res = await runmanageApi.post(
         `/api/runmanage/run-series/${encodeURIComponent(row.seriesId)}/advance-slot`,
-        { targetDateYmd: row.weekSlotYmd }
+        { targetRunDay: row.weekSlotYmd }
       );
       if (res.data?.success && res.data.runId) {
         const editParams = new URLSearchParams();

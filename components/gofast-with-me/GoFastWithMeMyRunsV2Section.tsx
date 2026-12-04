@@ -32,7 +32,7 @@ export default function GoFastWithMeMyRunsV2Section({ runs, isHost }: Props) {
                   href={r.gorunPath.startsWith('/') ? r.gorunPath : `/${r.gorunPath}`}
                   className="block text-sm text-orange-700 hover:underline"
                 >
-                  {r.title} — {formatCityRunDateInZone(r.date, r.timezone)}
+                  {r.title} — {formatCityRunDateInZone(r.runDay, r.timezone)}
                 </Link>
               </li>
             ))}

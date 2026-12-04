@@ -1,0 +1,31 @@
+---
+description: Canonical scheduling time model
+alwaysApply: true
+---
+
+# Scheduling time canon
+
+Scheduling truth is:
+
+1. canonical IANA timezone context,
+2. civil `runDay` as `YYYY-MM-DD`,
+3. stored local start/check-in fields.
+
+Persist, read, compare, and render those values directly.
+
+## Parent ownership
+
+- Race-linked children read timezone from the canonical `race_registry` parent.
+- Standalone and club city runs must carry an explicit canonical IANA timezone context.
+- Do not accept a body/per-row timezone as authority for a race-linked shakeout.
+
+## Never
+
+- Store or reconstruct a UTC event instant (`startsAt`).
+- Use a `DateTime` date anchor for a civil event day.
+- Infer timezone from Eastern defaults, device locale, city, state, or slug.
+- Derive `runDay` from `Date`, ISO slicing, or timezone conversion.
+- Backfill an ambiguous day or timezone.
+
+Use civil `YYYY-MM-DD` arithmetic and lexical database ranges (`runDay >= from`,
+`runDay < to`). Missing scheduling context is a validation/configuration error.

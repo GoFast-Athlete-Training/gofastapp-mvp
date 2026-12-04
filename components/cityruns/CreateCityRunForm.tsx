@@ -55,7 +55,7 @@ export type CreateCityRunFormWorkout = {
   date?: string | null;
   estimatedDistanceInMeters?: number | null;
   segments: WorkoutPreviewSegment[];
-  city_runs?: Array<{ id: string; date: string | null; createdAt: string }>;
+  city_runs?: Array<{ id: string; runDay: string; createdAt: string }>;
 };
 
 export type CityRunFromWorkoutSuccess = {
@@ -162,6 +162,7 @@ export default function CreateCityRunForm({
   onInviteCreated,
 }: CreateCityRunFormProps) {
   const [meetupDate, setMeetupDate] = useState("");
+  const [timezone, setTimezone] = useState("");
   const [startHour, setStartHour] = useState("");
   const [startMinute, setStartMinute] = useState("");
   const [startPeriod, setStartPeriod] = useState<"AM" | "PM">("AM");
@@ -351,6 +352,7 @@ export default function CreateCityRunForm({
 
   const canSubmit =
     Boolean(meetupDate.trim()) &&
+    Boolean(timezone.trim()) &&
     Boolean(meetUpPoint.trim()) &&
     Boolean(meetUpCity.trim()) &&
     meetUpPlaceSet &&
@@ -372,6 +374,10 @@ export default function CreateCityRunForm({
     }
     if (!meetupDate.trim()) {
       setError("Pick a meetup date for the invite.");
+      return;
+    }
+    if (!timezone.trim()) {
+      setError("Add the meetup's IANA timezone (for example America/Chicago).");
       return;
     }
     if (!hasValidStartTime(startHour, startMinute, startPeriod)) {
@@ -408,7 +414,8 @@ export default function CreateCityRunForm({
         citySlug,
         cityName: meetUpCity.trim(),
         state: meetUpState.trim() || undefined,
-        date: meetupDate,
+        runDay: meetupDate,
+        timezone: timezone.trim(),
         meetUpPoint: meetUpPoint.trim(),
         meetUpStreetAddress: meetUpStreetAddress.trim() || meetUpPoint.trim(),
         meetUpCity: meetUpCity.trim(),
@@ -761,6 +768,23 @@ export default function CreateCityRunForm({
         </p>
       </div>
 
+      <div>
+        <label className="block text-xs font-medium text-gray-700 mb-1">
+          IANA timezone
+        </label>
+        <input
+          type="text"
+          value={timezone}
+          onChange={(e) => setTimezone(e.target.value)}
+          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+          aria-describedby="city-run-timezone-help"
+          required
+        />
+        <p id="city-run-timezone-help" className="text-xs text-gray-500 mt-1">
+          Use the meetup&apos;s canonical zone, such as America/Chicago.
+        </p>
+      </div>
+
       <div className="space-y-2">
         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1">
           <MapPin className="w-3.5 h-3.5" />
@@ -954,8 +978,8 @@ export default function CreateCityRunForm({
                 >
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   Open CityRun
-                  {r.date
-                    ? ` · ${formatCalendarDate(r.date, {
+                  {r.runDay
+                    ? ` · ${formatCalendarDate(r.runDay, {
                         month: "short",
                         day: "numeric",
                         year: "numeric",

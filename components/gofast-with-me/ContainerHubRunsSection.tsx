@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import HubWeeklyRunStrip from '@/components/gofast-with-me/HubWeeklyRunStrip';
 import type { ContainerHubPayload } from '@/lib/gofast-with-me/container-hub-service';
+import { formatCityRunDateInZone } from '@/lib/city-run/city-run-zoned-format';
 
 type Props = {
   runs: ContainerHubPayload['upcomingRuns'];
@@ -26,7 +27,8 @@ export default function ContainerHubRunsSection({ runs, hostFirstName, isHost }:
         runs={runs.map((r) => ({
           id: r.id,
           title: r.title,
-          date: r.date,
+          runDay: r.runDay,
+          timezone: r.timezone,
           citySlug: r.citySlug ?? r.gofastCity ?? 'dc',
           meetUpPoint: r.meetUpPoint ?? '',
           gorunPath: r.gorunPath,
@@ -43,7 +45,7 @@ export default function ContainerHubRunsSection({ runs, hostFirstName, isHost }:
               >
                 <span className="font-medium text-gray-900">{r.title}</span>
                 <span className="block text-gray-500 mt-1">
-                  {new Date(r.date).toLocaleString(undefined, {
+                  {formatCityRunDateInZone(r.runDay, r.timezone, {
                     weekday: 'short',
                     month: 'short',
                     day: 'numeric',

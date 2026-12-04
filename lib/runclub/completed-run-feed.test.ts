@@ -10,7 +10,7 @@ describe('completed-run-feed', () => {
     expect(COMPLETED_RUN_FEED_DAYS).toBe(14);
     const now = new Date('2026-08-04T12:00:00.000Z');
     const start = completedRunFeedWindowStart(now);
-    expect(start.toISOString()).toBe('2026-07-21T12:00:00.000Z');
+    expect(start).toBe('2026-07-20');
   });
 
   it('formats feed item', () => {
@@ -18,7 +18,7 @@ describe('completed-run-feed', () => {
       id: 'run-1',
       slug: 'tuesday-tempo',
       title: 'Tuesday Tempo',
-      date: new Date('2026-08-01T10:00:00.000Z'),
+      runDay: '2026-08-01',
       meetUpPoint: 'Corner Park',
       postRunNote: 'Great turnout',
       postRunPhotoUrl: 'https://example.com/photo.jpg',

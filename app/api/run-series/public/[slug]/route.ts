@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { resolveSeriesOccurrenceFields } from '@/lib/city-run/resolve-series-occurrence-fields';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
+import { isCityRunPast } from '@/lib/city-run-clock';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -50,19 +52,20 @@ export async function GET(
     }
 
     const now = new Date();
+    const fromDay = addCalendarDays(dateKeyFromDate(now), -1);
 
-    // Next upcoming run in this series
-    const nextRun = await prisma.city_runs.findFirst({
+    const runCandidates = await prisma.city_runs.findMany({
       where: {
         runSeriesId: series.id,
-        date: { gte: now },
+        runDay: { gte: fromDay },
         workflowStatus: { in: ['PENDING', 'SUBMITTED', 'APPROVED'] },
       },
-      orderBy: { date: 'asc' },
+      orderBy: { runDay: 'asc' },
+      take: 20,
       select: {
         id: true,
         title: true,
-        date: true,
+        runDay: true,
         meetUpPoint: true,
         meetUpStreetAddress: true,
         meetUpCity: true,
@@ -70,28 +73,25 @@ export async function GET(
         startTimeHour: true,
         startTimeMinute: true,
         startTimePeriod: true,
+        timezone: true,
         workflowStatus: true,
         _count: { select: { city_run_rsvps: true } },
       },
     });
+    const upcomingRunCandidates = runCandidates.filter(
+      (run) =>
+        run.timezone &&
+        !isCityRunPast({
+          runDay: run.runDay,
+          timezone: run.timezone,
+          startTimeHour: run.startTimeHour,
+          startTimeMinute: run.startTimeMinute,
+          startTimePeriod: run.startTimePeriod,
+        }, now.getTime())
+    );
+    const nextRun = upcomingRunCandidates[0] ?? null;
 
-    // Next 5 upcoming runs (for the full list)
-    const upcomingRuns = await prisma.city_runs.findMany({
-      where: {
-        runSeriesId: series.id,
-        date: { gte: now },
-        workflowStatus: { in: ['PENDING', 'SUBMITTED', 'APPROVED'] },
-      },
-      orderBy: { date: 'asc' },
-      take: 5,
-      select: {
-        id: true,
-        title: true,
-        date: true,
-        workflowStatus: true,
-        _count: { select: { city_run_rsvps: true } },
-      },
-    });
+    const upcomingRuns = upcomingRunCandidates.slice(0, 5);
 
     const resolvedForNext = nextRun
       ? resolveSeriesOccurrenceFields({
@@ -134,7 +134,7 @@ export async function GET(
         ? {
             id: nextRun.id,
             title: nextRun.title,
-            date: nextRun.date.toISOString(),
+            runDay: nextRun.runDay,
             meetUpPoint: nextRun.meetUpPoint,
             meetUpStreetAddress: nextRun.meetUpStreetAddress,
             meetUpCity: nextRun.meetUpCity,
@@ -148,7 +148,7 @@ export async function GET(
       upcomingRuns: upcomingRuns.map((r) => ({
         id: r.id,
         title: r.title,
-        date: r.date.toISOString(),
+        runDay: r.runDay,
         rsvpCount: r._count.city_run_rsvps,
       })),
     };

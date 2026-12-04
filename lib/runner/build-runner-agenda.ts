@@ -30,7 +30,7 @@ export type RunnerJoinedRun = {
   id: string;
   slug: string | null;
   title: string;
-  date: string;
+  runDay: string;
   dateKey: string;
   city: string | null;
   cityRunType: string | null;

@@ -26,7 +26,7 @@ export async function listAttendedClubRunsForHost(
         select: {
           id: true,
           title: true,
-          date: true,
+          runDay: true,
           meetUpPoint: true,
           dayOfWeek: true,
           cityRunType: true,
@@ -50,7 +50,7 @@ export async function listAttendedClubRunsForHost(
         ? buildCityRunMatchLabel({
             club: run.runClub,
             dayOfWeek: run.dayOfWeek,
-            runDate: run.date,
+            runDate: run.runDay,
             workoutTitle: run.title,
           })
         : run.title.trim() || 'Run';

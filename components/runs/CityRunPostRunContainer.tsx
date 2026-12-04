@@ -37,7 +37,7 @@ export default function CityRunPostRunContainer({
     cityRunType: run.cityRunType,
     runClub: run.runClub,
     runTitle: run.title,
-    runDate: run.date,
+    runDate: run.runDay,
   });
 
   const [myCheckin, setMyCheckin] = useState<CityRunCheckin | null>(initialCheckin);

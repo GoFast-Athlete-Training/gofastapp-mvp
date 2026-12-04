@@ -1,5 +1,7 @@
 import { countReadAppNotificationsSince, countUnreadAppNotifications } from '@/lib/app-notifications/feed';
 import { prisma } from './prisma';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
+import { isCityRunPast } from '@/lib/city-run-clock';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -73,7 +75,7 @@ export async function getAthleteEngagement(athleteId: string): Promise<AthleteEn
     lastCheckin,
     runsRsvpdLifetime,
     runsRsvpdLast30d,
-    upcomingRunsGoing,
+    upcomingRunsGoingCandidates,
     clubEventsRsvpd,
     raceSignups,
     raceResults,
@@ -111,11 +113,23 @@ export async function getAthleteEngagement(athleteId: string): Promise<AthleteEn
         createdAt: { gte: thirtyDaysAgo },
       },
     }),
-    prisma.city_run_rsvps.count({
+    prisma.city_run_rsvps.findMany({
       where: {
         athleteId,
         status: 'going',
-        city_runs: { date: { gte: now } },
+        city_runs: { runDay: { gte: addCalendarDays(dateKeyFromDate(now), -1) } },
+      },
+      select: {
+        city_runs: {
+          select: {
+            runDay: true,
+            timezone: true,
+            startTimeHour: true,
+            startTimeMinute: true,
+            startTimePeriod: true,
+            race_registry: { select: { timezone: true } },
+          },
+        },
       },
     }),
     prisma.run_club_event_rsvps.count({
@@ -132,6 +146,16 @@ export async function getAthleteEngagement(athleteId: string): Promise<AthleteEn
     countUnreadAppNotifications(athleteId),
     countReadAppNotificationsSince(athleteId, thirtyDaysAgo),
   ]);
+  const upcomingRunsGoing = upcomingRunsGoingCandidates.filter(({ city_runs: run }) => {
+    const timezone = run.race_registry?.timezone ?? run.timezone;
+    return Boolean(timezone) && !isCityRunPast({
+      runDay: run.runDay,
+      timezone: timezone!,
+      startTimeHour: run.startTimeHour,
+      startTimeMinute: run.startTimeMinute,
+      startTimePeriod: run.startTimePeriod,
+    }, now.getTime());
+  }).length;
 
   return {
     athleteId: athlete.id,

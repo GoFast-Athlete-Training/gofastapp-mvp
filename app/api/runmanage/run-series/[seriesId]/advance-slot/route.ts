@@ -5,13 +5,13 @@ import {
   staffGeneratedIdFromAuth,
 } from "@/lib/runmanage/require-run-manage-auth";
 import { duplicateRunForward } from "@/lib/advance-club-instances";
-import { dateKeyToUtcStartOfDay } from "@/lib/calendar-date";
+import { isDateKey } from "@/lib/calendar-date";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/runmanage/run-series/[seriesId]/advance-slot
- * Body: { targetDateYmd: string }
+ * Body: { targetRunDay: string }
  * Reuse last prior city_run onto target date (unpublished, no route).
  */
 export async function POST(
@@ -23,29 +23,25 @@ export async function POST(
 
   const { seriesId } = await params;
 
-  let body: { targetDateYmd?: string };
+  let body: { targetRunDay?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 });
   }
 
-  const targetDateYmd = body.targetDateYmd?.trim();
-  if (!targetDateYmd) {
+  const targetRunDay = body.targetRunDay?.trim();
+  if (!targetRunDay || !isDateKey(targetRunDay)) {
     return NextResponse.json(
-      { success: false, error: "targetDateYmd is required" },
+      { success: false, error: "targetRunDay must be YYYY-MM-DD" },
       { status: 400 }
     );
   }
 
-  const start = dateKeyToUtcStartOfDay(targetDateYmd);
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 1);
-
   const existing = await prisma.city_runs.findFirst({
     where: {
       runSeriesId: seriesId,
-      date: { gte: start, lt: end },
+      runDay: targetRunDay,
     },
     select: { id: true },
   });
@@ -60,13 +56,13 @@ export async function POST(
   const prior = await prisma.city_runs.findFirst({
     where: {
       runSeriesId: seriesId,
-      date: { lt: start },
+      runDay: { lt: targetRunDay },
     },
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ runDay: "desc" }, { createdAt: "desc" }],
     select: {
       id: true,
       title: true,
-      date: true,
+      runDay: true,
       published: true,
       workflowStatus: true,
       runSeriesId: true,
@@ -126,7 +122,7 @@ export async function POST(
 
   try {
     const staffGeneratedId = staffGeneratedIdFromAuth(auth);
-    const created = await duplicateRunForward(prior, targetDateYmd, staffGeneratedId, false);
+    const created = await duplicateRunForward(prior, targetRunDay, staffGeneratedId, false);
     return NextResponse.json({
       success: true,
       outcome: "created",

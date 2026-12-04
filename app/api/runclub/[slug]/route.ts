@@ -13,6 +13,8 @@ import {
   completedRunFeedWindowStart,
   formatCompletedRunFeedItem,
 } from '@/lib/runclub/completed-run-feed';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
+import { isCityRunPast } from '@/lib/city-run-clock';
 
 /**
  * GET /api/runclub/[slug]
@@ -88,6 +90,8 @@ export async function GET(
       : ['public'];
 
     const windowStart = completedRunFeedWindowStart(now);
+    const todayFloor = addCalendarDays(dateKeyFromDate(now), -1);
+    const tomorrowCeiling = addCalendarDays(dateKeyFromDate(now), 2);
 
     const [
       memberCount,
@@ -153,14 +157,14 @@ export async function GET(
       }),
       // Upcoming: today and future, soonest first
       prisma.city_runs.findMany({
-        where: { runClubId: club.id, date: { gte: now } },
-        orderBy: { date: 'asc' },
-        take: 10,
+        where: { runClubId: club.id, runDay: { gte: todayFloor } },
+        orderBy: { runDay: 'asc' },
+        take: 20,
         select: {
           id: true,
           slug: true,
           title: true,
-          date: true,
+          runDay: true,
           dayOfWeek: true,
           meetUpPoint: true,
           meetUpCity: true,
@@ -168,6 +172,7 @@ export async function GET(
           startTimeHour: true,
           startTimeMinute: true,
           startTimePeriod: true,
+          timezone: true,
           totalMiles: true,
           pace: true,
           city_run_rsvps: {
@@ -191,19 +196,23 @@ export async function GET(
       prisma.city_runs.findMany({
         where: {
           runClubId: club.id,
-          date: { lt: now, gte: windowStart },
+          runDay: { lt: tomorrowCeiling, gte: windowStart },
           OR: [
             { cityRunExecutionStatus: 'RAN' },
             { postRunPublished: true },
           ],
         },
-        orderBy: { date: 'desc' },
+        orderBy: { runDay: 'desc' },
         take: 20,
         select: {
           id: true,
           slug: true,
           title: true,
-          date: true,
+          runDay: true,
+          timezone: true,
+          startTimeHour: true,
+          startTimeMinute: true,
+          startTimePeriod: true,
           meetUpPoint: true,
           postRunNote: true,
           postRunPhotoUrl: true,
@@ -241,7 +250,15 @@ export async function GET(
           : null,
     }));
 
-    const upcomingFormatted = upcomingRuns.map((run) => {
+    const upcomingFormatted = upcomingRuns.filter((run) =>
+      Boolean(run.timezone) && !isCityRunPast({
+        runDay: run.runDay,
+        timezone: run.timezone!,
+        startTimeHour: run.startTimeHour,
+        startTimeMinute: run.startTimeMinute,
+        startTimePeriod: run.startTimePeriod,
+      }, now.getTime())
+    ).slice(0, 10).map((run) => {
       const goingRsvps = run.city_run_rsvps.filter((r) => r.status === 'going');
       const myRsvp = athlete
         ? run.city_run_rsvps.find((r) => r.athleteId === athlete!.id)
@@ -250,7 +267,7 @@ export async function GET(
         id: run.id,
         slug: run.slug,
         title: run.title,
-        date: run.date.toISOString(),
+        runDay: run.runDay,
         dayOfWeek: run.dayOfWeek,
         meetUpPoint: run.meetUpPoint,
         meetUpCity: run.meetUpCity,
@@ -271,7 +288,15 @@ export async function GET(
       };
     });
 
-    const completedRunFeed = completedRunFeedRaw.map(formatCompletedRunFeedItem);
+    const completedRunFeed = completedRunFeedRaw.filter((run) =>
+      Boolean(run.timezone) && isCityRunPast({
+        runDay: run.runDay,
+        timezone: run.timezone!,
+        startTimeHour: run.startTimeHour,
+        startTimeMinute: run.startTimeMinute,
+        startTimePeriod: run.startTimePeriod,
+      }, now.getTime())
+    ).map(formatCompletedRunFeedItem);
 
     return NextResponse.json({
       success: true,

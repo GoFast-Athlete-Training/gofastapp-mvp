@@ -111,7 +111,7 @@ export async function loadRaceHubStaffPreviewBySlug(
         raceRegistryId: raceId,
         cityRunType: "RACE_SHAKEOUT",
       },
-      orderBy: { date: "asc" },
+      orderBy: { runDay: "asc" },
       include: {
         city_run_rsvps: {
           include: {

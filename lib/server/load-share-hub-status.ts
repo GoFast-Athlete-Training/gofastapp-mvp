@@ -3,6 +3,8 @@ import { listPublicPlansForAthlete } from "@/lib/training/public-plan-service";
 import type { ShareHubStatus } from "@/lib/profile/share-creator-card-logic";
 
 import { runnerPublicLandingUrl } from "@/lib/gofast-with-me/runner-public-url";
+import { addCalendarDays, dateKeyFromDate } from "@/lib/calendar-date";
+import { isCityRunPast } from "@/lib/city-run-clock";
 
 export async function loadShareHubStatus(athleteId: string): Promise<ShareHubStatus> {
   const now = new Date();
@@ -39,11 +41,18 @@ export async function loadShareHubStatus(athleteId: string): Promise<ShareHubSta
         },
       }),
       listPublicPlansForAthlete(athleteId),
-      prisma.city_runs.count({
+      prisma.city_runs.findMany({
         where: {
           athleteGeneratedId: athleteId,
           published: true,
-          date: { gte: now },
+          runDay: { gte: addCalendarDays(dateKeyFromDate(now), -1) },
+        },
+        select: {
+          runDay: true,
+          timezone: true,
+          startTimeHour: true,
+          startTimeMinute: true,
+          startTimePeriod: true,
         },
       }),
       prisma.run_crew_memberships.findMany({
@@ -52,6 +61,15 @@ export async function loadShareHubStatus(athleteId: string): Promise<ShareHubSta
       }),
     ]);
 
+  const upcomingHostedRunCount = upcomingHostedRuns.filter((run) =>
+    Boolean(run.timezone) && !isCityRunPast({
+      runDay: run.runDay,
+      timezone: run.timezone!,
+      startTimeHour: run.startTimeHour,
+      startTimeMinute: run.startTimeMinute,
+      startTimePeriod: run.startTimePeriod,
+    }, now.getTime())
+  ).length;
   const handle = athlete?.gofastHandle?.trim() || null;
   const hasSchedule =
     activePlan?.planSchedule != null &&
@@ -73,7 +91,7 @@ export async function loadShareHubStatus(athleteId: string): Promise<ShareHubSta
       gofastHandle: handle,
       isGoFastContainer: !!handle,
       publicPageUrl: handle ? runnerPublicLandingUrl(handle) : null,
-      upcomingPublicRuns: upcomingHostedRuns,
+      upcomingPublicRuns: upcomingHostedRunCount,
       publishedPlans: publishedPlans.length,
     },
     plan: {
@@ -97,7 +115,7 @@ export async function loadShareHubStatus(athleteId: string): Promise<ShareHubSta
       goalRaceTime: activePlan?.goalRaceTime ?? null,
     },
     run: {
-      upcomingHostedRuns,
+      upcomingHostedRuns: upcomingHostedRunCount,
     },
     runcrew: {
       membershipCount: memberships.length,

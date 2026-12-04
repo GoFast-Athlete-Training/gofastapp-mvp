@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { assertRunManageAuth } from "@/lib/runmanage/require-run-manage-auth";
-import { dateKeyToUtcStartOfDay, isDateKey } from "@/lib/calendar-date";
+import { isDateKey } from "@/lib/calendar-date";
 import {
   buildDayValidateLlmPacket,
   dayRunRowFromManageRun,
@@ -24,16 +24,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const start = dateKeyToUtcStartOfDay(dayYmd);
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 1);
-
   const where: {
-    date: { gte: Date; lt: Date };
+    runDay: string;
     regionSlug?: string;
     citySlug?: string;
   } = {
-    date: { gte: start, lt: end },
+    runDay: dayYmd,
   };
   if (region) where.regionSlug = region;
   if (city) where.citySlug = city;
@@ -44,7 +40,7 @@ export async function GET(request: NextRequest) {
     select: {
       id: true,
       title: true,
-      date: true,
+      runDay: true,
       citySlug: true,
       startTimeHour: true,
       startTimeMinute: true,
@@ -96,7 +92,7 @@ export async function GET(request: NextRequest) {
   const packetRuns = runs.map((r) =>
     dayRunRowFromManageRun({
       ...r,
-      date: r.date.toISOString(),
+      runDay: r.runDay,
       cityName: scopedToCity
         ? null
         : r.citySlug

@@ -11,9 +11,9 @@ import { prisma } from "../lib/prisma";
 import {
   citySlugFromRegistry,
   generateCityRunId,
-  utcTo12h,
 } from "../lib/race-hub-shakeout-utils";
 import { resolveActiveRaceByCompanyRaceId } from "../lib/race-hub-internal-company";
+import { addCalendarDays, isDateKey } from "../lib/calendar-date";
 
 const COMPANY_RACE_ID = "cmomycd2z0000l504nzfqyu8g";
 const FALLBACK_STAFF_ID = "cmqpz9yqf0001i804hldtj0cz";
@@ -76,12 +76,12 @@ async function seedShakeout(
     return existing.id;
   }
 
-  const runAt = new Date(race.raceDate);
-  runAt.setUTCDate(runAt.getUTCDate() - 1);
-  runAt.setUTCHours(14, 0, 0, 0); // 10:00 AM Eastern (approx) on shakeout day
+  if (!race.raceDay || !isDateKey(race.raceDay) || !race.timezone?.trim()) {
+    throw new Error("Race requires canonical raceDay and IANA timezone before seeding");
+  }
+  const runDay = addCalendarDays(race.raceDay, -1);
 
   const citySlug = citySlugFromRegistry(race.city, race.slug);
-  const { hour, minute, period } = utcTo12h(runAt);
   const id = generateCityRunId();
   const meetUpPoint = "National Mall area — details in hub RSVP";
 
@@ -89,15 +89,15 @@ async function seedShakeout(
     data: {
       id,
       title: SHAKEOUT_TITLE,
-      date: runAt,
+      runDay,
       meetUpPoint,
       description:
         "Easy shakeout run the day before MCM. RSVP here so we know who is coming.",
       totalMiles: 3,
       pace: "Easy / conversational",
-      startTimeHour: hour,
-      startTimeMinute: minute,
-      startTimePeriod: period,
+      startTimeHour: 10,
+      startTimeMinute: 0,
+      startTimePeriod: "AM",
       citySlug,
       regionSlug: inferRegionSlugFromCitySlug(citySlug),
       raceRegistryId: race.id,
@@ -108,7 +108,7 @@ async function seedShakeout(
       updatedAt: new Date(),
     },
   });
-  console.log(`Created shakeout city_run: ${run.id} (${run.date.toISOString()})`);
+  console.log(`Created shakeout city_run: ${run.id} (${run.runDay})`);
   return run.id;
 }
 

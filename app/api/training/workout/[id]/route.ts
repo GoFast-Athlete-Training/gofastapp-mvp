@@ -219,7 +219,7 @@ export async function GET(request: NextRequest, context: Ctx) {
             },
           },
           city_runs: {
-            select: { id: true, date: true, createdAt: true },
+            select: { id: true, runDay: true, createdAt: true },
             orderBy: { createdAt: "desc" },
             take: 3,
           },

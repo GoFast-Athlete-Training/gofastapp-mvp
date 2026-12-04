@@ -11,10 +11,8 @@ import {
   formatCalendarDate,
   isDateKey,
 } from "@/lib/calendar-date";
-import { DEFAULT_CITY_RUN_TIMEZONE } from "@/lib/city-run/city-run-starts-at-setter";
-
 /** Product default for server-side "today" on plan/race cron and guards. */
-export const PRODUCT_CALENDAR_TIMEZONE = DEFAULT_CITY_RUN_TIMEZONE;
+export const PRODUCT_CALENDAR_TIMEZONE = "America/New_York";
 
 const DATE_KEY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 

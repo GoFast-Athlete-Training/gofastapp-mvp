@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { buildSeriesSlug } from '@/lib/seriesSlug';
 import { toCanonicalDayOfWeek } from '@/lib/utils/dayOfWeekConverter';
-import { formatCalendarDate, parseCalendarDateForWrite } from '@/lib/calendar-date';
+import { formatCalendarDate, isDateKey } from '@/lib/calendar-date';
+import { isValidIanaTimezone } from '@/lib/city-run/normalize-event-timezone';
 import {
   findOrCreateCityBySlug,
   resolveCityFieldsFromMeetUp,
@@ -109,6 +110,7 @@ export async function POST(request: NextRequest) {
       postRunActivity,
       staffGeneratedId,
       firstRunDate,
+      timezone,
       createFirstRun = true,
     } = body;
 
@@ -121,6 +123,16 @@ export async function POST(request: NextRequest) {
     const createRun = createFirstRun !== false;
     if (createRun && !staffGeneratedId?.trim()) {
       return NextResponse.json({ success: false, error: 'staffGeneratedId is required when creating first run' }, { status: 400 });
+    }
+    if (
+      createRun &&
+      (!isDateKey(String(firstRunDate ?? '')) ||
+        !isValidIanaTimezone(String(timezone ?? '')))
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'firstRunDate (YYYY-MM-DD) and canonical IANA timezone are required' },
+        { status: 400 }
+      );
     }
 
     const canonicalDay = toCanonicalDayOfWeek(dayOfWeek) ?? dayOfWeek.trim().toUpperCase();
@@ -411,11 +423,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Create the first city_run stub seeded from setup (when createFirstRun !== false)
-    const runDate = firstRunDate
-      ? parseCalendarDateForWrite(String(firstRunDate))
-      : getNextOccurrence(canonicalDay);
+    const runDay = String(firstRunDate).trim();
 
-    const formattedDate = formatCalendarDate(runDate, { month: 'short', day: 'numeric' });
+    const formattedDate = formatCalendarDate(runDay, { month: 'short', day: 'numeric' });
     const runTitle = `${setup.name} – ${formattedDate}`;
 
     if (!setup.citySlug && !meetUpCity) {
@@ -434,7 +444,8 @@ export async function POST(request: NextRequest) {
         title: runTitle,
         workflowStatus: 'DEVELOP',
         dayOfWeek: canonicalDay,
-        date: runDate,
+        runDay,
+        timezone: String(timezone).trim(),
         citySlug: finalCitySlug,
         regionSlug: inferRegionSlugFromCitySlug(finalCitySlug),
         meetUpPoint: setup.meetUpPoint || '',
@@ -482,23 +493,6 @@ export async function POST(request: NextRequest) {
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-
-const DAY_ORDER: Record<string, number> = {
-  SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3,
-  THURSDAY: 4, FRIDAY: 5, SATURDAY: 6,
-};
-
-function getNextOccurrence(canonicalDay: string): Date {
-  const target = DAY_ORDER[canonicalDay] ?? 1;
-  const today = new Date();
-  const currentDay = today.getDay();
-  let daysUntil = (target - currentDay + 7) % 7;
-  if (daysUntil === 0) daysUntil = 7; // always next week if today
-  const next = new Date(today);
-  next.setDate(today.getDate() + daysUntil);
-  next.setHours(0, 0, 0, 0);
-  return next;
-}
 
 function slugify(str: string): string {
   return str.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');

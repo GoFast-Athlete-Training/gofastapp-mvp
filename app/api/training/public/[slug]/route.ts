@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { addCalendarDays, dateKeyFromDate } from "@/lib/calendar-date";
 import { metersToMiles } from "@/lib/pace-utils";
 import { getPrimaryAthleteRaceForAthlete } from "@/lib/athlete-race-goal";
 import { goalRaceRegistryId } from "@/lib/goal-race-display";
@@ -42,13 +43,13 @@ export async function GET(
           },
         },
         city_runs: {
-          orderBy: { date: "desc" },
+          orderBy: { runDay: "desc" },
           take: 5,
           select: {
             id: true,
             slug: true,
             title: true,
-            date: true,
+            runDay: true,
             citySlug: true,
             meetUpPoint: true,
             meetUpStreetAddress: true,
@@ -57,6 +58,7 @@ export async function GET(
             startTimeHour: true,
             startTimeMinute: true,
             startTimePeriod: true,
+            timezone: true,
             workflowStatus: true,
           },
         },
@@ -73,8 +75,9 @@ export async function GET(
 
     const goalRace = primaryRace;
 
-    const now = new Date();
-    const upcoming = workout.city_runs.find((r) => r.date >= now) ?? workout.city_runs[0] ?? null;
+    const fromDay = addCalendarDays(dateKeyFromDate(new Date()), -1);
+    const upcoming =
+      workout.city_runs.find((run) => run.runDay >= fromDay) ?? workout.city_runs[0] ?? null;
 
     return NextResponse.json({
       success: true,
@@ -138,7 +141,8 @@ export async function GET(
             id: upcoming.id,
             slug: upcoming.slug,
             title: upcoming.title,
-            date: upcoming.date.toISOString(),
+            runDay: upcoming.runDay,
+            timezone: upcoming.timezone,
             citySlug: upcoming.citySlug,
             meetUpPoint: upcoming.meetUpPoint,
             meetUpStreetAddress: upcoming.meetUpStreetAddress,

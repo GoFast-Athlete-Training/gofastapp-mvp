@@ -238,6 +238,10 @@ export async function upsertRaceRegistryFromPayload(
       racePayload,
       "packetPickupDescription"
     );
+    const packetPickupSchedule = readOptionalTrimmedString(
+      racePayload,
+      "packetPickupSchedule"
+    );
     const spectatorInfo = readOptionalTrimmedString(racePayload, "spectatorInfo");
     const logisticsInfo = readOptionalTrimmedString(racePayload, "logisticsInfo");
     const gearDropInstructions = readOptionalTrimmedString(
@@ -390,6 +394,7 @@ export async function upsertRaceRegistryFromPayload(
       ...(packetPickupDescription !== undefined
         ? { packetPickupDescription }
         : {}),
+      ...(packetPickupSchedule !== undefined ? { packetPickupSchedule } : {}),
       ...(spectatorInfo !== undefined ? { spectatorInfo } : {}),
       ...(logisticsInfo !== undefined ? { logisticsInfo } : {}),
       ...(gearDropInstructions !== undefined

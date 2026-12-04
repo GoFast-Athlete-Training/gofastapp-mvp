@@ -8,6 +8,8 @@ import {
   cityRunClubAssociationSelect,
   mapClubAssociationRow,
 } from '@/lib/city-run/club-association';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
+import { isCityRunPast } from '@/lib/city-run-clock';
 
 function isMissingPostRunActivityColumn(error: any) {
   return (
@@ -31,12 +33,6 @@ function isMissingPostRunActivityColumn(error: any) {
  * - runClubId: filter to runs for this run_clubs.id (when set, no default date filter unless pastOnly/upcomingOnly)
  * - runType: track | trail | neighborhood | park
  */
-function getStartOfTodayUTC() {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
-}
-
 const manageRunSelect = {
   id: true,
   slug: true,
@@ -44,7 +40,7 @@ const manageRunSelect = {
   citySlug: true,
   regionSlug: true,
   dayOfWeek: true,
-  date: true,
+  runDay: true,
   runClubId: true,
   runSeriesId: true,
   athleteGeneratedId: true,
@@ -57,6 +53,7 @@ const manageRunSelect = {
   runStoreId: true,
   partnerExtras: true,
   raceRegistryId: true,
+  race_registry: { select: { timezone: true } },
   meetUpPoint: true,
   meetUpStreetAddress: true,
   meetUpCity: true,
@@ -142,19 +139,19 @@ export async function GET(request: NextRequest) {
     if (runTypeFilter && ['track', 'trail', 'neighborhood', 'park'].includes(runTypeFilter)) {
       where.runType = runTypeFilter;
     }
-    const startOfToday = getStartOfTodayUTC();
+    const now = new Date();
+    const today = dateKeyFromDate(now);
     const weekStartYmd = searchParams.get("weekStart")?.trim();
     const weekEndExclusiveYmd = searchParams.get("weekEndExclusive")?.trim();
     if (weekStartYmd && weekEndExclusiveYmd) {
-      const { dateKeyToUtcStartOfDay } = await import("@/lib/calendar-date");
-      where.date = {
-        gte: dateKeyToUtcStartOfDay(weekStartYmd),
-        lt: dateKeyToUtcStartOfDay(weekEndExclusiveYmd),
+      where.runDay = {
+        gte: weekStartYmd,
+        lt: weekEndExclusiveYmd,
       };
     } else if (pastOnly) {
-      where.date = { lt: startOfToday };
+      where.runDay = { lt: addCalendarDays(today, 2) };
     } else if (upcomingOnly) {
-      where.date = { gte: startOfToday };
+      where.runDay = { gte: addCalendarDays(today, -1) };
     }
 
     let runs: any[];
@@ -162,7 +159,7 @@ export async function GET(request: NextRequest) {
       runs = await prisma.city_runs.findMany({
         where,
         select: manageRunSelect,
-        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ runDay: 'desc' }, { createdAt: 'desc' }],
       });
     } catch (error: any) {
       if (!isMissingPostRunActivityColumn(error)) throw error;
@@ -171,14 +168,28 @@ export async function GET(request: NextRequest) {
       runs = await prisma.city_runs.findMany({
         where,
         select: selectWithoutPostRun,
-        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ runDay: 'desc' }, { createdAt: 'desc' }],
       });
     }
 
     // Transform to include rsvpCount
-    const runsWithCounts = runs.map((run) =>
+    const lifecycleFilteredRuns = runs.filter((run) => {
+      if (!pastOnly && !upcomingOnly) return true;
+      const timezone = run.race_registry?.timezone ?? run.timezone;
+      if (!timezone) return false;
+      const past = isCityRunPast({
+        runDay: run.runDay,
+        timezone,
+        startTimeHour: run.startTimeHour,
+        startTimeMinute: run.startTimeMinute,
+        startTimePeriod: run.startTimePeriod,
+      }, now.getTime());
+      return pastOnly ? past : !past;
+    });
+    const runsWithCounts = lifecycleFilteredRuns.map((run) =>
       attachRunBrandSnap({
         ...run,
+        timezone: run.race_registry?.timezone ?? run.timezone,
         clubAssociation: run.club_association
           ? mapClubAssociationRow(run.club_association)
           : null,

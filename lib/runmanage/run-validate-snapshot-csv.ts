@@ -4,7 +4,7 @@ export const RUN_VALIDATE_SNAPSHOT_HEADER = "field,value";
 
 export const RUN_VALIDATE_SNAPSHOT_FIELDS = [
   "title",
-  "date",
+  "runDay",
   "startTime",
   "meetUpPoint",
 ] as const satisfies readonly DayCorrectionField[];

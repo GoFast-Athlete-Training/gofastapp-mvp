@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 import { prisma } from "@/lib/prisma";
+import { addCalendarDays, dateKeyFromDate } from "@/lib/calendar-date";
 
 function pickPrimaryCrewId(
   rows: { runCrewId: string; role: string; joinedAt: Date }[]
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
   }
   const { athlete } = auth;
 
-  const now = new Date();
+  const fromDay = addCalendarDays(dateKeyFromDate(new Date()), -1);
 
   try {
     const raw = await prisma.run_crew_memberships.findMany({
@@ -42,13 +43,13 @@ export async function GET(request: Request) {
             state: true,
             _count: { select: { run_crew_memberships: true } },
             city_runs: {
-              where: { date: { gte: now } },
-              orderBy: { date: "asc" },
+              where: { runDay: { gte: fromDay } },
+              orderBy: { runDay: "asc" },
               take: 5,
               select: {
                 id: true,
                 title: true,
-                date: true,
+                runDay: true,
                 city_run_rsvps: {
                   where: { status: "going" },
                   select: {
@@ -95,7 +96,7 @@ export async function GET(request: Request) {
         runs: m.run_crews.city_runs.map((r) => ({
           id: r.id,
           title: r.title,
-          date: r.date,
+          runDay: r.runDay,
           rsvps: r.city_run_rsvps.map((rv) => ({
             status: rv.status,
             athlete: rv.Athlete,

@@ -936,7 +936,7 @@ export function AthleteLinkTreeLinkSources({
               const onPage = Boolean(linkIdForCityRun(sortedLinks, run.id));
               const disabled = adding || !activeSectionId;
               const meta = [
-                formatRunPickerDate(run.date),
+                formatRunPickerDate(run.runDay),
                 formatRunPickerTime(run),
                 run.totalMiles != null ? `${run.totalMiles} mi` : null,
                 run.pace?.trim(),

@@ -6,7 +6,7 @@ export type PublicUpcomingRunCard = {
   id: string;
   slug: string | null;
   title: string;
-  date: string;
+  runDay: string;
   timezone: string | null;
   citySlug: string | null;
   /** Alias for contentpublic landing (`gofastCity`). */
@@ -47,20 +47,21 @@ export async function listPublicUpcomingRunsForAthlete(
           id: true,
           slug: true,
           title: true,
-          date: true,
+          runDay: true,
           citySlug: true,
           meetUpPoint: true,
           startTimeHour: true,
           startTimeMinute: true,
           startTimePeriod: true,
           timezone: true,
+          race_registry: { select: { timezone: true } },
           workoutId: true,
           mapImageUrl: true,
           routePhotos: true,
         },
       },
     },
-    orderBy: { city_runs: { date: 'asc' } },
+    orderBy: { city_runs: { runDay: 'asc' } },
     take: limit * 2,
   });
 
@@ -68,11 +69,11 @@ export async function listPublicUpcomingRunsForAthlete(
     const run = r.city_runs;
     return !isCityRunPast(
       {
-        date: run.date,
+        runDay: run.runDay,
         startTimeHour: run.startTimeHour,
         startTimeMinute: run.startTimeMinute,
         startTimePeriod: run.startTimePeriod,
-        timezone: run.timezone,
+        timezone: run.race_registry?.timezone ?? run.timezone ?? "",
       },
       nowMs
     );
@@ -129,8 +130,8 @@ export async function listPublicUpcomingRunsForAthlete(
       id: run.id,
       slug: run.slug,
       title: run.title,
-      date: run.date.toISOString(),
-      timezone: run.timezone,
+      runDay: run.runDay,
+      timezone: run.race_registry?.timezone ?? run.timezone,
       citySlug: run.citySlug,
       gofastCity: run.citySlug ?? '',
       meetUpPoint: run.meetUpPoint,

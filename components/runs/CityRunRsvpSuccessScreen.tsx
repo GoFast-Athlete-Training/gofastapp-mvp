@@ -20,7 +20,7 @@ export default function CityRunRsvpSuccessScreen({
   continueLabel = "Open run hub",
 }: Props) {
   const timeLabel = formatRunTime(run.startTimeHour, run.startTimeMinute, run.startTimePeriod);
-  const dateLabel = formatRunDate(run.date, true);
+  const dateLabel = formatRunDate(run.runDay, true);
   const meetupLine = [run.meetUpPoint?.trim(), run.meetUpCity?.trim()].filter(Boolean).join(" · ");
   const hubHref = continueHref ?? cityRunTogetherPath(run.slug?.trim() || run.id);
 

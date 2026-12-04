@@ -28,9 +28,7 @@ function routeMapFields(run: CityRunData) {
 }
 
 export function cityRunToWizardValues(run: CityRunData): RunInstanceWizardValues {
-  const dateForInput =
-    run.runDay?.trim() ||
-    (run.date ? new Date(run.date).toISOString().split("T")[0] : "");
+  const dateForInput = run.runDay.trim();
   const isTrack = isTrackRun(run.runType);
   const routeFields = routeMapFields(run);
 

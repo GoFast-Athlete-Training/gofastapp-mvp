@@ -1057,8 +1057,8 @@ model race_registry {
   raceDate                DateTime
   /// Civil race day YYYY-MM-DD — calendar SOT for plans and triggers. `raceDate` is sort anchor only.
   raceDay                 String?
-  /// IANA timezone for race-day wall clocks (expo, hub shakeouts).
-  timezone                String?                   @default("America/New_York")
+  /// Canonical explicit IANA timezone inherited by race-linked scheduling children. Never guessed/defaulted.
+  timezone                String?
   registrationCloseDate   DateTime?
   /// Capacity closed before deadline (e.g. sold out); hides external registration CTA.
   registrationSoldOut     Boolean                   @default(false)
@@ -1096,6 +1096,8 @@ model race_registry {
   packetPickupDate         DateTime?
   packetPickupTime         String?
   packetPickupDescription  String?
+  /// Canonical packet/expo schedule JSON v2; local day/time fields, timezone owned above.
+  packetPickupSchedule     String?
   spectatorInfo           String?
   logisticsInfo           String?
   gearDropInstructions    String?
@@ -1937,12 +1939,10 @@ model city_runs {
   id                  String               @id
   runCrewId           String?
   title               String
-  date                DateTime
-  /// Civil run day YYYY-MM-DD (CSV / staff input). Not a clock — do not derive from `date`.
-  runDay              String?
+  /// Civil scheduled day YYYY-MM-DD. Scheduling SOT with local time and canonical timezone; never derive from Date.
+  runDay              String
+  /// Explicit IANA context for standalone/club runs. Race-linked runs inherit race_registry.timezone.
   timezone            String?
-  /// UTC instant of scheduled start (wall clock in `timezone`). Set on every create/update — readers compare this, not Date.UTC on hour fields.
-  startsAt            DateTime?
   meetUpPoint         String
   meetUpPlaceId       String?
   meetUpLat           Float?
@@ -2004,7 +2004,7 @@ model city_runs {
   startTimeHour       Int?
   startTimeMinute     Int?
   startTimePeriod     String?
-  /// Optional shakeout check-in wall clock (same civil day as run in `timezone`); does not drive `startsAt`.
+  /// Optional local check-in time on runDay in the canonical timezone context.
   checkInTimeHour     Int?
   checkInTimeMinute   Int?
   checkInTimePeriod   String?
@@ -2094,7 +2094,7 @@ model city_runs {
   @@index([regionSlug])
   @@index([cityId])
   @@index([slug])
-  @@index([date])
+  @@index([runDay])
   @@index([dayOfWeek])
   @@index([workflowStatus])
   @@index([runClubId])

@@ -4,6 +4,8 @@ import { generateUniqueCityRunSlug } from '@/lib/slug-utils';
 import { parseRunTotalMiles } from '@/lib/parse-run-total-miles';
 import { resolveCityRunType } from '@/lib/city-run-type';
 import { inferRegionSlugFromCitySlug } from '@/lib/region-slug';
+import { isDateKey } from '@/lib/calendar-date';
+import { isValidIanaTimezone } from '@/lib/city-run/normalize-event-timezone';
 
 function generateId(): string {
   const timestamp = Date.now().toString(36);
@@ -13,7 +15,8 @@ function generateId(): string {
 
 export type LeaderCreateRunInput = {
   title: string;
-  date: string;
+  runDay: string;
+  timezone: string;
   meetUpPoint: string;
   meetUpCity?: string | null;
   meetUpState?: string | null;
@@ -29,9 +32,10 @@ export async function createCityRunForClubLeader(opts: {
 }) {
   const title = opts.input.title.trim();
   const meetUpPoint = opts.input.meetUpPoint.trim();
-  const runDate = new Date(opts.input.date);
-  if (!title || !meetUpPoint || Number.isNaN(runDate.getTime())) {
-    throw new Error('title, date, and meetUpPoint are required');
+  const runDay = opts.input.runDay.trim();
+  const timezone = opts.input.timezone.trim();
+  if (!title || !meetUpPoint || !isDateKey(runDay) || !isValidIanaTimezone(timezone)) {
+    throw new Error('title, runDay, canonical timezone, and meetUpPoint are required');
   }
 
   const club = await prisma.run_clubs.findUnique({
@@ -45,14 +49,15 @@ export async function createCityRunForClubLeader(opts: {
     'unknown';
   const athleteGeneratedId = opts.athleteGeneratedId?.trim() || null;
   const id = generateId();
-  const slug = await generateUniqueCityRunSlug(title, { date: runDate, clubSlug: club.slug });
+  const slug = await generateUniqueCityRunSlug(title, { date: runDay, clubSlug: club.slug });
 
   const run = await prisma.city_runs.create({
     data: {
       id,
       slug,
       title,
-      date: runDate,
+      runDay,
+      timezone,
       meetUpPoint,
       meetUpCity: opts.input.meetUpCity?.trim() || null,
       meetUpState: opts.input.meetUpState?.trim() || null,
@@ -77,7 +82,7 @@ export async function createCityRunForClubLeader(opts: {
       id: true,
       slug: true,
       title: true,
-      date: true,
+      runDay: true,
       workflowStatus: true,
       meetUpPoint: true,
       runClubId: true,

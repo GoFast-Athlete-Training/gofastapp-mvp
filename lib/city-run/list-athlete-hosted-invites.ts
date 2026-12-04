@@ -6,13 +6,15 @@ import { buildCityRunShareText } from "@/lib/city-run/build-run-share-text";
 import { getCityRunRsvpCounts, type CityRunRsvpCounts } from "@/lib/city-run/rsvp-counts";
 import type { CityRunExecutionStatus } from "@prisma/client";
 import { cityRunTogetherPath } from "@/lib/city-run/run-nav-paths";
+import { isCityRunPast } from "@/lib/city-run-clock";
 
 export type AthleteHostedRunInvite = {
   id: string;
   title: string;
   slug: string | null;
   citySlug: string;
-  date: string;
+  runDay: string;
+  timezone: string;
   createdAt: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
@@ -46,7 +48,8 @@ const inviteSelect = {
   title: true,
   slug: true,
   citySlug: true,
-  date: true,
+  runDay: true,
+  timezone: true,
   createdAt: true,
   startTimeHour: true,
   startTimeMinute: true,
@@ -75,7 +78,7 @@ type InviteRow = Awaited<
 
 async function mapInviteRow(
   run: InviteRow,
-  startOfToday: Date,
+  nowMs: number,
   rsvpCounts: CityRunRsvpCounts,
 ): Promise<AthleteHostedRunInvite> {
   const gorunPath = gorunPathForRun(run);
@@ -94,7 +97,8 @@ async function mapInviteRow(
     title: run.title?.trim() || "Run invite",
     slug: run.slug,
     citySlug: run.citySlug,
-    date: run.date.toISOString(),
+    runDay: run.runDay,
+    timezone: run.timezone ?? "",
     createdAt: run.createdAt.toISOString(),
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
@@ -115,7 +119,15 @@ async function mapInviteRow(
       cityRunType: run.cityRunType,
       runClub: run.runClub?.slug ? { slug: run.runClub.slug } : null,
     }),
-    isUpcoming: run.date >= startOfToday && run.cityRunExecutionStatus === "PLANNED",
+    isUpcoming:
+      run.cityRunExecutionStatus === "PLANNED" &&
+      !isCityRunPast({
+        runDay: run.runDay,
+        timezone: run.timezone ?? "",
+        startTimeHour: run.startTimeHour,
+        startTimeMinute: run.startTimeMinute,
+        startTimePeriod: run.startTimePeriod,
+      }, nowMs),
     cityRunExecutionStatus: run.cityRunExecutionStatus,
     executedAt: run.executedAt?.toISOString() ?? null,
     canceledAt: run.canceledAt?.toISOString() ?? null,
@@ -132,8 +144,7 @@ export async function listAthleteHostedRunInvites(
   options?: { limit?: number },
 ): Promise<AthleteHostedRunInvite[]> {
   const limit = Math.min(Math.max(options?.limit ?? 12, 1), 50);
-  const startOfToday = new Date();
-  startOfToday.setUTCHours(0, 0, 0, 0);
+  const nowMs = Date.now();
 
   const batchSize = Math.min(limit * 4, 200);
   const rows = await prisma.city_runs.findMany({
@@ -149,7 +160,7 @@ export async function listAthleteHostedRunInvites(
   const out: AthleteHostedRunInvite[] = [];
   for (const run of rows) {
     const rsvpCounts = await getCityRunRsvpCounts(run.id);
-    out.push(await mapInviteRow(run, startOfToday, rsvpCounts));
+    out.push(await mapInviteRow(run, nowMs, rsvpCounts));
     if (out.length >= limit) break;
   }
   return out;
@@ -224,11 +235,9 @@ export async function getAthleteHostedRunInviteForHost(
     },
   });
   if (!run) return null;
-  const startOfToday = new Date();
-  startOfToday.setUTCHours(0, 0, 0, 0);
   const rsvpCounts = await getCityRunRsvpCounts(run.id);
   return {
-    ...(await mapInviteRow(run as InviteRow, startOfToday, rsvpCounts)),
+    ...(await mapInviteRow(run as InviteRow, Date.now(), rsvpCounts)),
     meetUpPoint: run.meetUpPoint,
     meetUpStreetAddress: run.meetUpStreetAddress,
     meetUpCity: run.meetUpCity,

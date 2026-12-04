@@ -82,7 +82,7 @@ export function buildDayValidateLlmPacket(opts: {
 export function dayRunRowFromManageRun(run: {
   id: string;
   title: string;
-  date: string | Date;
+  runDay: string;
   startTimeHour: number | null;
   startTimeMinute: number | null;
   startTimePeriod: string | null;
@@ -96,11 +96,10 @@ export function dayRunRowFromManageRun(run: {
     stravaUrl?: string | null;
   } | null;
 }): DayValidateRunRow {
-  const d = typeof run.date === "string" ? run.date.slice(0, 10) : "";
   return {
     id: run.id,
     title: run.title,
-    dateYmd: d,
+    dateYmd: run.runDay,
     startTimeLabel: formatStartTime(run.startTimeHour, run.startTimeMinute, run.startTimePeriod),
     meetUpPoint: run.meetUpPoint ?? null,
     clubName: run.runClub?.name ?? null,

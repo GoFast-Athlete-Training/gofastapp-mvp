@@ -34,20 +34,22 @@ export function resolveClubMatchToken(club: {
   return abbreviateClubToken(club.name ?? 'Club');
 }
 
-export function dayAbbrFromRun(dayOfWeek: string | null | undefined, date: Date): string {
+export function dayAbbrFromRun(dayOfWeek: string | null | undefined, runDay: string): string {
   if (dayOfWeek?.trim()) {
     const key = dayOfWeek.trim().toUpperCase();
     if (DAY_ABBR[key]) return DAY_ABBR[key]!;
   }
   const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thurs', 'Fri', 'Sat'];
-  return names[date.getUTCDay()] ?? 'Day';
+  const [year, month, day] = runDay.split('-').map(Number);
+  const dayIndex = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return names[dayIndex] ?? 'Day';
 }
 
 /** e.g. "DCCR Thurs Tempo" — club token + day + workout title (not renamed). */
 export function buildCityRunMatchLabel(opts: {
   club: { matchToken?: string | null; slug?: string | null; name?: string | null };
   dayOfWeek?: string | null;
-  runDate: Date;
+  runDate: string;
   workoutTitle: string;
 }): string {
   const clubToken = resolveClubMatchToken(opts.club);

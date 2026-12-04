@@ -14,13 +14,14 @@ function plan(overrides: Partial<RunnerPlanSession> & Pick<RunnerPlanSession, 'd
     cityRunId: null,
     plannedWorkoutPreview: null,
     ...overrides,
+    workoutCompleted: overrides.workoutCompleted ?? false,
   };
 }
 
 function joined(overrides: Partial<RunnerJoinedRun> & Pick<RunnerJoinedRun, 'id' | 'title' | 'dateKey'>): RunnerJoinedRun {
   return {
     slug: null,
-    date: `${overrides.dateKey}T12:00:00.000Z`,
+    runDay: overrides.dateKey,
     city: 'boston',
     cityRunType: 'CLUB',
     meetUpPoint: 'Track',
@@ -32,10 +33,11 @@ function joined(overrides: Partial<RunnerJoinedRun> & Pick<RunnerJoinedRun, 'id'
     startTimeHour: 6,
     startTimeMinute: 30,
     startTimePeriod: 'AM',
-    timezone: null,
+    timezone: 'America/New_York',
     runClub: { slug: 'dcc', name: 'DCCR', logoUrl: null },
     runClubId: 'club1',
     plannedWorkoutId: null,
+    workoutId: null,
     plannedWorkoutPreview: null,
     rsvpRole: null,
     hasCheckin: false,
@@ -45,6 +47,7 @@ function joined(overrides: Partial<RunnerJoinedRun> & Pick<RunnerJoinedRun, 'id'
     isLive: overrides.dateKey === TODAY,
     needsWereYouThere: false,
     supportsCheckin: true,
+    cityRunExecutionStatus: 'PLANNED',
     inviteShareUrl: 'https://dcruns.gofastcrushgoals.com/clubrun/test-run',
     ...overrides,
   };

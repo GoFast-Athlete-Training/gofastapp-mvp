@@ -4,6 +4,8 @@ import { normalizeCrewResponse } from './normalize-prisma';
 import { secondsToPace } from '@/utils/formatPace';
 import { sendAppNotification } from '@/lib/app-notifications/send';
 import { inferRegionSlugFromCitySlug } from '@/lib/region-slug';
+import { isDateKey } from '@/lib/calendar-date';
+import { isValidIanaTimezone } from '@/lib/city-run/normalize-event-timezone';
 
 /**
  * Generate a shareable invite link for a RunCrew using handle
@@ -682,7 +684,7 @@ export async function getCrewById(runCrewId: string) {
         },
       },
       city_runs: {
-        orderBy: { date: 'asc' },
+        orderBy: { runDay: 'asc' },
         include: {
           Athlete: {
             select: {
@@ -769,7 +771,7 @@ export async function hydrateCrew(runCrewId: string) {
           },
         },
         orderBy: {
-          date: 'asc',
+          runDay: 'asc',
         },
       },
       run_crew_memberships: {
@@ -881,7 +883,8 @@ export async function hydrateCrew(runCrewId: string) {
       runs: crew.city_runs.map((r: any) => ({
         id: r.id,
         title: r.title,
-        date: r.date,
+        runDay: r.runDay,
+        timezone: r.timezone,
         startTimeHour: r.startTimeHour,
         startTimeMinute: r.startTimeMinute,
         startTimePeriod: r.startTimePeriod,
@@ -1004,7 +1007,8 @@ export async function createRun(data: {
   runCrewId: string;
   athleteId: string; // From authenticated user (localStorage)
   title: string;
-  date: Date;
+  runDay: string;
+  timezone: string;
   startTimeHour?: number | null;
   startTimeMinute?: number | null;
   startTimePeriod?: string | null;
@@ -1018,6 +1022,9 @@ export async function createRun(data: {
   stravaMapUrl?: string | null;
   description?: string | null;
 }) {
+  if (!isDateKey(data.runDay) || !isValidIanaTimezone(data.timezone)) {
+    throw new Error('runDay and canonical IANA timezone are required');
+  }
   // Get RunCrew to extract city for citySlug
   const crew = await prisma.run_crews.findUnique({
     where: { id: data.runCrewId },
@@ -1053,7 +1060,8 @@ export async function createRun(data: {
       cityRunType: 'RUN_CREW' as const,
       title: data.title,
       workflowStatus: 'DEVELOP',
-      date: data.date,
+      runDay: data.runDay,
+      timezone: data.timezone,
       startTimeHour: data.startTimeHour ?? null,
       startTimeMinute: data.startTimeMinute ?? null,
       startTimePeriod: data.startTimePeriod ?? null,

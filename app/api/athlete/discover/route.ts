@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import type { DiscoverRunnerCard } from '@/lib/find-runners-types';
 import { goalAthleteRaceSelect } from '@/lib/goal-race-display';
+import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
 
 type GoalRaceSnapshot = {
   raceRegistryId: string;
@@ -221,15 +222,15 @@ export async function GET(request: Request) {
         : await prisma.city_runs.findMany({
             where: {
               athleteGeneratedId: { in: ids },
-              date: { gte: now },
+              runDay: { gte: addCalendarDays(dateKeyFromDate(now), -1) },
               published: true,
             },
-            orderBy: { date: 'asc' },
+            orderBy: { runDay: 'asc' },
             select: {
               id: true,
               athleteGeneratedId: true,
               title: true,
-              date: true,
+              runDay: true,
               meetUpPoint: true,
               citySlug: true,
             },
@@ -255,7 +256,7 @@ export async function GET(request: Request) {
         nextRun = {
           id: nr.id,
           title: nr.title,
-          date: nr.date.toISOString(),
+          runDay: nr.runDay,
           meetUpPoint: nr.meetUpPoint,
           citySlug: nr.citySlug,
           gorunPath: `/gorun/${nr.id}`,

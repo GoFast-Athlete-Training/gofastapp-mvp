@@ -1,7 +1,8 @@
 export type ContainerMessageCityRun = {
   id: string;
   title: string;
-  date: string;
+  runDay: string;
+  timezone: string | null;
   citySlug: string;
   meetUpPoint: string;
   gorunPath: string;
@@ -52,7 +53,8 @@ export const containerMessageInclude = {
     select: {
       id: true,
       title: true,
-      date: true,
+      runDay: true,
+      timezone: true,
       citySlug: true,
       meetUpPoint: true,
     },
@@ -71,7 +73,8 @@ export function mapContainerMessageRow(m: {
   cityRun: {
     id: string;
     title: string;
-    date: Date;
+    runDay: string;
+    timezone: string | null;
     citySlug: string;
     meetUpPoint: string;
   } | null;
@@ -89,7 +92,8 @@ export function mapContainerMessageRow(m: {
       ? {
           id: m.cityRun.id,
           title: m.cityRun.title,
-          date: m.cityRun.date.toISOString(),
+          runDay: m.cityRun.runDay,
+          timezone: m.cityRun.timezone,
           citySlug: m.cityRun.citySlug,
           meetUpPoint: m.cityRun.meetUpPoint,
           gorunPath: `/gorun/${m.cityRun.id}`,

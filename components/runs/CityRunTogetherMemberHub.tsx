@@ -54,14 +54,14 @@ export default function CityRunTogetherMemberHub({
 
   useEffect(() => {
     setRunIsPast(
-      isRunPast(run.date, {
+      isRunPast(run.runDay, {
         startTimeHour: run.startTimeHour,
         startTimeMinute: run.startTimeMinute,
         startTimePeriod: run.startTimePeriod,
         timezone: run.timezone,
       }),
     );
-  }, [run.date, run.startTimeHour, run.startTimeMinute, run.startTimePeriod, run.timezone]);
+  }, [run.runDay, run.startTimeHour, run.startTimeMinute, run.startTimePeriod, run.timezone]);
 
   const viewerRsvpRole = useMemo(
     () => resolveViewerRsvpRole(run, athleteId),
