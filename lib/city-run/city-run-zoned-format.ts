@@ -1,3 +1,4 @@
+import { formatCalendarDate } from '@/lib/calendar-date';
 import {
   DEFAULT_CITY_RUN_TIMEZONE,
   resolveCityRunTimezone,
@@ -67,7 +68,10 @@ export function formatCityRunDateInZone(
     day: 'numeric',
   }
 ): string {
-  const tz = timezone?.trim() || DEFAULT_CITY_RUN_TIMEZONE;
+  const tz = timezone?.trim();
+  if (!tz) {
+    return formatCalendarDate(dateOrIso, options);
+  }
   const d = typeof dateOrIso === 'string' ? new Date(dateOrIso) : dateOrIso;
   if (Number.isNaN(d.getTime())) {
     return typeof dateOrIso === 'string' ? dateOrIso : '';
@@ -86,7 +90,8 @@ export function formatCityRunStartsAtInZone(
     minute: '2-digit',
   }
 ): string {
-  const tz = timezone?.trim() || DEFAULT_CITY_RUN_TIMEZONE;
+  const tz = timezone?.trim();
+  if (!tz) return typeof startsAt === 'string' ? startsAt : '';
   const d = typeof startsAt === 'string' ? new Date(startsAt) : startsAt;
   if (Number.isNaN(d.getTime())) return typeof startsAt === 'string' ? startsAt : '';
   return d.toLocaleString(undefined, { timeZone: tz, ...options });
@@ -98,6 +103,7 @@ export function applyCityRunCalendarAnchorOnly(data: Record<string, unknown>): v
     timezone: data.timezone as string | null | undefined,
     citySlug: (data.citySlug as string | null | undefined) ?? null,
   });
+  if (!tz) return;
   const key = resolveCalendarDateKeyForWrite({
     runDay: data.runDay as string | null | undefined,
     calendarDateKey: data.calendarDateKey as string | null | undefined,
@@ -121,7 +127,7 @@ export function resolveCalendarDateKeyForWrite(input: {
   if (stated && isCalendarDateKey(stated)) return stated;
   if (input.date && !Number.isNaN(input.date.getTime())) {
     const tz = resolveCityRunTimezone(input);
-    return calendarDateKeyInTimezone(input.date, tz);
+    if (tz) return calendarDateKeyInTimezone(input.date, tz);
   }
   throw new Error('calendarDateKey or valid date required');
 }

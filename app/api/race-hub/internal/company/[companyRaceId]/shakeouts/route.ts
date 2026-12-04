@@ -14,6 +14,7 @@ import {
   isValidIanaTimezone,
   resolveEventTimezoneForWrite,
 } from "@/lib/city-run/city-run-zoned-format";
+import { CityRunTimezoneRequiredError } from "@/lib/city-run/city-run-starts-at-setter";
 import { stampCityRunStartsAtOnCreateData } from "@/lib/city-run/stamp-city-run-write";
 import { normalizeRunType } from "@/lib/runTypes";
 import { parseWallClockFromBody } from "@/lib/city-run/parse-wall-clock-body";
@@ -342,14 +343,27 @@ export async function POST(
     };
 
     if (hasStartClock) {
-      stampCityRunStartsAtOnCreateData(createData);
+      try {
+        stampCityRunStartsAtOnCreateData(createData);
+      } catch (stampErr) {
+        if (stampErr instanceof CityRunTimezoneRequiredError) {
+          return NextResponse.json(
+            { success: false, error: stampErr.message },
+            { status: 400 },
+          );
+        }
+        throw stampErr;
+      }
     } else if (timezoneResolved) {
       applyCityRunCalendarAnchorOnly(createData);
     } else {
-      applyCityRunCalendarAnchorOnly({
-        ...createData,
-        timezone: "America/New_York",
-      });
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Shakeout timezone is required (IANA, e.g. America/Los_Angeles)",
+        },
+        { status: 400 },
+      );
     }
     delete createData.calendarDateKey;
 

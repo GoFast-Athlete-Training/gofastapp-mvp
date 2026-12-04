@@ -5,8 +5,15 @@ import {
 import { normalizeEventTimezoneInput } from '@/lib/city-run/normalize-event-timezone';
 import { zonedLocalWallClockToUtcMs } from '@/lib/run-discover-freshness';
 
-/** Product default when the user did not state a zone (DC metro). */
+/** Legacy label only — do not substitute on write when `timezone` is missing. */
 export const DEFAULT_CITY_RUN_TIMEZONE = 'America/New_York';
+
+export class CityRunTimezoneRequiredError extends Error {
+  constructor() {
+    super('City run timezone is required (IANA, e.g. America/New_York)');
+    this.name = 'CityRunTimezoneRequiredError';
+  }
+}
 
 export type CityRunStartsAtInput = {
   /** Civil day YYYY-MM-DD — ingest SOT (preferred). */
@@ -28,17 +35,15 @@ function hour24(hour: number, period: string | null | undefined): number {
   return hour;
 }
 
-/** Resolve IANA zone from payload; never leave null on write. */
+/** Resolve IANA zone from payload — no silent Eastern default. */
 export function resolveCityRunTimezone(input: {
   timezone?: string | null;
   citySlug?: string | null;
-}): string {
+}): string | null {
   const stated = input.timezone?.trim();
-  if (stated) {
-    const normalized = normalizeEventTimezoneInput(stated);
-    if (normalized) return normalized;
-  }
-  return DEFAULT_CITY_RUN_TIMEZONE;
+  if (!stated) return null;
+  const normalized = normalizeEventTimezoneInput(stated);
+  return normalized || null;
 }
 
 /**
@@ -50,7 +55,10 @@ export function computeCityRunStartsAt(input: CityRunStartsAtInput): {
   calendarDateKey: string;
 } {
   const timezone = resolveCityRunTimezone(input);
-  const dateKey = resolveCalendarDateKeyForWrite(input);
+  if (!timezone) {
+    throw new CityRunTimezoneRequiredError();
+  }
+  const dateKey = resolveCalendarDateKeyForWrite({ ...input, timezone });
   const { year, month, day } = parseCalendarDateKeyParts(dateKey);
 
   let hour: number;

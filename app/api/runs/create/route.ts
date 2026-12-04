@@ -20,6 +20,7 @@ import { cityRunTypeForWrite } from "@/lib/city-run-type";
 import { resolveActiveRaceByCompanyRaceId } from "@/lib/race-hub-internal-company";
 import { partnerExtrasForWrite } from "@/lib/runmanage/partner-extras";
 import { runBrandStampFieldsFromBody } from "@/lib/runmanage/run-brand-stamp";
+import { CityRunTimezoneRequiredError } from "@/lib/city-run/city-run-starts-at-setter";
 import { stampCityRunStartsAtOnCreateData } from "@/lib/city-run/stamp-city-run-write";
 import {
   associatedRunClubIdFromBody,
@@ -768,7 +769,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    stampCityRunStartsAtOnCreateData(createData);
+    try {
+      stampCityRunStartsAtOnCreateData(createData);
+    } catch (stampErr) {
+      if (stampErr instanceof CityRunTimezoneRequiredError) {
+        return NextResponse.json(
+          { success: false, error: stampErr.message },
+          { status: 400 },
+        );
+      }
+      throw stampErr;
+    }
     delete createData.calendarDateKey;
 
     // Create the run
