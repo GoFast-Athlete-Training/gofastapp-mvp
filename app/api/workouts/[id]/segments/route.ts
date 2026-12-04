@@ -12,6 +12,7 @@ import {
 import {
   canonicalizeSegmentsForPersist,
   workoutStepsToPrescribeInput,
+  type SegmentCanonicalizeInput,
 } from "@/lib/training/segment-canonicalize";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -92,6 +93,22 @@ function normalizeSegments(raw: unknown): PrescribeSegmentInput[] | null {
     });
   }
   return out;
+}
+
+function prescribeToCanonicalizeInput(
+  segments: PrescribeSegmentInput[]
+): SegmentCanonicalizeInput[] {
+  return segments.map((s) => ({
+    stepOrder: s.stepOrder,
+    title: s.title,
+    durationType: s.durationType,
+    durationValue: s.durationValue,
+    targets: (s.targets ?? undefined) as SegmentCanonicalizeInput["targets"],
+    repeatCount: s.repeatCount ?? undefined,
+    notes: s.notes,
+    recoveryDurationType: s.recoveryDurationType,
+    recoveryDurationValue: s.recoveryDurationValue,
+  }));
 }
 
 async function loadSegmentsResponseWorkout(id: string, athleteId: string) {
@@ -181,9 +198,19 @@ export async function PUT(request: NextRequest, ctx: Ctx) {
       );
     }
 
-    const canonical = workoutStepsToPrescribeInput(
-      canonicalizeSegmentsForPersist(normalized)
-    );
+    const canonical: PrescribeSegmentInput[] = workoutStepsToPrescribeInput(
+      canonicalizeSegmentsForPersist(prescribeToCanonicalizeInput(normalized))
+    ).map((s) => ({
+      stepOrder: s.stepOrder,
+      title: s.title,
+      durationType: s.durationType,
+      durationValue: s.durationValue,
+      targets: (s.targets ?? null) as Prisma.InputJsonValue | null,
+      repeatCount: s.repeatCount ?? null,
+      notes: s.notes,
+      recoveryDurationType: s.recoveryDurationType ?? null,
+      recoveryDurationValue: s.recoveryDurationValue ?? null,
+    }));
 
     const target = await replacePrescribeSegmentsForAthlete({
       id: workoutId,

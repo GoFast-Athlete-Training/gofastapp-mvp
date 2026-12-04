@@ -20,7 +20,7 @@ export type ResolvedWorkoutTarget =
 export type PrescribeSegmentInput = {
   stepOrder: number;
   title: string;
-  durationType: string;
+  durationType: "TIME" | "DISTANCE";
   durationValue: number;
   targets: Prisma.InputJsonValue | null;
   repeatCount: number | null;
