@@ -160,7 +160,7 @@ function mapRunToTodayPayload(
   const iRanDeclined = stamp?.iRanDeclined ?? false;
   const hasIRan = Boolean(iRanAt) || Boolean(checkin);
   const hasCheckin = hasIRan;
-  const timezone = run.race_registry?.timezone ?? run.timezone;
+  const timezone = run.timezone ?? run.race_registry?.timezone;
   if (!timezone) throw new Error(`City run ${run.id} is missing canonical timezone context`);
   const clock = mapRunClock({ ...run, timezone });
 

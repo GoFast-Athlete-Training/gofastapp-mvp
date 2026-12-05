@@ -28,7 +28,7 @@ function runClock(run: RunClockRow) {
     startTimeHour: run.startTimeHour,
     startTimeMinute: run.startTimeMinute,
     startTimePeriod: run.startTimePeriod,
-    timezone: run.race_registry?.timezone ?? run.timezone ?? '',
+    timezone: run.timezone ?? run.race_registry?.timezone ?? '',
   };
 }
 

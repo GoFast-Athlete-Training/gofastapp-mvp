@@ -65,10 +65,13 @@ export function applyCityRunCalendarAnchorOnly(data: Record<string, unknown>): v
 export function resolveCalendarDateKeyForWrite(input: {
   runDay?: string | null;
   calendarDateKey?: string | null;
+  date?: string | null;
 }): string {
   const runDay = input.runDay?.trim();
   if (runDay && isCalendarDateKey(runDay)) return runDay;
   const stated = input.calendarDateKey?.trim();
   if (stated && isCalendarDateKey(stated)) return stated;
-  throw new Error('runDay/calendarDateKey must be YYYY-MM-DD');
+  const dateAlias = input.date?.trim();
+  if (dateAlias && isCalendarDateKey(dateAlias)) return dateAlias;
+  throw new Error('runDay/calendarDateKey/date must be YYYY-MM-DD');
 }

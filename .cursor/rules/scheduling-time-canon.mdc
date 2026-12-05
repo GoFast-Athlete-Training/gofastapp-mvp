@@ -5,6 +5,8 @@ alwaysApply: true
 
 # Scheduling time canon
 
+See also: [`docs/SCHEDULING_TIME_CANON.md`](docs/SCHEDULING_TIME_CANON.md) (ghost narrative, three clocks, lifecycle).
+
 Scheduling truth is:
 
 1. canonical IANA timezone context,
@@ -13,11 +15,16 @@ Scheduling truth is:
 
 Persist, read, compare, and render those values directly.
 
-## Parent ownership
+## Shakeouts and race-linked city runs
 
-- Race-linked children read timezone from the canonical `race_registry` parent.
-- Standalone and club city runs must carry an explicit canonical IANA timezone context.
-- Do not accept a body/per-row timezone as authority for a race-linked shakeout.
+- **`race_registry.timezone`** seeds **`city_runs.timezone`** on create when valid IANA.
+- Staff may set or override **`city_runs.timezone`** on the row (editor / staff POST/PATCH); bulk CSV never sends timezone.
+- **Lifecycle reads child `city_runs.timezone` first**, then parent fallback during transition.
+- Draft create may omit row timezone when race meta is missing; **publish** requires valid IANA on the row.
+
+## Standalone and club city runs
+
+Must carry explicit canonical IANA on `city_runs.timezone`.
 
 ## Never
 
@@ -28,4 +35,4 @@ Persist, read, compare, and render those values directly.
 - Backfill an ambiguous day or timezone.
 
 Use civil `YYYY-MM-DD` arithmetic and lexical database ranges (`runDay >= from`,
-`runDay < to`). Missing scheduling context is a validation/configuration error.
+`runDay < to`). Missing scheduling context on **published** athlete-facing runs is a validation/configuration error.

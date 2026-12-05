@@ -22,10 +22,6 @@ export async function GET(
     if (!race) {
       return NextResponse.json({ error: "Race not found" }, { status: 404 });
     }
-    if (!race.timezone?.trim()) {
-      return NextResponse.json({ error: "Race canonical timezone missing" }, { status: 409 });
-    }
-
     const access = await assertRaceHubReadAccessOrPublic(request, race.id);
     if ("error" in access) {
       return NextResponse.json({ error: access.error }, { status: access.status });

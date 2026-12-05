@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calendarDateKeyFromDateInput } from "@/lib/city-run/city-run-zoned-format";
+import { isValidIanaTimezone } from "@/lib/city-run/normalize-event-timezone";
 import { inferRegionSlugFromCitySlug } from "@/lib/region-slug";
 
 export const dynamic = "force-dynamic";
@@ -100,13 +101,6 @@ export async function POST(request: NextRequest) {
         { status: 404, headers: corsHeaders }
       );
     }
-    if (registries.some((registry) => !registry.timezone?.trim())) {
-      return NextResponse.json(
-        { success: false, error: "Race canonical IANA timezone is required" },
-        { status: 400, headers: corsHeaders }
-      );
-    }
-
     let synced = 0;
     const results: Array<{ cityRunId: string }> = [];
 
@@ -132,7 +126,12 @@ export async function POST(request: NextRequest) {
             runDay: calendarDateKey,
             title,
           },
+          select: { id: true, timezone: true },
         });
+
+        const registryTimezone = reg.timezone?.trim() ?? "";
+        const seededTimezone =
+          registryTimezone && isValidIanaTimezone(registryTimezone) ? registryTimezone : null;
 
         const common = {
           title,
@@ -177,9 +176,13 @@ export async function POST(request: NextRequest) {
         };
 
         if (existing) {
+          const updateData = { ...common };
+          if (!existing.timezone?.trim() && seededTimezone) {
+            Object.assign(updateData, { timezone: seededTimezone });
+          }
           await prisma.city_runs.update({
             where: { id: existing.id },
-            data: common,
+            data: updateData,
           });
           results.push({ cityRunId: existing.id });
         } else {
@@ -188,6 +191,7 @@ export async function POST(request: NextRequest) {
             data: {
               id,
               ...common,
+              timezone: seededTimezone,
             },
           });
           results.push({ cityRunId: id });

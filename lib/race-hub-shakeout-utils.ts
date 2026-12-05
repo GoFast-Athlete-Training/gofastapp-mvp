@@ -90,7 +90,7 @@ export function serializeHubShakeout(run: RunWithClub, viewerAthleteId?: string)
     id: run.id,
     title: run.title,
     runDay: run.runDay,
-    timezone: run.race_registry?.timezone ?? run.timezone ?? null,
+    timezone: run.timezone ?? run.race_registry?.timezone ?? null,
     meetUpPoint: run.meetUpPoint,
     meetUpLat: run.meetUpLat,
     meetUpLng: run.meetUpLng,

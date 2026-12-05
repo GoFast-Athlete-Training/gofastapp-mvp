@@ -8,10 +8,12 @@ import {
   assertStaffBearerAuth,
   getForwardedStaffId,
 } from "@/lib/training/training-engine-auth";
+import { stampCityRunStartsAtOnCreateData } from "@/lib/city-run/stamp-city-run-write";
 import {
-  applyCityRunCalendarDateKeyUtcNoon,
-} from "@/lib/city-run/city-run-zoned-format";
-import { isDateKey } from "@/lib/calendar-date";
+  assertShakeoutPublishableTimezone,
+  resolveShakeoutCivilDayFromBody,
+  resolveShakeoutTimezoneForCreate,
+} from "@/lib/city-run/shakeout-scheduling";
 import { normalizeRunType } from "@/lib/runTypes";
 import { parseWallClockFromBody } from "@/lib/city-run/parse-wall-clock-body";
 import {
@@ -42,13 +44,6 @@ export async function GET(
     if (!race) {
       return NextResponse.json({ error: "Race not found" }, { status: 404 });
     }
-    if (!race.timezone?.trim()) {
-      return NextResponse.json(
-        { error: "Race canonical IANA timezone is required" },
-        { status: 409 }
-      );
-    }
-
     const runs = await prisma.city_runs.findMany({
       where: { raceRegistryId: race.id },
       orderBy: { runDay: "asc" },
@@ -105,13 +100,6 @@ export async function POST(
     if (!race) {
       return NextResponse.json({ error: "Race not found" }, { status: 404 });
     }
-    if (!race.timezone?.trim()) {
-      return NextResponse.json(
-        { error: "Race canonical IANA timezone is required" },
-        { status: 409 }
-      );
-    }
-
     const body = await request.json().catch(() => ({}));
 
     const runClubId =
@@ -139,16 +127,23 @@ export async function POST(
       typeof body.meetUpPoint === "string" && body.meetUpPoint.trim()
         ? body.meetUpPoint.trim().slice(0, 500)
         : "";
-    const calendarDateKeyRaw =
-      typeof body.runDay === "string" && isDateKey(body.runDay)
-        ? body.runDay.trim()
-        : null;
+    const calendarDateKeyRaw = resolveShakeoutCivilDayFromBody(body);
 
     if (!title || !meetUpPoint || !calendarDateKeyRaw) {
       return NextResponse.json(
-        { error: "title, meetUpPoint, and runDay (YYYY-MM-DD) required" },
+        {
+          error:
+            "title, meetUpPoint, and civil day (runDay, calendarDateKey, or date YYYY-MM-DD) required",
+        },
         { status: 400 }
       );
+    }
+
+    const publishing = body.published === true;
+    const seededTimezone = resolveShakeoutTimezoneForCreate(body, race.timezone);
+    const publishGate = assertShakeoutPublishableTimezone(seededTimezone, publishing);
+    if (!publishGate.ok) {
+      return NextResponse.json({ error: publishGate.error }, { status: 400 });
     }
 
     const citySlugRaw =
@@ -312,7 +307,8 @@ export async function POST(
         raceRegistryId: race.id,
         staffGeneratedId,
         workflowStatus: "DEVELOP",
-        published: body.published === true,
+        published: publishing,
+        timezone: seededTimezone,
         runClubId,
         runBrandId,
         partnerExtras,
@@ -321,7 +317,7 @@ export async function POST(
     };
 
     try {
-      applyCityRunCalendarDateKeyUtcNoon(createData);
+      stampCityRunStartsAtOnCreateData(createData);
     } catch (anchorErr) {
       return NextResponse.json(
         {
@@ -334,7 +330,6 @@ export async function POST(
         { status: 400 },
       );
     }
-    delete createData.calendarDateKey;
 
     const run = await prisma.city_runs.create({
       data: createData as Parameters<typeof prisma.city_runs.create>[0]["data"],

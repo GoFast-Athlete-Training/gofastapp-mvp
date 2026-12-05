@@ -110,7 +110,7 @@ function mapCityRunToJoinedRun(
   rsvpRole: string | null,
   nowMs: number,
 ): RunnerJoinedRun {
-  const timezone = run.race_registry?.timezone ?? run.timezone;
+  const timezone = run.timezone ?? run.race_registry?.timezone;
   if (!timezone) throw new Error(`City run ${run.id} is missing canonical timezone context`);
   const clock = mapRunClock({ ...run, timezone });
   const checkin = run.city_run_checkins[0] ?? null;
