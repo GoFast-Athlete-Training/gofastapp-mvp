@@ -2,7 +2,7 @@
  * CI-safe `prisma migrate deploy` with Vercel/Neon advisory-lock mitigation.
  *
  * - Uses unpooled DATABASE_URL when available (Neon migrate best practice).
- * - Clears failed migrations from other repos on the shared DB (not in this prisma/migrations).
+ * - Clears failed migration rows (orphan repos + stale local failures after partial deploy).
  * - Skips deploy when `migrate status` reports the DB is up to date (no advisory lock).
  * - Retries P1002 lock timeouts (concurrent builds / slow holders).
  * - On Vercel, uses PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK after the first P1002.
@@ -112,7 +112,21 @@ function sleep(ms) {
   spawnSync('sleep', [String(seconds)], { stdio: 'inherit' });
 }
 
-async function clearOrphanFailedMigrations() {
+async function migrationSucceeded(prisma, migrationName) {
+  const rows = await prisma.$queryRawUnsafe(
+    `
+      SELECT COUNT(*)::int AS count
+      FROM _prisma_migrations
+      WHERE migration_name = $1
+        AND finished_at IS NOT NULL
+        AND rolled_back_at IS NULL
+    `,
+    migrationName,
+  );
+  return Number(rows?.[0]?.count ?? 0) > 0;
+}
+
+async function clearFailedMigrations() {
   const local = localMigrationNames();
   const migrateUrl = migrateDatabaseUrl();
   if (!migrateUrl) return;
@@ -131,10 +145,25 @@ async function clearOrphanFailedMigrations() {
 
     for (const row of rows) {
       const name = row.migration_name;
-      if (local.has(name)) continue;
-      console.warn(
-        `prisma-migrate-deploy: orphan failed migration "${name}" (not in this repo) — marking rolled back`,
-      );
+      const inRepo = local.has(name);
+      const reason = inRepo
+        ? 'stale local failed row'
+        : 'orphan (not in this repo)';
+
+      if (inRepo && (await migrationSucceeded(prisma, name))) {
+        console.warn(
+          `prisma-migrate-deploy: local failed migration "${name}" but a successful apply exists — marking rolled back (${reason})`,
+        );
+      } else if (inRepo) {
+        console.warn(
+          `prisma-migrate-deploy: local failed migration "${name}" — marking rolled back for retry (${reason})`,
+        );
+      } else {
+        console.warn(
+          `prisma-migrate-deploy: orphan failed migration "${name}" — marking rolled back`,
+        );
+      }
+
       const resolve = runPrisma(['migrate', 'resolve', '--rolled-back', name]);
       process.stdout.write(resolve.stdout ?? '');
       process.stderr.write(resolve.stderr ?? '');
@@ -159,7 +188,7 @@ async function main() {
     console.log('prisma-migrate-deploy: using unpooled DATABASE_URL for migrate.');
   }
 
-  await clearOrphanFailedMigrations();
+  await clearFailedMigrations();
 
   const status = runPrisma(['migrate', 'status']);
   if (status.status === 0 && isUpToDateStatus(status)) {
@@ -203,9 +232,9 @@ async function main() {
     if (isFailedMigrationBlock(deploy) || isFailedMigrationApply(deploy)) {
       const failedName = failedMigrationNameFromOutput(deploy);
       const local = localMigrationNames();
-      const isOrphan = failedName && !local.has(failedName);
-      const isLocalRetryable = failedName && local.has(failedName) && isFailedMigrationApply(deploy);
-      if (failedName && (isOrphan || isLocalRetryable)) {
+      const shouldResolve =
+        failedName && (local.has(failedName) || !local.has(failedName));
+      if (shouldResolve) {
         console.warn(
           `prisma-migrate-deploy: failed migration "${failedName}" — resolving rolled back and retrying`,
         );
