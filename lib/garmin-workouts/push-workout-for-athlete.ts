@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { assembleGarminWorkout } from "@/lib/garmin-workouts/garmin-training-service";
+import {
+  assembleGarminWorkout,
+  type WorkoutSegment,
+} from "@/lib/garmin-workouts/garmin-training-service";
 import {
   GarminApiError,
   createGarminTrainingApiForAthlete,
@@ -17,7 +20,10 @@ import { dayNameToOurDow } from "@/lib/training/schedule-parser";
 import { ymdFromDate } from "@/lib/training/plan-utils";
 import { segmentSnapshotDocumentFromDbRows } from "@/lib/training/workout-segment-snapshot";
 import { materializeWorkoutForPlanDay } from "@/lib/training/workout-materializer";
-import { segmentsExpandedForGarminPush } from "@/lib/training/segment-canonicalize";
+import {
+  segmentsExpandedForGarminPush,
+  type SegmentCanonicalizeInput,
+} from "@/lib/training/segment-canonicalize";
 import { garminPushTitleForPlannedWorkout, garminTitleForWorkout } from "@/lib/training/garmin-activity-match-helpers";
 import { normalizePaceTargetEncodingVersion } from "@/lib/workout-generator/pace-calculator";
 import {
@@ -50,6 +56,62 @@ export type PushWorkoutForAthleteResult =
 
 function garminScheduleYmdFromDate(date: Date): string {
   return ymdFromDate(date);
+}
+
+function segmentCanonicalizeInputFromDb(seg: {
+  stepOrder: number;
+  title: string;
+  durationType: string;
+  durationValue: number;
+  targets: unknown;
+  repeatCount: number | null;
+  recoveryDurationType: string | null;
+  recoveryDurationValue: number | null;
+}): SegmentCanonicalizeInput {
+  return {
+    stepOrder: seg.stepOrder,
+    title: seg.title,
+    durationType: seg.durationType === "TIME" ? "TIME" : "DISTANCE",
+    durationValue: seg.durationValue,
+    targets: seg.targets as SegmentCanonicalizeInput["targets"],
+    repeatCount: seg.repeatCount ?? undefined,
+    recoveryDurationType: seg.recoveryDurationType,
+    recoveryDurationValue: seg.recoveryDurationValue,
+  };
+}
+
+function workoutSegmentForGarminAssembly(
+  seg: {
+    id?: string;
+    workoutId?: string;
+    stepOrder: number;
+    title?: string;
+    durationType: string;
+    durationValue: number;
+    targets?: unknown;
+    repeatCount?: number | null;
+    notes?: string;
+    paceTargetEncodingVersion?: number;
+    recoveryDurationType?: string | null;
+    recoveryDurationValue?: number | null;
+  },
+  workoutId: string
+): WorkoutSegment {
+  return {
+    id: seg.id ?? `garmin-${workoutId}-${seg.stepOrder}`,
+    workoutId: seg.workoutId ?? workoutId,
+    stepOrder: seg.stepOrder,
+    title: seg.title ?? "Segment",
+    durationType: seg.durationType === "TIME" ? "TIME" : "DISTANCE",
+    durationValue: seg.durationValue,
+    targets: seg.targets as WorkoutSegment["targets"],
+    repeatCount: seg.repeatCount ?? undefined,
+    notes: seg.notes || undefined,
+    paceTargetEncodingVersion: seg.paceTargetEncodingVersion,
+    recoveryDurationType: seg.recoveryDurationType ?? undefined,
+    recoveryDurationValue:
+      seg.recoveryDurationValue != null ? seg.recoveryDurationValue : undefined,
+  };
 }
 
 function utcTodayYmd(): string {
@@ -295,16 +357,7 @@ export async function pushPlannedWorkoutToGarminForAthlete(
       });
 
     const garminSegments = segmentsExpandedForGarminPush(
-      planned.segments.map((seg) => ({
-        stepOrder: seg.stepOrder,
-        title: seg.title,
-        durationType: seg.durationType,
-        durationValue: seg.durationValue,
-        targets: seg.targets,
-        repeatCount: seg.repeatCount,
-        recoveryDurationType: seg.recoveryDurationType,
-        recoveryDurationValue: seg.recoveryDurationValue,
-      })),
+      planned.segments.map(segmentCanonicalizeInputFromDb),
       planned!.id
     );
 
@@ -312,26 +365,9 @@ export async function pushPlannedWorkoutToGarminForAthlete(
       id: planned.id,
       title: garminTitle,
       workoutType: planned.workoutType,
-      segments: garminSegments.map((seg) => ({
-        id: seg.id,
-        workoutId: seg.workoutId,
-        stepOrder: seg.stepOrder,
-        title: seg.title,
-        durationType: seg.durationType as "DISTANCE" | "TIME",
-        durationValue: seg.durationValue,
-        targets: seg.targets as Array<{
-          type: string;
-          valueLow?: number;
-          valueHigh?: number;
-          value?: number;
-        }> | undefined,
-        repeatCount: seg.repeatCount || undefined,
-        notes: seg.notes || undefined,
-        paceTargetEncodingVersion: seg.paceTargetEncodingVersion,
-        recoveryDurationType: seg.recoveryDurationType ?? undefined,
-        recoveryDurationValue:
-          seg.recoveryDurationValue != null ? seg.recoveryDurationValue : undefined,
-      })),
+      segments: garminSegments.map((seg) =>
+        workoutSegmentForGarminAssembly(seg, planned.id)
+      ),
     });
 
     const client = createGarminTrainingApiForAthlete(athleteId, token);
@@ -505,16 +541,7 @@ export async function pushWorkoutToGarminForAthlete(
           });
 
     const garminSegments = segmentsExpandedForGarminPush(
-      workout.segments.map((seg) => ({
-        stepOrder: seg.stepOrder,
-        title: seg.title,
-        durationType: seg.durationType,
-        durationValue: seg.durationValue,
-        targets: seg.targets,
-        repeatCount: seg.repeatCount,
-        recoveryDurationType: seg.recoveryDurationType,
-        recoveryDurationValue: seg.recoveryDurationValue,
-      })),
+      workout.segments.map(segmentCanonicalizeInputFromDb),
       workout.id
     );
 
@@ -523,26 +550,9 @@ export async function pushWorkoutToGarminForAthlete(
       title: garminTitle,
       workoutType: workout.workoutType,
       description: workout.description || undefined,
-      segments: garminSegments.map((seg) => ({
-        id: seg.id,
-        workoutId: seg.workoutId,
-        stepOrder: seg.stepOrder,
-        title: seg.title,
-        durationType: seg.durationType as "DISTANCE" | "TIME",
-        durationValue: seg.durationValue,
-        targets: seg.targets as Array<{
-          type: string;
-          valueLow?: number;
-          valueHigh?: number;
-          value?: number;
-        }> | undefined,
-        repeatCount: seg.repeatCount || undefined,
-        notes: seg.notes || undefined,
-        paceTargetEncodingVersion: seg.paceTargetEncodingVersion,
-        recoveryDurationType: seg.recoveryDurationType ?? undefined,
-        recoveryDurationValue:
-          seg.recoveryDurationValue != null ? seg.recoveryDurationValue : undefined,
-      })),
+      segments: garminSegments.map((seg) =>
+        workoutSegmentForGarminAssembly(seg, workout.id)
+      ),
     });
 
     const client = createGarminTrainingApiForAthlete(athleteId, token);

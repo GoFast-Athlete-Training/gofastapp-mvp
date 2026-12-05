@@ -129,7 +129,7 @@ function collapseWhenSafe(steps: WorkoutStep[]): WorkoutStep[] {
     toWorkoutStep(
       {
         stepOrder: i + 1,
-        title: row.title,
+        title: row.title ?? "Segment",
         durationType: row.durationType === "TIME" ? "TIME" : "DISTANCE",
         durationValue: row.durationValue,
         targets: row.targets as WorkoutStep["targets"],
@@ -207,20 +207,14 @@ export function validateSegmentsForExecution(
 /** Garmin push: repair legacy dual-repeat rows, then validate. */
 export function workoutStepsToPrescribeInput(
   steps: WorkoutStep[]
-): Array<
-  SegmentCanonicalizeInput & {
-    notes: null;
-    targets: WorkoutStep["targets"] | null;
-    repeatCount: number | null;
-  }
-> {
+): Array<SegmentCanonicalizeInput & { notes: null }> {
   return steps.map((s) => ({
     stepOrder: s.stepOrder,
     title: s.title,
     durationType: s.durationType,
     durationValue: s.durationValue,
-    targets: s.targets ?? null,
-    repeatCount: s.repeatCount ?? null,
+    targets: s.targets,
+    repeatCount: s.repeatCount,
     notes: null,
     recoveryDurationType: s.recoveryDurationType ?? null,
     recoveryDurationValue: s.recoveryDurationValue ?? null,

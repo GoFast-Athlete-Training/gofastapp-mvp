@@ -94,5 +94,16 @@ export type AiSegmentLike = {
 
 /** Fold dual repeatCount pairs (any matching TIME/DISTANCE leg durations) → flat cycle rows. */
 export function normalizeAiSegmentsForAssembler(segments: AiSegmentLike[]): WorkoutStep[] {
-  return normalizePairedRepeatCounts(segments);
+  return normalizePairedRepeatCounts(
+    segments.map((seg) => ({
+      stepOrder: seg.stepOrder,
+      title: seg.title,
+      durationType: seg.durationType === "TIME" ? "TIME" : "DISTANCE",
+      durationValue: seg.durationValue,
+      targets: seg.targets,
+      repeatCount: seg.repeatCount,
+      recoveryDurationType: seg.recoveryDurationType,
+      recoveryDurationValue: seg.recoveryDurationValue,
+    }))
+  );
 }
