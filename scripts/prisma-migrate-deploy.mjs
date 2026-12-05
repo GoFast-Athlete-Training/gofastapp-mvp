@@ -94,10 +94,17 @@ function isFailedMigrationBlock(result) {
   return out.includes('P3009') || out.includes('failed migrations in the target database');
 }
 
+function isFailedMigrationApply(result) {
+  const out = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
+  return out.includes('P3018') || out.includes('A migration failed to apply');
+}
+
 function failedMigrationNameFromOutput(result) {
   const out = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
-  const m = out.match(/The `([^`]+)` migration started at/m);
-  return m?.[1] ?? null;
+  const started = out.match(/The `([^`]+)` migration started at/m);
+  if (started?.[1]) return started[1];
+  const applyFailed = out.match(/Migration name: ([^\s\n]+)/m);
+  return applyFailed?.[1] ?? null;
 }
 
 function sleep(ms) {
@@ -193,12 +200,14 @@ async function main() {
       process.exit(0);
     }
 
-    if (isFailedMigrationBlock(deploy)) {
+    if (isFailedMigrationBlock(deploy) || isFailedMigrationApply(deploy)) {
       const failedName = failedMigrationNameFromOutput(deploy);
       const local = localMigrationNames();
-      if (failedName && !local.has(failedName)) {
+      const isOrphan = failedName && !local.has(failedName);
+      const isLocalRetryable = failedName && local.has(failedName) && isFailedMigrationApply(deploy);
+      if (failedName && (isOrphan || isLocalRetryable)) {
         console.warn(
-          `prisma-migrate-deploy: P3009 on orphan "${failedName}" — resolving rolled back and retrying`,
+          `prisma-migrate-deploy: failed migration "${failedName}" — resolving rolled back and retrying`,
         );
         const resolve = runPrisma(['migrate', 'resolve', '--rolled-back', failedName]);
         process.stdout.write(resolve.stdout ?? '');

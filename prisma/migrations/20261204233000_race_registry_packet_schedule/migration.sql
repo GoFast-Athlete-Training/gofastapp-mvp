@@ -1,2 +1,2 @@
 ALTER TABLE "race_registry"
-  ADD COLUMN "packetPickupSchedule" TEXT;
+  ADD COLUMN IF NOT EXISTS "packetPickupSchedule" TEXT;

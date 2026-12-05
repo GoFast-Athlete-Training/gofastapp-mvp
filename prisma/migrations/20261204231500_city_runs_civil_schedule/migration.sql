@@ -36,12 +36,12 @@ WHERE "raceRegistryId" IS NOT NULL;
 
 DROP INDEX IF EXISTS "city_runs_date_idx";
 
-ALTER TABLE "city_runs"
-  ALTER COLUMN "runDay" SET NOT NULL,
-  DROP COLUMN "date",
-  DROP COLUMN "startsAt";
+ALTER TABLE "city_runs" ALTER COLUMN "runDay" SET NOT NULL;
 
-CREATE INDEX "city_runs_runDay_idx" ON "city_runs"("runDay");
+ALTER TABLE "city_runs" DROP COLUMN IF EXISTS "date";
+ALTER TABLE "city_runs" DROP COLUMN IF EXISTS "startsAt";
+
+-- Index already created in 20261023160000_city_runs_run_day; safe when re-applying after a partial deploy.
 
 ALTER TABLE "race_registry"
   ALTER COLUMN "timezone" DROP DEFAULT;
