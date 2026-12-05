@@ -40,3 +40,53 @@ export function assertShakeoutPublishableTimezone(
     error: 'Valid IANA timezone on the shakeout is required to publish',
   };
 }
+
+function validStoredIanaTimezone(value: string | null | undefined): string | null {
+  const raw = value?.trim() ?? '';
+  if (!raw) return null;
+  const normalized = normalizeEventTimezoneInput(raw);
+  return isValidIanaTimezone(normalized) ? normalized : null;
+}
+
+export type ShakeoutPublishTimezoneResult =
+  | { ok: true; effectiveTimezone: string; seedTimezone: string | null }
+  | { ok: false; error: string };
+
+/**
+ * Publish gate for RACE_SHAKEOUT: row timezone first, then race_registry fallback.
+ * When seeding from registry, seedTimezone is set so callers persist it on the row.
+ */
+export function resolveShakeoutPublishTimezone(input: {
+  runTimezone: string | null | undefined;
+  raceRegistryTimezone?: string | null | undefined;
+  bodyTimezone?: unknown;
+}): ShakeoutPublishTimezoneResult {
+  if (input.bodyTimezone !== undefined) {
+    if (input.bodyTimezone === null || input.bodyTimezone === '') {
+      return assertShakeoutPublishableTimezone(null, true);
+    }
+    const fromBody = resolveShakeoutTimezoneForCreate(
+      { timezone: String(input.bodyTimezone) },
+      null,
+    );
+    const gate = assertShakeoutPublishableTimezone(fromBody, true);
+    if (!gate.ok) return gate;
+    return {
+      ok: true,
+      effectiveTimezone: fromBody!,
+      seedTimezone: validStoredIanaTimezone(input.runTimezone) ? null : fromBody,
+    };
+  }
+
+  const onRow = validStoredIanaTimezone(input.runTimezone);
+  if (onRow) {
+    return { ok: true, effectiveTimezone: onRow, seedTimezone: null };
+  }
+
+  const fromRace = validStoredIanaTimezone(input.raceRegistryTimezone);
+  if (fromRace) {
+    return { ok: true, effectiveTimezone: fromRace, seedTimezone: fromRace };
+  }
+
+  return assertShakeoutPublishableTimezone(null, true);
+}

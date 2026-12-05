@@ -4,6 +4,7 @@ import { resolveCalendarDateKeyForWrite } from '@/lib/city-run/city-run-zoned-fo
 import {
   assertShakeoutPublishableTimezone,
   resolveShakeoutCivilDayFromBody,
+  resolveShakeoutPublishTimezone,
   resolveShakeoutTimezoneForCreate,
 } from '@/lib/city-run/shakeout-scheduling';
 import { stampCityRunStartsAtOnCreateData } from '@/lib/city-run/stamp-city-run-write';
@@ -37,6 +38,30 @@ test('assertShakeoutPublishableTimezone gates publish', () => {
   assert.equal(assertShakeoutPublishableTimezone(null, false).ok, true);
   assert.equal(assertShakeoutPublishableTimezone('America/Chicago', true).ok, true);
   assert.equal(assertShakeoutPublishableTimezone(null, true).ok, false);
+});
+
+test('resolveShakeoutPublishTimezone seeds from race registry when row empty', () => {
+  const seeded = resolveShakeoutPublishTimezone({
+    runTimezone: null,
+    raceRegistryTimezone: 'America/Los_Angeles',
+  });
+  assert.equal(seeded.ok, true);
+  if (seeded.ok) {
+    assert.equal(seeded.effectiveTimezone, 'America/Los_Angeles');
+    assert.equal(seeded.seedTimezone, 'America/Los_Angeles');
+  }
+});
+
+test('resolveShakeoutPublishTimezone prefers row over registry', () => {
+  const row = resolveShakeoutPublishTimezone({
+    runTimezone: 'America/Denver',
+    raceRegistryTimezone: 'America/Los_Angeles',
+  });
+  assert.equal(row.ok, true);
+  if (row.ok) {
+    assert.equal(row.effectiveTimezone, 'America/Denver');
+    assert.equal(row.seedTimezone, null);
+  }
 });
 
 test('stampCityRunStartsAtOnCreateData keeps timezone on race-linked rows', () => {

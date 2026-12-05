@@ -46,7 +46,7 @@ import {
   postRunBrandStampFromProdBrand,
 } from '@/lib/runmanage/post-run-brand-stamp';
 import { maybeStampCityRunStartsAtOnUpdate } from '@/lib/city-run/stamp-city-run-write';
-import { assertShakeoutPublishableTimezone } from '@/lib/city-run/shakeout-scheduling';
+import { resolveShakeoutPublishTimezone } from '@/lib/city-run/shakeout-scheduling';
 import { isDateKey } from '@/lib/calendar-date';
 import {
   normalizeRegistrationUrl,
@@ -779,6 +779,7 @@ export async function PUT(
         runBrandLogoUrl: true,
         runBrandWebsiteUrl: true,
         runBrandInstagramHandle: true,
+        race_registry: { select: { timezone: true } },
       },
     });
 
@@ -918,15 +919,16 @@ export async function PUT(
           return NextResponse.json({ error: gate.error }, { status: 400 });
         }
         if (run.cityRunType === 'RACE_SHAKEOUT') {
-          const effectiveTz =
-            body.timezone !== undefined
-              ? body.timezone === null || body.timezone === ''
-                ? null
-                : String(body.timezone).trim()
-              : run.timezone;
-          const shakeoutGate = assertShakeoutPublishableTimezone(effectiveTz, true);
-          if (!shakeoutGate.ok) {
-            return NextResponse.json({ error: shakeoutGate.error }, { status: 400 });
+          const shakeoutTz = resolveShakeoutPublishTimezone({
+            runTimezone: run.timezone,
+            raceRegistryTimezone: run.race_registry?.timezone,
+            bodyTimezone: body.timezone,
+          });
+          if (!shakeoutTz.ok) {
+            return NextResponse.json({ error: shakeoutTz.error }, { status: 400 });
+          }
+          if (shakeoutTz.seedTimezone) {
+            updateData.timezone = shakeoutTz.seedTimezone;
           }
         }
       }
