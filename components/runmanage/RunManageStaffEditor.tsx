@@ -49,6 +49,7 @@ import {
   type RunAffiliationDraft,
 } from "@/components/runmanage/RunManageRunAffiliations";
 import { resolvePartnerCircleMark } from "@/lib/city-run/run-profile-visual";
+import { getPublicRunDetailPageUrl } from "@/lib/public-run-detail-url";
 
 export interface Athlete {
   id: string;
@@ -231,13 +232,6 @@ interface CityRunManageStaffProps {
   /** Pre-fill optional wizard steps from a prior instance (after series save). */
   copyFromRunId?: string | null;
 }
-
-const generateRunUrl = (runId: string, citySlug: string, slug?: string | null): string => {
-  const baseDomain = process.env.NEXT_PUBLIC_CONTENT_PUBLIC_BASE_DOMAIN || "gofastcrushgoals.com";
-  const citySubdomain = citySlug === "dc" || citySlug === "arlington" ? "dcruns" : "dcruns";
-  const segment = slug && slug.trim() ? slug.trim() : runId;
-  return `https://${citySubdomain}.${baseDomain}/runs/${segment}`;
-};
 
 const toExternalHref = (raw?: string | null): string | null => {
   if (!raw) return null;
@@ -661,7 +655,12 @@ export default function RunManageStaffEditor({
 
   const handleCopyUrl = async () => {
     if (!run) return;
-    const url = generateRunUrl(run.id, run.citySlug, run.slug);
+    const url = getPublicRunDetailPageUrl({
+      id: run.id,
+      slug: run.slug,
+      cityRunType: run.cityRunType,
+      runClub: run.runClub ? { slug: run.runClub.slug } : null,
+    });
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -738,7 +737,12 @@ export default function RunManageStaffEditor({
     );
   }
 
-  const runUrl = generateRunUrl(run.id, run.citySlug, run.slug);
+  const runUrl = getPublicRunDetailPageUrl({
+    id: run.id,
+    slug: run.slug,
+    cityRunType: run.cityRunType,
+    runClub: run.runClub ? { slug: run.runClub.slug } : null,
+  });
   const isSeriesInstance = Boolean(run.runSeriesId);
   const rsvpCount = run.rsvps?.length ?? 0;
 
@@ -1162,6 +1166,8 @@ export default function RunManageStaffEditor({
               runId={run.id}
               slug={run.slug}
               citySlug={run.citySlug}
+              cityRunType={run.cityRunType}
+              runClub={run.runClub ? { slug: run.runClub.slug } : null}
               refreshKey={previewRefreshKey}
             />
           </div>

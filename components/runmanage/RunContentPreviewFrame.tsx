@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { ExternalLink, Loader2 } from "lucide-react";
-import { getPublicRunContentUrl } from "@/lib/publicRunUrl";
+import { getPublicRunDetailPageUrl } from "@/lib/public-run-detail-url";
 
 type RunContentPreviewFrameProps = {
   runId: string;
   slug?: string | null;
   citySlug?: string | null;
+  cityRunType?: string | null;
+  runClub?: { slug: string } | null;
   /** Bust cache when re-entering preview after edits. */
   refreshKey?: string | number;
   compact?: boolean;
@@ -16,25 +18,33 @@ type RunContentPreviewFrameProps = {
 export default function RunContentPreviewFrame({
   runId,
   slug,
-  citySlug,
+  cityRunType = null,
+  runClub = null,
   refreshKey = 0,
   compact = false,
 }: RunContentPreviewFrameProps) {
   const [loaded, setLoaded] = useState(false);
+  const isShakeout = cityRunType === "RACE_SHAKEOUT";
   const previewUrl = useMemo(() => {
-    const base = getPublicRunContentUrl({ runId, slug, citySlug });
+    const base = getPublicRunDetailPageUrl({
+      id: runId,
+      slug,
+      cityRunType,
+      runClub,
+    });
     const url = new URL(base);
     url.searchParams.set("preview", "1");
     url.searchParams.set("t", String(refreshKey));
     return url.toString();
-  }, [runId, slug, citySlug, refreshKey]);
+  }, [runId, slug, cityRunType, runClub, refreshKey]);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-gray-600">
-          Same page runners see on the content site — title, description, map, and photos hydrated
-          from Product.
+          {isShakeout
+            ? "Public directory / Pulse page for this shakeout — hydrated from prod via the content site API."
+            : "Same page runners see on the content site — title, description, map, and photos hydrated from Product."}
         </p>
         <a
           href={previewUrl}
@@ -67,6 +77,12 @@ export default function RunContentPreviewFrame({
           onLoad={() => setLoaded(true)}
         />
       </div>
+      <p className="text-xs text-gray-500">
+        If the frame shows an application error, confirm contentpublic has{" "}
+        <code className="rounded bg-gray-100 px-1">GOFAST_APP_API_URL</code> pointing at prod and that{" "}
+        <code className="rounded bg-gray-100 px-1">GET /api/runs/public/{"{id}"}</code> returns this run
+        (including civil <code className="rounded bg-gray-100 px-1">date</code>).
+      </p>
     </div>
   );
 }

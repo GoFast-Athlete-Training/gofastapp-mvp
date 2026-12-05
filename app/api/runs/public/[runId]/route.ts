@@ -117,6 +117,7 @@ export async function GET(
         citySlug: run.citySlug,
         dayOfWeek: run.dayOfWeek,
         runDay: run.runDay,
+        date: run.runDay,
         runClubId: run.runClubId,
         runClubSlug: run.runClub?.slug || null,
         meetUpPoint: run.meetUpPoint,

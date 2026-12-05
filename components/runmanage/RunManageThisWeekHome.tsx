@@ -376,7 +376,7 @@ export function RunManageThisWeekHome() {
           {run ? (
             (() => {
               const status = statusLabelForManageList({
-                cityRunType: run.cityRunType,
+                cityRunType: "CLUB",
                 published: run.published,
                 workflowStatus: run.workflowStatus,
               });
@@ -412,9 +412,7 @@ export function RunManageThisWeekHome() {
                 >
                   {publishingRunId === run.id
                     ? "Publishing…"
-                    : run.cityRunType === "RACE_SHAKEOUT"
-                      ? "Publish to hub"
-                      : "Publish this run"}
+                    : "Publish this run"}
                 </button>
               )}
             </>
