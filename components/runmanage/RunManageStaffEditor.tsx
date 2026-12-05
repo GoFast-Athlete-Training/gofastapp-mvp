@@ -42,11 +42,7 @@ import {
   wizardValuesToSavePayload,
 } from "@/lib/runInstanceWizardMappers";
 import { dateMatchesDayOfWeek } from "@/lib/calendarDay";
-import {
-  instanceStaffState,
-  instanceStaffStateBadgeClasses,
-  instanceStaffStateLabel,
-} from "@/lib/runmanage/instance-staff-state";
+import { runStaffVisibility } from "@/lib/runmanage/run-staff-visibility";
 import {
   associateStampsToPayload,
   draftFromRun,
@@ -126,6 +122,7 @@ export interface CityRunData {
   runStoreId?: string | null;
   cityRunType?: string | null;
   raceRegistryId?: string | null;
+  race_registry?: { timezone?: string | null } | null;
   partnerExtras?: unknown;
   athleteGeneratedId?: string | null;
   runStore?: {
@@ -330,11 +327,21 @@ export default function RunManageStaffEditor({
   const [associateSaving, setAssociateSaving] = useState(false);
   const [associateError, setAssociateError] = useState<string | null>(null);
   const [associateMessage, setAssociateMessage] = useState<string | null>(null);
+  const [publishBannerError, setPublishBannerError] = useState<string | null>(null);
   const copyFromAppliedRef = useRef(false);
 
   const isClubContext = Boolean(clubId?.trim());
+  const isRaceShakeout = run?.cityRunType === "RACE_SHAKEOUT";
   const useAssociateTab =
     run?.cityRunType === "RACE_SHAKEOUT" || run?.cityRunType === "SPECIAL";
+  const staffVisibility = run
+    ? runStaffVisibility({
+        cityRunType: run.cityRunType,
+        published: run.published,
+        workflowStatus: run.workflowStatus,
+      })
+    : null;
+  const canTogglePublished = Boolean(run && (isRaceShakeout || isFounder));
 
   useEffect(() => {
     void runmanageApi.get("/api/runmanage/staff/me").then((res) => {
@@ -589,17 +596,20 @@ export default function RunManageStaffEditor({
   }, [wizardValues, linkExtras, staffMode, run, canPersistDraft, persistRunDraft]);
 
   const handleTogglePublished = async () => {
-    if (!run || !isFounder) return;
+    if (!run || !canTogglePublished) return;
     const next = !run.published;
     try {
       setTogglingPublished(true);
+      setPublishBannerError(null);
       const response = await runmanageApi.put(`/api/runs/${run.id}`, { published: next });
       if (!response.data?.success) throw new Error(response.data?.error || "Failed");
       await fetchRun();
       setPreviewRefreshKey(Date.now());
     } catch (err: unknown) {
       const ax = err as { response?: { data?: { error?: string } }; message?: string };
-      alert(ax.response?.data?.error || ax.message || "Failed to update publish status.");
+      setPublishBannerError(
+        ax.response?.data?.error || ax.message || "Failed to update publish status.",
+      );
     } finally {
       setTogglingPublished(false);
     }
@@ -760,61 +770,82 @@ export default function RunManageStaffEditor({
               ) : null}
               <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-sky-700">
-                {isClubContext ? "Run club runs" : "Run instance"}
+                {isRaceShakeout
+                  ? "Race hub shakeout"
+                  : isClubContext
+                    ? "Run club runs"
+                    : "Run instance"}
               </p>
               <h1 className="text-2xl font-bold text-gray-900">{run.title}</h1>
-              {run.runClub && (
+              {run.runClub && !isRaceShakeout && (
                 <p className="mt-1 text-sm text-gray-600">{run.runClub.name}</p>
               )}
               <div className="mt-2 flex flex-wrap gap-2">
-                {(() => {
-                  const state = instanceStaffState({
-                    id: run.id,
-                    title: run.title,
-                    runDay: run.runDay,
-                    published: Boolean(run.published),
-                    workflowStatus: run.workflowStatus ?? "DEVELOP",
-                    runSeriesId: run.runSeriesId ?? null,
-                  });
-                  return (
-                    <span
-                      className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset ${instanceStaffStateBadgeClasses(state)}`}
-                    >
-                      {instanceStaffStateLabel(state)}
-                    </span>
-                  );
-                })()}
+                {staffVisibility ? (
+                  <span
+                    className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset ${staffVisibility.primaryBadgeClass}`}
+                  >
+                    {staffVisibility.primaryLabel}
+                  </span>
+                ) : null}
+                {staffVisibility?.secondaryLabel ? (
+                  <span className="rounded-full bg-gray-50 px-2.5 py-0.5 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-200">
+                    {staffVisibility.secondaryLabel}
+                  </span>
+                ) : null}
+                {isRaceShakeout ? (
+                  <span className="font-mono text-xs text-gray-400" title="Prod city_runs.id">
+                    {run.id}
+                  </span>
+                ) : null}
                 {isSeriesInstance && (
                   <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium text-violet-800 ring-1 ring-inset ring-violet-600/20">
                     From series
                   </span>
                 )}
-                {run.plannedWorkout?.title || run.plannedWorkoutId ? (
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-900 ring-1 ring-inset ring-emerald-600/20">
-                    Workout attached
-                    {run.plannedWorkout?.title ? `: ${run.plannedWorkout.title}` : ""}
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700 ring-1 ring-inset ring-gray-300">
-                    No workout attached
-                  </span>
-                )}
+                {staffVisibility?.showWorkout &&
+                  (run.plannedWorkout?.title || run.plannedWorkoutId ? (
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-900 ring-1 ring-inset ring-emerald-600/20">
+                      Workout attached
+                      {run.plannedWorkout?.title ? `: ${run.plannedWorkout.title}` : ""}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700 ring-1 ring-inset ring-gray-300">
+                      No workout attached
+                    </span>
+                  ))}
               </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {!run.published && isFounder && (
+              {canTogglePublished && !run.published ? (
                 <button
                   type="button"
                   onClick={() => void handleTogglePublished()}
                   disabled={togglingPublished}
                   className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {togglingPublished ? "Publishing…" : "Publish live"}
+                  {togglingPublished
+                    ? "Publishing…"
+                    : isRaceShakeout
+                      ? "Publish to race hub"
+                      : "Publish live"}
                 </button>
-              )}
-              {run.workflowStatus === "SUBMITTED" && isFounder && (
+              ) : null}
+              {canTogglePublished && run.published && isRaceShakeout ? (
+                <button
+                  type="button"
+                  onClick={() => void handleTogglePublished()}
+                  disabled={togglingPublished}
+                  className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  {togglingPublished ? "Updating…" : "Take offline from hub"}
+                </button>
+              ) : null}
+              {staffVisibility?.showSubmitReview &&
+                run.workflowStatus === "SUBMITTED" &&
+                isFounder && (
                 <button
                   type="button"
                   onClick={() => void handleApprove()}
@@ -837,6 +868,12 @@ export default function RunManageStaffEditor({
             </div>
           </div>
 
+          {publishBannerError ? (
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+              {publishBannerError}
+            </div>
+          ) : null}
+
           {staffMode === "edit" && wizardValues ? (
             <RunManagePublishStrip
               dateYmd={wizardValues.date}
@@ -845,6 +882,9 @@ export default function RunManageStaffEditor({
               startTimeMinute={wizardValues.startTimeMinute}
               startTimePeriod={wizardValues.startTimePeriod}
               meetUpPoint={wizardValues.meetUpPoint}
+              variant={isRaceShakeout ? "shakeout" : "club"}
+              timezone={run.timezone}
+              raceRegistryTimezone={run.race_registry?.timezone ?? null}
             />
           ) : null}
 
@@ -1083,12 +1123,15 @@ export default function RunManageStaffEditor({
             onRunRefreshed={() => void fetchRun()}
             instanceToolbar={{
               autoSaveStatus,
+              cityRunType: run.cityRunType,
               published: Boolean(run.published),
               workflowStatus: run.workflowStatus ?? "DEVELOP",
               isFounder,
-              onSubmitForReview: () => openSubmitForReview(),
+              onSubmitForReview: staffVisibility?.showSubmitReview
+                ? () => openSubmitForReview()
+                : undefined,
               submitting: submittingForReview,
-              onTogglePublished: isFounder ? () => void handleTogglePublished() : undefined,
+              onTogglePublished: canTogglePublished ? () => void handleTogglePublished() : undefined,
               togglingPublished,
               onSaveAndPreview: () => void handleSaveAndPreview(),
               savingPreview: saving,
@@ -1107,9 +1150,13 @@ export default function RunManageStaffEditor({
                   : "border-emerald-200 bg-emerald-50 text-emerald-900"
               }`}
             >
-              {run.published
-                ? "Live on the content site — this is what runners see."
-                : "Draft — preview below, then Publish when ready."}
+              {isRaceShakeout
+                ? run.published
+                  ? "Live on the race hub — athletes see this shakeout on the race experience."
+                  : "Saved on prod — not on the race hub until you publish."
+                : run.published
+                  ? "Live on the content site — this is what runners see."
+                  : "Draft — preview below, then Publish when ready."}
             </div>
             <RunContentPreviewFrame
               runId={run.id}

@@ -14,20 +14,18 @@ import {
   startOfWeekMonday,
   ymdLocal,
 } from "@/components/runmanage/RunManageWeekStrip";
+import {
+  RunManageDayRunsList,
+  dayRunCompositionSummary,
+  type DayRunListRow,
+} from "@/components/runmanage/RunManageDayRunsList";
 
 interface Run {
   id: string;
   runDay: string;
 }
 
-type DayRun = {
-  id: string;
-  title: string;
-  runDay: string;
-  startTimeHour: number | null;
-  startTimeMinute: number | null;
-  startTimePeriod: string | null;
-  meetUpPoint: string | null;
+type DayRun = DayRunListRow & {
   stravaEventUrl?: string | null;
   webUrl?: string | null;
   runClub: {
@@ -235,7 +233,7 @@ export function RunManageDashboardHome() {
               <p className="text-sm text-gray-600">
                 {dayLoading
                   ? "Loading this day…"
-                  : `${dayRuns.length} run${dayRuns.length === 1 ? "" : "s"}`}
+                  : dayRunCompositionSummary(dayRuns)}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -249,7 +247,7 @@ export function RunManageDashboardHome() {
                 className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
               >
                 <ClipboardCopy className="h-4 w-4" />
-                Check this day
+                Validate with LLM
               </button>
               <button
                 type="button"
@@ -262,8 +260,14 @@ export function RunManageDashboardHome() {
               </button>
             </div>
           </div>
-          <p className="text-sm text-gray-600">
-            One packet covers this day. Copy it, then paste corrections back here.
+          {dayLoading ? (
+            <p className="text-sm text-gray-500">Loading runs…</p>
+          ) : (
+            <RunManageDayRunsList runs={dayRuns} emptyMessage="No runs on this day in prod." />
+          )}
+          <p className="text-xs text-gray-500">
+            LLM validate and ingest are optional — copy the day packet from Validate with LLM, or paste
+            corrections via Ingest updates.
           </p>
         </section>
       )}

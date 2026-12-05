@@ -21,6 +21,7 @@ import {
 } from "@/lib/runmanage/paths";
 import { RunManageDayCorrectionsDialog } from "@/components/runmanage/RunManageDayCorrectionsDialog";
 import { dayRunRowFromManageRun } from "@/lib/runmanage/day-validate-llm-packet";
+import { statusLabelForManageList } from "@/lib/runmanage/run-staff-visibility";
 
 type DayRun = {
   id: string;
@@ -30,6 +31,9 @@ type DayRun = {
   startTimeMinute: number | null;
   startTimePeriod: string | null;
   meetUpPoint: string;
+  cityRunType?: string | null;
+  published?: boolean | null;
+  workflowStatus?: string | null;
   stravaEventUrl?: string | null;
   webUrl?: string | null;
   runClub: { id: string; name: string; websiteUrl?: string | null; stravaUrl?: string | null } | null;
@@ -317,11 +321,19 @@ export function RunManageThisWeekHome() {
         setPublishNote(res.data?.error || "Could not publish these runs");
         return;
       }
-      setPublishNote(
+      const blocked = (res.data.blocked ?? []) as Array<{ runId: string; reason: string }>;
+      let note =
         typeof res.data.message === "string"
           ? res.data.message
-          : `Published ${res.data.published ?? runIds.length} runs`
-      );
+          : `Published ${res.data.published ?? runIds.length} runs`;
+      if (blocked.length > 0) {
+        const detail = blocked
+          .slice(0, 5)
+          .map((b) => `${b.runId.slice(0, 8)}…: ${b.reason}`)
+          .join("; ");
+        note = `${note}. Blocked: ${detail}${blocked.length > 5 ? ` (+${blocked.length - 5} more)` : ""}`;
+      }
+      setPublishNote(note);
       await loadWeek();
       await loadDay();
     } catch (e: unknown) {
@@ -362,13 +374,20 @@ export function RunManageThisWeekHome() {
           </p>
           {!city ? <p className="mt-0.5 text-xs text-gray-500">{cityLabelFor(row)}</p> : null}
           {run ? (
-            <span
-              className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
-                run.published ? "bg-emerald-100 text-emerald-900" : "bg-gray-100 text-gray-800"
-              }`}
-            >
-              {run.published ? "Live" : "Not live"}
-            </span>
+            (() => {
+              const status = statusLabelForManageList({
+                cityRunType: run.cityRunType,
+                published: run.published,
+                workflowStatus: run.workflowStatus,
+              });
+              return (
+                <span
+                  className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${status.className}`}
+                >
+                  {status.label}
+                </span>
+              );
+            })()
           ) : (
             <span className="mt-1 inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-800">
               {seriesDateStampLabel(check.kind)}
@@ -391,7 +410,11 @@ export function RunManageThisWeekHome() {
                   onClick={() => void publishRuns([run.id])}
                   className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {publishingRunId === run.id ? "Publishing…" : "Publish this run"}
+                  {publishingRunId === run.id
+                    ? "Publishing…"
+                    : run.cityRunType === "RACE_SHAKEOUT"
+                      ? "Publish to hub"
+                      : "Publish this run"}
                 </button>
               )}
             </>

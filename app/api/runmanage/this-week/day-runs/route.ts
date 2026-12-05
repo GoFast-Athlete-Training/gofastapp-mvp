@@ -51,6 +51,10 @@ export async function GET(request: NextRequest) {
       runClubId: true,
       runSeriesId: true,
       published: true,
+      workflowStatus: true,
+      cityRunType: true,
+      raceRegistryId: true,
+      timezone: true,
       runClub: {
         select: { id: true, name: true, websiteUrl: true, stravaUrl: true },
       },

@@ -189,6 +189,7 @@ export default function RunManageRunDashboardSideColumn({
       {instanceToolbar ? (
         <WizardInstanceToolbar
           autoSaveStatus={instanceToolbar.autoSaveStatus}
+          cityRunType={instanceToolbar.cityRunType ?? context.cityRunType}
           run={
             instanceToolbar.published || instanceToolbar.workflowStatus
               ? {

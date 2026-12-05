@@ -146,6 +146,9 @@ export async function GET(
               logoUrl: true,
             },
           },
+          race_registry: {
+            select: { timezone: true },
+          },
           plannedWorkout: {
             select: {
               id: true,
@@ -215,6 +218,9 @@ export async function GET(
           },
           club_association: {
             select: cityRunClubAssociationSelect,
+          },
+          race_registry: {
+            select: { timezone: true },
           },
           plannedWorkout: {
             select: {

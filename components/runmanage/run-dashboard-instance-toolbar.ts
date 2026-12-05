@@ -2,6 +2,7 @@ import type { AutoSaveStatus } from "@/components/runclub/edit/SaveStatusPill";
 
 export type RunDashboardInstanceToolbar = {
   autoSaveStatus: AutoSaveStatus;
+  cityRunType?: string | null;
   published?: boolean;
   workflowStatus?: string;
   isFounder?: boolean;

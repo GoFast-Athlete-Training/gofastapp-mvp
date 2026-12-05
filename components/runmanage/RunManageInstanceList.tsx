@@ -12,6 +12,7 @@ import {
   type CockpitBucket,
 } from "@/lib/runmanage/run-cockpit-buckets";
 import { formatCityRunDateInZone } from "@/lib/city-run/city-run-zoned-format";
+import { statusLabelForManageList } from "@/lib/runmanage/run-staff-visibility";
 
 interface RunClub {
   id: string;
@@ -29,6 +30,8 @@ interface RunRow {
   startTimePeriod: string | null;
   timezone?: string | null;
   workflowStatus?: string;
+  published?: boolean | null;
+  runDay?: string;
   runClub: RunClub | null;
   runClubId?: string | null;
   cityRunType?: string | null;
@@ -55,13 +58,6 @@ function formatTime(hour: number | null, minute: number | null, period: string |
   if (hour === null || minute === null) return "";
   const minStr = minute.toString().padStart(2, "0");
   return `${hour}:${minStr} ${period || "AM"}`;
-}
-
-function workflowBadgeClass(status: string) {
-  if (status === "APPROVED") return "bg-green-100 text-green-700";
-  if (status === "SUBMITTED") return "bg-blue-50 text-blue-800";
-  if (status === "PENDING") return "bg-yellow-50 text-yellow-800";
-  return "bg-gray-100 text-gray-700";
 }
 
 function ownerLabel(run: RunRow, bucket: CockpitBucket | null): string {
@@ -124,7 +120,12 @@ export function RunManageInstanceList({ bucket, backHref, backLabel }: RunManage
   }, [load]);
 
   const sorted = useMemo(
-    () => [...runs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+    () =>
+      [...runs].sort((a, b) => {
+        const dayA = a.runDay ?? a.date ?? "";
+        const dayB = b.runDay ?? b.date ?? "";
+        return dayB.localeCompare(dayA);
+      }),
     [runs]
   );
 
@@ -251,8 +252,13 @@ export function RunManageInstanceList({ bucket, backHref, backLabel }: RunManage
             </thead>
             <tbody className="divide-y divide-gray-100">
               {sorted.map((run) => {
-                const status = (run.workflowStatus || "DEVELOP").toUpperCase();
+                const status = statusLabelForManageList({
+                  cityRunType: run.cityRunType,
+                  published: run.published,
+                  workflowStatus: run.workflowStatus,
+                });
                 const runBucket = cockpitBucketForRun(run);
+                const runDayIso = run.runDay ?? run.date ?? "";
                 const typeLabel = runBucket ? COCKPIT_BUCKET_META[runBucket].label : "Other";
                 return (
                   <tr key={run.id} className="hover:bg-gray-50/80">
@@ -267,7 +273,7 @@ export function RunManageInstanceList({ bucket, backHref, backLabel }: RunManage
                     <td className="px-4 py-3 whitespace-nowrap text-gray-800">
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="h-3.5 w-3.5 text-gray-400" />
-                        {formatRunDate(run.date, run.timezone)}
+                        {formatRunDate(runDayIso, run.timezone)}
                       </span>
                       <div className="text-xs text-gray-500">
                         {formatTime(run.startTimeHour, run.startTimeMinute, run.startTimePeriod)}
@@ -287,9 +293,9 @@ export function RunManageInstanceList({ bucket, backHref, backLabel }: RunManage
                     <td className="px-4 py-3 text-gray-700">{ownerLabel(run, bucket ?? null)}</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${workflowBadgeClass(status)}`}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${status.className}`}
                       >
-                        {status.charAt(0) + status.slice(1).toLowerCase()}
+                        {status.label}
                       </span>
                       {(run.rsvpCount ?? 0) > 0 ? (
                         <div className="mt-0.5 text-xs text-gray-500">{run.rsvpCount} RSVPs</div>

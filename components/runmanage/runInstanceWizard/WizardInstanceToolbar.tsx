@@ -5,15 +5,16 @@ import SaveStatusPill, {
   type AutoSaveStatus,
 } from "@/components/runclub/edit/SaveStatusPill";
 import {
-  instanceStaffState,
   instanceStaffStateBadgeClasses,
   instanceStaffStateLabel,
 } from "@/lib/runmanage/instance-staff-state";
+import { runStaffVisibility } from "@/lib/runmanage/run-staff-visibility";
 import type { RunInstanceSummary } from "@/lib/runmanage/run-instance-summary";
 
 type Props = {
   autoSaveStatus: AutoSaveStatus;
   run: Pick<RunInstanceSummary, "published" | "workflowStatus"> | null;
+  cityRunType?: string | null;
   isFounder?: boolean;
   onSubmitForReview?: () => void;
   submitting?: boolean;
@@ -37,6 +38,7 @@ function lifecycleFromRun(
 export default function WizardInstanceToolbar({
   autoSaveStatus,
   run,
+  cityRunType = null,
   isFounder = false,
   onSubmitForReview,
   submitting = false,
@@ -47,28 +49,43 @@ export default function WizardInstanceToolbar({
   saveLabel = "Preview public page",
   previewPublicUrl,
 }: Props) {
+  const isShakeout = cityRunType === "RACE_SHAKEOUT";
   const lifecycle = lifecycleFromRun(run);
-  const canSubmit = !isFounder && lifecycle === "built" && onSubmitForReview;
-  const canPublish = isFounder && lifecycle !== "live" && onTogglePublished;
+  const vis = run
+    ? runStaffVisibility({
+        cityRunType,
+        published: run.published,
+        workflowStatus: run.workflowStatus,
+      })
+    : null;
+
+  const canSubmit = !isShakeout && !isFounder && lifecycle === "built" && onSubmitForReview;
+  const canPublishClub = !isShakeout && isFounder && lifecycle !== "live" && onTogglePublished;
+  const canPublishHub = isShakeout && run && !run.published && onTogglePublished;
+  const canUnpublishHub = isShakeout && run?.published && onTogglePublished;
 
   return (
     <div className="mt-4 space-y-3 border-t border-gray-200 pt-4">
-      <p className="text-[10px] text-gray-500">
-        Gray = not started · Yellow = in progress · Green = done
-      </p>
+      {!isShakeout ? (
+        <p className="text-[10px] text-gray-500">
+          Gray = not started · Yellow = in progress · Green = done
+        </p>
+      ) : (
+        <p className="text-[10px] text-gray-500">Hub shakeout — publish makes this row live on the race hub.</p>
+      )}
 
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Instance
+          {isShakeout ? "Race hub" : "Instance"}
         </span>
         <SaveStatusPill status={autoSaveStatus} />
       </div>
 
-      {run ? (
+      {run && vis ? (
         <span
-          className={`inline-flex w-full justify-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${instanceStaffStateBadgeClasses(lifecycle)}`}
+          className={`inline-flex w-full justify-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${vis.primaryBadgeClass}`}
         >
-          {instanceStaffStateLabel(lifecycle)}
+          {vis.primaryLabel}
         </span>
       ) : null}
 
@@ -88,7 +105,7 @@ export default function WizardInstanceToolbar({
         </button>
       ) : null}
 
-      {canPublish ? (
+      {canPublishClub ? (
         <button
           type="button"
           disabled={togglingPublished}
@@ -101,6 +118,33 @@ export default function WizardInstanceToolbar({
             <ExternalLink className="h-4 w-4" />
           )}
           Publish live
+        </button>
+      ) : null}
+
+      {canPublishHub ? (
+        <button
+          type="button"
+          disabled={togglingPublished}
+          onClick={onTogglePublished}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+        >
+          {togglingPublished ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <ExternalLink className="h-4 w-4" />
+          )}
+          Publish to race hub
+        </button>
+      ) : null}
+
+      {canUnpublishHub ? (
+        <button
+          type="button"
+          disabled={togglingPublished}
+          onClick={onTogglePublished}
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-60"
+        >
+          {togglingPublished ? "Updating…" : "Take offline from hub"}
         </button>
       ) : null}
 
@@ -131,11 +175,12 @@ export default function WizardInstanceToolbar({
       )}
 
       <p className="text-[11px] leading-snug text-gray-500">
-        Edits auto-save once built. Submit sends to founder review without going live.
+        {isShakeout
+          ? "Edits auto-save to prod. Hub publish does not use club submit/approve."
+          : "Edits auto-save once built. Submit sends to founder review without going live."}
       </p>
     </div>
   );
 }
 
-// Re-export for type compatibility — instanceStaffState used internally via lifecycleFromRun
-export { instanceStaffState };
+export { instanceStaffStateLabel, instanceStaffStateBadgeClasses };

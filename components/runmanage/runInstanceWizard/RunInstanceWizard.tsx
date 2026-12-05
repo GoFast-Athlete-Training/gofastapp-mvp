@@ -88,6 +88,7 @@ export type RunInstanceWizardProps = {
   /** Sticky sidebar: autosave status, lifecycle, submit/publish, preview link. */
   instanceToolbar?: {
     autoSaveStatus: AutoSaveStatus;
+    cityRunType?: string | null;
     published: boolean;
     workflowStatus?: string;
     isFounder?: boolean;
@@ -632,6 +633,7 @@ export default function RunInstanceWizard({
           {instanceToolbar ? (
             <WizardInstanceToolbar
               autoSaveStatus={instanceToolbar.autoSaveStatus}
+              cityRunType={instanceToolbar.cityRunType ?? context.cityRunType}
               run={
                 instanceToolbar.published || instanceToolbar.workflowStatus
                   ? {
