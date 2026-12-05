@@ -318,7 +318,10 @@ export async function POST(request: NextRequest) {
             title: seg.title,
             durationType: seg.durationType,
             durationValue: seg.durationValue,
-            targets: seg.targets || null,
+            targets:
+              seg.targets == null
+                ? Prisma.DbNull
+                : (seg.targets as Prisma.InputJsonValue),
             repeatCount: seg.repeatCount ?? null,
             notes: null,
             paceTargetEncodingVersion: 2,
