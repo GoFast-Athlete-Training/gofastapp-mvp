@@ -28,6 +28,13 @@ export function resolveShakeoutTimezoneForCreate(
   return null;
 }
 
+export type ShakeoutPublishTimezoneResult =
+  | { ok: true; effectiveTimezone: string; seedTimezone: string | null }
+  | { ok: false; error: string };
+
+const SHAKEOUT_PUBLISH_TIMEZONE_ERROR =
+  'Valid IANA timezone on the shakeout is required to publish';
+
 export function assertShakeoutPublishableTimezone(
   timezone: string | null | undefined,
   publishing: boolean
@@ -37,8 +44,16 @@ export function assertShakeoutPublishableTimezone(
   if (tz && isValidIanaTimezone(tz)) return { ok: true };
   return {
     ok: false,
-    error: 'Valid IANA timezone on the shakeout is required to publish',
+    error: SHAKEOUT_PUBLISH_TIMEZONE_ERROR,
   };
+}
+
+function shakeoutPublishTimezoneDenied(
+  timezone: string | null | undefined,
+): ShakeoutPublishTimezoneResult {
+  const gate = assertShakeoutPublishableTimezone(timezone, true);
+  if (!gate.ok) return gate;
+  return { ok: false, error: SHAKEOUT_PUBLISH_TIMEZONE_ERROR };
 }
 
 function validStoredIanaTimezone(value: string | null | undefined): string | null {
@@ -47,10 +62,6 @@ function validStoredIanaTimezone(value: string | null | undefined): string | nul
   const normalized = normalizeEventTimezoneInput(raw);
   return isValidIanaTimezone(normalized) ? normalized : null;
 }
-
-export type ShakeoutPublishTimezoneResult =
-  | { ok: true; effectiveTimezone: string; seedTimezone: string | null }
-  | { ok: false; error: string };
 
 /**
  * Publish gate for RACE_SHAKEOUT: row timezone first, then race_registry fallback.
@@ -63,7 +74,7 @@ export function resolveShakeoutPublishTimezone(input: {
 }): ShakeoutPublishTimezoneResult {
   if (input.bodyTimezone !== undefined) {
     if (input.bodyTimezone === null || input.bodyTimezone === '') {
-      return assertShakeoutPublishableTimezone(null, true);
+      return shakeoutPublishTimezoneDenied(null);
     }
     const fromBody = resolveShakeoutTimezoneForCreate(
       { timezone: String(input.bodyTimezone) },
@@ -88,5 +99,5 @@ export function resolveShakeoutPublishTimezone(input: {
     return { ok: true, effectiveTimezone: fromRace, seedTimezone: fromRace };
   }
 
-  return assertShakeoutPublishableTimezone(null, true);
+  return shakeoutPublishTimezoneDenied(null);
 }
