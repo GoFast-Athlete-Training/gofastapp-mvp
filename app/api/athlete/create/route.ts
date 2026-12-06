@@ -334,6 +334,16 @@ export async function POST(request: Request) {
         ...(acquisitionInviteToken ? { acquisitionInviteToken } : {}),
         companyId: company.id,
       });
+      const { awardPointsForEvent } = await import('@/lib/points/award-points-for-event');
+      void awardPointsForEvent({
+        companyId: company.id,
+        athleteId: athlete.id,
+        eventSlug: 'athlete.created',
+        reference: `athlete.created:${athlete.id}`,
+        source: 'athlete_create',
+      }).catch((err) => {
+        console.warn('[athlete.create] points award failed:', err);
+      });
     } else {
       await touchAthleteLastSeenIfStale(
         athlete.id,

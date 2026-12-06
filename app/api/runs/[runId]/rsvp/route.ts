@@ -171,6 +171,19 @@ export async function POST(
       },
     });
 
+    if (status === 'going') {
+      const { awardPointsForEvent } = await import('@/lib/points/award-points-for-event');
+      void awardPointsForEvent({
+        companyId: athlete.companyId,
+        athleteId: athlete.id,
+        eventSlug: 'city_run.rsvp.going',
+        reference: `city_run.rsvp.going:${rsvp.id}`,
+        source: 'city_run_rsvp',
+      }).catch((err) => {
+        console.warn('[runs/rsvp] points award failed:', err);
+      });
+    }
+
     let stampResult: Awaited<ReturnType<typeof upsertCityRunStampForAthlete>> | null = null;
     if (status === 'going') {
       if (run.runClubId) {

@@ -11,6 +11,7 @@ import {
   stampPlannedWorkoutIRan,
 } from '@/lib/planned-workouts/i-ran';
 import { RSVP_ROLE_HOST } from '@/lib/city-run/rsvp-role';
+import { publishProductEvent } from '@/lib/publish-product-event';
 
 function generateId() {
   const timestamp = Date.now().toString(36);
@@ -172,6 +173,22 @@ export async function POST(
       source: 'city-run-checkin',
     }).catch((err) => {
       console.warn('evaluateAthleteCtaTriggers after checkin:', err);
+    });
+
+    publishProductEvent('run.attended', {
+      athleteId: athlete.id,
+      companyId: athlete.companyId,
+      cityRunId: resolvedId,
+    });
+    const { awardPointsForEvent } = await import('@/lib/points/award-points-for-event');
+    void awardPointsForEvent({
+      companyId: athlete.companyId,
+      athleteId: athlete.id,
+      eventSlug: 'run.attended',
+      reference: `run.attended:${checkin.id}`,
+      source: 'city_run_checkin',
+    }).catch((err) => {
+      console.warn('[runs/checkin] points award failed:', err);
     });
 
     return NextResponse.json({

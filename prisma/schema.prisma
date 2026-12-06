@@ -143,6 +143,10 @@ model Athlete {
   clubManagerState        Json?
   go_fast_companies       go_fast_companies        @relation(fields: [companyId], references: [id], onDelete: Cascade)
   runClub                 run_clubs?               @relation(fields: [runClubId], references: [id], onDelete: SetNull)
+  /// GoFast Rewards — optional FK for fast wallet lookup (wallet also keyed by athleteId).
+  pointsWalletId          String?                  @unique
+  points_wallet           athlete_points_wallets?  @relation("AthletePointsWalletPointer", fields: [pointsWalletId], references: [id], onDelete: SetNull)
+  athlete_points_wallet   athlete_points_wallets?  @relation("AthletePointsWalletOwner")
   ambassador_credits      ambassador_credits[]
   ambassador_payouts      ambassador_payouts[]
   athlete_activities      athlete_activities[]
@@ -860,6 +864,49 @@ model gofast_container_messages {
   @@index([containerAthleteId, createdAt])
   @@index([containerAthleteId, topic, createdAt])
   @@index([cityRunId])
+}
+
+/// GoFast Rewards — one points wallet per athlete (balance = sum of ledger entries).
+model athlete_points_wallets {
+  id                    String                  @id @default(cuid())
+  athleteId             String                  @unique
+  createdAt             DateTime                @default(now())
+  athlete               Athlete                 @relation("AthletePointsWalletOwner", fields: [athleteId], references: [id], onDelete: Cascade)
+  athlete_pointer       Athlete?                @relation("AthletePointsWalletPointer")
+  points_ledger_entries points_ledger_entries[]
+
+  @@map("athlete_points_wallets")
+}
+
+enum PointsLedgerEntryType {
+  EARN
+  SPEND
+  ADJUSTMENT
+  REVERSAL
+}
+
+enum PointsLedgerEntryStatus {
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+model points_ledger_entries {
+  id             String                  @id @default(cuid())
+  pointsWalletId String
+  amountPoints   Int
+  entryType      PointsLedgerEntryType
+  /// Stable idempotency key per wallet (e.g. athlete.created:{athleteId}).
+  reference      String
+  source         String
+  eventSlug      String?
+  status         PointsLedgerEntryStatus @default(COMPLETED)
+  createdAt      DateTime                @default(now())
+  points_wallet  athlete_points_wallets  @relation(fields: [pointsWalletId], references: [id], onDelete: Cascade)
+
+  @@unique([pointsWalletId, reference])
+  @@index([pointsWalletId, createdAt])
+  @@map("points_ledger_entries")
 }
 
 model ambassador_credits {
