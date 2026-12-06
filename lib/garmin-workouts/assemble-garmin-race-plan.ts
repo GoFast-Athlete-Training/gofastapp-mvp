@@ -37,6 +37,7 @@ function racePlanBlockToGarminStep(block: RacePlanBlock, stepOrder: number): Gar
     durationValue: convertMilesToMeters(miles),
   };
 
+  // Garmin wire: pace band only (block.targetPace is stack/UI, not sent separately).
   if (block.paceLow && block.paceHigh) {
     applyPaceBandMiStringsAsGarminSpeed(step, block.paceLow, block.paceHigh, stepOrder);
   } else {

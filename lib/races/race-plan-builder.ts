@@ -3,6 +3,7 @@ import {
   looksLikeRacePlanMileCsv,
   parseRacePlanFromMileCsv,
 } from "@/lib/races/race-plan-csv";
+import { imprintRacePlanDocument } from "@/lib/races/race-plan-pace-imprint";
 import {
   EMPTY_RACE_PLAN,
   RacePlanParseError,
@@ -91,7 +92,7 @@ export function parseRacePlanDocument(sourceText: string): RacePlanDocument {
   const blocks = parseBlocksFromDocument(text);
   if (blocks.length === 0) {
     throw new RacePlanParseError(
-      "Could not find race blocks. Use BLOCK n — Miles a to b with Target Pace, Effort, Instruction, and Cue — or paste mile CSV (mile_start, mile_end, pace_min, pace_max, focus)."
+      "Could not find race blocks. Use BLOCK n — Miles a to b with Target Pace, Effort, Instruction, and Cue — or paste mile CSV (mile_start, mile_end, target_pace, offset, focus)."
     );
   }
 
@@ -135,15 +136,23 @@ export function normalizeRacePlanDocument(raw: unknown): RacePlanDocument {
       mileEnd: Number(b.mileEnd) || 0,
       paceLow: String(b.paceLow ?? "").trim(),
       paceHigh: String(b.paceHigh ?? "").trim(),
+      targetPace:
+        typeof b.targetPace === "string" && b.targetPace.trim()
+          ? b.targetPace.trim()
+          : undefined,
+      paceBandHalfWidthSecPerMile:
+        b.paceBandHalfWidthSecPerMile != null && Number.isFinite(Number(b.paceBandHalfWidthSecPerMile))
+          ? Number(b.paceBandHalfWidthSecPerMile)
+          : undefined,
       paceNote: typeof b.paceNote === "string" ? b.paceNote.trim() : undefined,
       effort: String(b.effort ?? "").trim(),
       instruction: String(b.instruction ?? "").trim(),
       cue: String(b.cue ?? "").trim() || `Block ${i + 1}`,
     };
   });
-  return {
+  return imprintRacePlanDocument({
     goal: String(o.goal ?? "").trim(),
     primaryRule: String(o.primaryRule ?? "").trim(),
     blocks,
-  };
+  });
 }

@@ -11,6 +11,10 @@ export type RacePlanBlock = {
   mileEnd: number;
   paceLow: string;
   paceHigh: string;
+  /** Authoring center pace (M:SS/mi). Persisted for UI/analysis; Garmin uses paceLow/paceHigh only. */
+  targetPace?: string;
+  /** Half-width of band in sec/mi when derived from targetPace (default 5). */
+  paceBandHalfWidthSecPerMile?: number;
   /** When target pace is open-ended, e.g. "or best sustainable pace". */
   paceNote?: string;
   effort: string;

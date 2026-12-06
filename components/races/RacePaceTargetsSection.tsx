@@ -30,6 +30,10 @@ type Props = {
   raceTitle: string;
   /** Hide top chrome when nested in My Race plan fork. */
   embedded?: boolean;
+  /** Hub-owned plan title when embedded */
+  planTitle?: string;
+  onPlanTitleChange?: (title: string) => void;
+  planTitlePlaceholder?: string;
 };
 
 function newBlock(index: number, prevEnd = 0): RacePlanBlock {
@@ -131,10 +135,17 @@ function applyPaceEdits(block: RacePlanBlock, lowMin: string, lowSec: string, hi
   return { ...block, paceLow, paceHigh };
 }
 
-export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }: Props) {
+export function RacePaceTargetsSection({
+  racePlanContext,
+  raceTitle,
+  embedded,
+  planTitle: planTitleProp,
+  onPlanTitleChange,
+  planTitlePlaceholder,
+}: Props) {
   const [plan, setPlan] = useState<RacePlanDocument>({ ...EMPTY_RACE_PLAN });
   const [racePlanId, setRacePlanId] = useState<string | null>(null);
-  const [workoutTitle, setWorkoutTitle] = useState("");
+  const [workoutTitleLocal, setWorkoutTitleLocal] = useState("");
   const [garminPushedAt, setGarminPushedAt] = useState<string | null>(null);
   const [loadingState, setLoadingState] = useState(false);
 
@@ -158,9 +169,16 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
   const hasBlocks = plan.blocks.some((b) => b.mileEnd > b.mileStart);
 
   const defaultPlanTitle = useMemo(
-    () => defaultRacePlanTitle(racePlanContext, raceTitle),
-    [racePlanContext, raceTitle]
+    () =>
+      planTitlePlaceholder?.trim() ||
+      defaultRacePlanTitle(racePlanContext, raceTitle),
+    [planTitlePlaceholder, racePlanContext, raceTitle]
   );
+
+  const workoutTitle =
+    embedded && planTitleProp !== undefined ? planTitleProp : workoutTitleLocal;
+  const setWorkoutTitle =
+    embedded && onPlanTitleChange ? onPlanTitleChange : setWorkoutTitleLocal;
 
   const garminWorkoutTitle = useMemo(
     () => workoutTitle.trim() || defaultPlanTitle,
@@ -184,7 +202,12 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
         `/races/race-plan?athleteRaceId=${encodeURIComponent(racePlanContext.athleteRaceId)}`
       );
       setRacePlanId(data.racePlanId?.trim() || null);
-      setWorkoutTitle(data.title?.trim() || defaultRacePlanTitle(racePlanContext, raceTitle));
+      const loadedTitle =
+        data.title?.trim() || defaultRacePlanTitle(racePlanContext, raceTitle);
+      setWorkoutTitle(loadedTitle);
+      if (embedded && onPlanTitleChange && data.title?.trim()) {
+        onPlanTitleChange(data.title.trim());
+      }
       setGarminPushedAt(data.pushedAt?.trim() || null);
       if (data.planJson?.blocks?.length) {
         setPlan(data.planJson);
@@ -194,7 +217,7 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
     } finally {
       setLoadingState(false);
     }
-  }, [racePlanContext, raceTitle]);
+  }, [racePlanContext, raceTitle, embedded, onPlanTitleChange]);
 
   useEffect(() => {
     void loadRacePlan();
@@ -588,24 +611,25 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
               workout steps (connect Garmin in Settings if the button is disabled).
             </p>
           </div>
-          <div>
-            <label htmlFor="race-plan-workout-title" className="block text-sm font-semibold text-gray-900">
-              Garmin workout name
-            </label>
-            <p className="mt-0.5 text-xs text-gray-600 mb-1.5">
-              Saved with your plan and used as the workout title in Garmin Connect (e.g.{" "}
-              {defaultPlanTitle} — 3:02).
-            </p>
-            <input
-              id="race-plan-workout-title"
-              type="text"
-              value={workoutTitle}
-              onChange={(e) => setWorkoutTitle(e.target.value)}
-              maxLength={120}
-              placeholder={defaultPlanTitle}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-400"
-            />
-          </div>
+          {!embedded ? (
+            <div>
+              <label htmlFor="race-plan-workout-title" className="block text-sm font-semibold text-gray-900">
+                Plan name
+              </label>
+              <p className="mt-0.5 text-xs text-gray-600 mb-1.5">
+                Saved on your race signup and used as the workout title in Garmin.
+              </p>
+              <input
+                id="race-plan-workout-title"
+                type="text"
+                value={workoutTitle}
+                onChange={(e) => setWorkoutTitle(e.target.value)}
+                maxLength={120}
+                placeholder={defaultPlanTitle}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-400"
+              />
+            </div>
+          ) : null}
           <div className="rounded-lg border border-orange-200 bg-orange-50/60 px-3 py-2.5 text-xs text-gray-800 space-y-1">
             <p className="font-semibold text-orange-950">What Garmin will show</p>
             <p>

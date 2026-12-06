@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import api from "@/lib/api";
 import type { RaceForGoal, InlineGoalRow } from "@/components/races/InlineGoalForm";
@@ -156,6 +156,46 @@ function RacePlanBlocksList({ plan }: { plan: RacePlanDocument }) {
   );
 }
 
+function RacePlanNameField({
+  id,
+  value,
+  onChange,
+  placeholder,
+}: {
+  id: string;
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-gray-50/80 px-4 py-3">
+      <label htmlFor={id} className="block text-sm font-semibold text-gray-900">
+        Plan name
+      </label>
+      <p className="mt-0.5 text-xs text-gray-600 mb-1.5">
+        Saved on your race signup and used as the workout title in Garmin.
+      </p>
+      <input
+        id={id}
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={120}
+        placeholder={placeholder}
+        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-violet-500"
+      />
+    </div>
+  );
+}
+
+function resolvePlanTitleForSave(planTitle: string, suggestedTitle: string): string {
+  const t = planTitle.trim();
+  if (t) return t;
+  const s = suggestedTitle.trim();
+  if (s) return s;
+  return "Race plan";
+}
+
 function SaveRacePlanButton({
   athleteRaceId,
   raceDate,
@@ -210,11 +250,13 @@ function PresetSplitsPanel({
   goal,
   athleteRaceId,
   raceDate,
+  planTitleForSave,
 }: {
   race: RaceForGoal;
   goal: InlineGoalRow;
   athleteRaceId: string;
   raceDate: string;
+  planTitleForSave: string;
 }) {
   const [strategy, setStrategy] = useState<PacingStrategy>("even");
   const { goalTimeDisplay, goalRacePace, totalMiles } = useMyRaceGoalPace(race, goal);
@@ -303,7 +345,7 @@ function PresetSplitsPanel({
           <SaveRacePlanButton
             athleteRaceId={athleteRaceId}
             raceDate={raceDate}
-            title={race.name?.trim() || "Race plan"}
+            title={planTitleForSave}
             planJson={planJson}
           />
         </>
@@ -342,6 +384,7 @@ function CourseAiPlanPanel({
   athleteRaceId,
   raceDate,
   courseIntelligenceUrl,
+  planTitleForSave,
 }: {
   race: RaceForGoal;
   goal: InlineGoalRow;
@@ -349,6 +392,7 @@ function CourseAiPlanPanel({
   athleteRaceId: string;
   raceDate: string;
   courseIntelligenceUrl: string | null;
+  planTitleForSave: string;
 }) {
   const { goalTimeDisplay, goalRacePace, totalMiles } = useMyRaceGoalPace(race, goal);
   const [intentText, setIntentText] = useState("");
@@ -454,7 +498,7 @@ function CourseAiPlanPanel({
           <SaveRacePlanButton
             athleteRaceId={athleteRaceId}
             raceDate={raceDate}
-            title={race.name?.trim() || "Race plan"}
+            title={planTitleForSave}
             planJson={planJson}
           />
         </div>
@@ -474,11 +518,38 @@ export function RacePaceHubTabs({
 }: Props) {
   const [planApproach, setPlanApproach] = useState<PlanApproach>("preset");
   const [customLane, setCustomLane] = useState<CustomLane>("ai");
+  const [planTitle, setPlanTitle] = useState("");
 
   const { goalTimeDisplay, goalRacePace, checkpoints } = useMyRaceGoalPace(
     raceForGoal,
     goal
   );
+
+  const raceDisplayName = raceForGoal.name?.trim() || "Race plan";
+  const suggestedPlanTitle = goalTimeDisplay
+    ? `${raceDisplayName} — ${goalTimeDisplay}`
+    : raceDisplayName;
+  const planTitleForSave = resolvePlanTitleForSave(planTitle, suggestedPlanTitle);
+
+  useEffect(() => {
+    if (!athleteRaceId) return;
+    let cancelled = false;
+    api
+      .get<{ title?: string | null }>(
+        `/races/race-plan?athleteRaceId=${encodeURIComponent(athleteRaceId)}`
+      )
+      .then((res) => {
+        if (cancelled) return;
+        const saved = res.data?.title?.trim();
+        if (saved) setPlanTitle(saved);
+      })
+      .catch(() => {
+        /* optional */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [athleteRaceId]);
 
   const topOptions: { id: PlanApproach; title: string; subtitle: string }[] = [
     { id: "preset", title: "Preset splits", subtitle: "Even / negative / positive" },
@@ -574,12 +645,20 @@ export function RacePaceHubTabs({
                 </div>
               ) : null}
 
+              <RacePlanNameField
+                id="race-day-plan-title"
+                value={planTitle}
+                onChange={setPlanTitle}
+                placeholder={suggestedPlanTitle}
+              />
+
               {planApproach === "preset" && goal ? (
                 <PresetSplitsPanel
                   race={raceForGoal}
                   goal={goal}
                   athleteRaceId={athleteRaceId}
                   raceDate={raceDate}
+                  planTitleForSave={planTitleForSave}
                 />
               ) : null}
 
@@ -591,18 +670,22 @@ export function RacePaceHubTabs({
                   athleteRaceId={athleteRaceId}
                   raceDate={raceDate}
                   courseIntelligenceUrl={courseIntelligenceUrl}
+                  planTitleForSave={planTitleForSave}
                 />
               ) : null}
 
               {planApproach === "custom" && customLane === "own" ? (
                 <RacePaceTargetsSection
                   embedded
+                  planTitle={planTitle}
+                  onPlanTitleChange={setPlanTitle}
+                  planTitlePlaceholder={suggestedPlanTitle}
                   racePlanContext={{
                     athleteRaceId,
                     raceDate,
-                    title: raceForGoal.name?.trim() || "Race plan",
+                    title: planTitleForSave,
                   }}
-                  raceTitle={raceForGoal.name?.trim() || "Race plan"}
+                  raceTitle={raceDisplayName}
                 />
               ) : null}
           </div>

@@ -1,5 +1,10 @@
 import { parsePaceToSecondsPerMile } from "@/lib/workout-generator/pace-calculator";
 import { parseCsvRow } from "@/lib/training/parse-plan-week-csv-shared";
+import {
+  imprintRacePlanBlock,
+  parseBandHalfWidthFromCsv,
+  targetPaceMidpointFromBand,
+} from "@/lib/races/race-plan-pace-imprint";
 import { RacePlanParseError, type RacePlanBlock } from "@/lib/races/race-plan-types";
 
 function nonEmptyLines(text: string): string[] {
@@ -65,14 +70,16 @@ function blockFromCsvRow(
   let mileStartIdx = 0;
   let mileEndIdx = 1;
   let targetPaceIdx = 2;
-  let paceMinIdx = 3;
-  let paceMaxIdx = 4;
-  let focusIdx = 5;
+  let offsetIdx = 3;
+  let paceMinIdx = -1;
+  let paceMaxIdx = -1;
+  let focusIdx = 4;
 
   if (headers) {
     mileStartIdx = colIndex(headers, "mile_start");
     mileEndIdx = colIndex(headers, "mile_end");
     targetPaceIdx = colIndex(headers, "target_pace");
+    offsetIdx = colIndex(headers, "offset", "band_offset");
     paceMinIdx = colIndex(headers, "pace_min");
     paceMaxIdx = colIndex(headers, "pace_max");
     focusIdx = colIndex(headers, "focus", "cue", "instruction");
@@ -85,34 +92,54 @@ function blockFromCsvRow(
     return null;
   }
 
-  let paceLow = cellAt(cells, paceMinIdx);
-  let paceHigh = cellAt(cells, paceMaxIdx);
-  const targetPace = cellAt(cells, targetPaceIdx);
+  const targetPaceRaw = cellAt(cells, targetPaceIdx);
+  const offsetRaw = offsetIdx >= 0 ? cellAt(cells, offsetIdx) : "";
+  const paceMinRaw = paceMinIdx >= 0 ? cellAt(cells, paceMinIdx) : "";
+  const paceMaxRaw = paceMaxIdx >= 0 ? cellAt(cells, paceMaxIdx) : "";
 
-  if (!paceLooksValid(paceLow) && !paceLooksValid(paceHigh)) {
-    if (paceLooksValid(targetPace)) {
-      paceLow = targetPace;
-      paceHigh = targetPace;
-    } else {
-      return null;
-    }
+  const explicitMin = paceLooksValid(paceMinRaw);
+  const explicitMax = paceLooksValid(paceMaxRaw);
+  const hasExplicitBand = explicitMin || explicitMax;
+
+  let paceLow = explicitMin ? paceMinRaw : "";
+  let paceHigh = explicitMax ? paceMaxRaw : "";
+  if (hasExplicitBand) {
+    if (!explicitMin && explicitMax) paceLow = paceMaxRaw;
+    if (!explicitMax && explicitMin) paceHigh = paceMinRaw;
+  }
+
+  let targetPace = targetPaceRaw;
+  let paceBandHalfWidthSecPerMile = parseBandHalfWidthFromCsv(offsetRaw);
+
+  if (hasExplicitBand) {
+    const mid = targetPaceMidpointFromBand(paceLow, paceHigh);
+    if (mid && !paceLooksValid(targetPace)) targetPace = mid;
+  } else if (paceLooksValid(targetPace)) {
+    /* imprint fills low/high below */
   } else {
-    if (!paceLooksValid(paceLow) && paceLooksValid(paceHigh)) paceLow = paceHigh;
-    if (!paceLooksValid(paceHigh) && paceLooksValid(paceLow)) paceHigh = paceLow;
+    return null;
   }
 
   const focus = cellAt(cells, focusIdx);
   const cue = focus || `Block ${blockIndex + 1}`;
 
-  return {
+  let block: RacePlanBlock = {
     mileStart,
     mileEnd,
     paceLow,
     paceHigh,
+    targetPace: paceLooksValid(targetPace) ? targetPace.trim() : undefined,
+    paceBandHalfWidthSecPerMile: hasExplicitBand ? undefined : paceBandHalfWidthSecPerMile,
     effort: "",
     instruction: focus,
     cue,
   };
+
+  if (!hasExplicitBand && block.targetPace) {
+    block = imprintRacePlanBlock(block);
+  }
+
+  return block;
 }
 
 export function parseBlocksFromMileCsv(sourceText: string): RacePlanBlock[] {
@@ -143,7 +170,7 @@ export function parseRacePlanFromMileCsv(sourceText: string): {
   const blocks = parseBlocksFromMileCsv(sourceText);
   if (blocks.length === 0) {
     throw new RacePlanParseError(
-      "Could not parse mile CSV. Use columns mile_start, mile_end, pace_min, pace_max (or target_pace), and optional focus."
+      "Could not parse mile CSV. Use mile_start, mile_end, target_pace, optional offset (±sec/mi band, default 5), and focus."
     );
   }
   return { goal: "", primaryRule: "", blocks };
@@ -151,8 +178,8 @@ export function parseRacePlanFromMileCsv(sourceText: string): {
 
 /** Downloadable CSV template — one row per mile block. */
 export function racePlanMileCsvTemplate(): string {
-  return `mile_start,mile_end,target_pace,pace_min,pace_max,focus
-0,1,6:58,6:53,7:03,"Clear congestion, establish rhythm"
-1,2,7:07,7:02,7:12,"Rosslyn ascent"
+  return `mile_start,mile_end,target_pace,offset,focus
+0,1,6:58,5,"Clear congestion, establish rhythm"
+1,2,7:07,5,"Rosslyn ascent"
 `;
 }

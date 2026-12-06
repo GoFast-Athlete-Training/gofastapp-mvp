@@ -193,7 +193,8 @@ export function RacePlanOwnIntake({
             Download template
           </button>
           <p className="text-xs text-gray-600">
-            Columns: mile_start, mile_end, pace_min, pace_max, focus (optional target_pace).
+            Columns: mile_start, mile_end, target_pace, offset (±sec/mi band on watch; default 5), focus.
+            Target pace is saved on your plan; Garmin gets the pace band only.
           </p>
           <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-gray-300 p-6 text-sm text-gray-600 hover:border-violet-400">
             <Upload className="h-6 w-6 text-violet-700" />
