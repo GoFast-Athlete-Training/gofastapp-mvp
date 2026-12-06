@@ -1,8 +1,11 @@
-import type { RunInstanceSummary } from "@/lib/runmanage/run-instance-summary";
-
 export type InstanceStaffState = "no_built" | "built" | "submitted" | "live";
 
-export function instanceStaffState(instance: RunInstanceSummary): InstanceStaffState {
+export type InstanceStaffStateInput = {
+  published: boolean;
+  workflowStatus?: string | null;
+};
+
+export function instanceStaffState(instance: InstanceStaffStateInput): InstanceStaffState {
   if (instance.published) return "live";
   if (instance.workflowStatus === "SUBMITTED") return "submitted";
   return "built";
