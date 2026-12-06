@@ -7,6 +7,7 @@ import { GOFAST_COMPANY_ID } from '@/lib/goFastCompanyConfig';
 import { publishProductEvent } from '@/lib/publish-product-event';
 import {
   emailContactability,
+  isApplePrivateRelayEmail,
   isExternallyContactableEmail,
 } from '@/lib/athlete-contact-email';
 import { touchAthleteLastSeenIfStale } from '@/lib/touch-athlete-last-seen';
@@ -172,7 +173,7 @@ export async function POST(request: Request) {
     // Check if athlete already exists to preserve user-edited profile data
     const existingByFirebase = await prisma.athlete.findUnique({
       where: { firebaseId },
-      select: { id: true, firstName: true, lastName: true },
+      select: { id: true, firstName: true, lastName: true, email: true },
     });
 
     let existingAthlete = existingByFirebase;
@@ -181,7 +182,7 @@ export async function POST(request: Request) {
     if (email) {
       const seeded = await prisma.athlete.findUnique({
         where: { email },
-        select: { id: true, firebaseId: true, firstName: true, lastName: true },
+        select: { id: true, firebaseId: true, firstName: true, lastName: true, email: true },
       });
       if (seeded) {
         if (seeded.firebaseId && seeded.firebaseId !== firebaseId) {
@@ -207,10 +208,16 @@ export async function POST(request: Request) {
       companyId: company.id,
     };
 
-    // Sync Firebase data - only include fields that are defined
+    // Sync Firebase data - only include fields that are defined.
+    // Never overwrite a real contact email with Apple Hide My Email relay.
     if (email !== undefined) {
-      updateData.email = email || undefined;
       createData.email = email || undefined;
+      const existingEmail = existingAthlete?.email ?? null;
+      const keepExistingContact =
+        isExternallyContactableEmail(existingEmail) && isApplePrivateRelayEmail(email);
+      if (!keepExistingContact) {
+        updateData.email = email || undefined;
+      }
     }
     
     // IDEMPOTENT name handling: Only use displayName if athlete name is empty
