@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import api from "@/lib/api";
 import type { RaceForGoal, InlineGoalRow } from "@/components/races/InlineGoalForm";
