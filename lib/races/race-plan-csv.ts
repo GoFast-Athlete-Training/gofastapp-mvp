@@ -148,3 +148,11 @@ export function parseRacePlanFromMileCsv(sourceText: string): {
   }
   return { goal: "", primaryRule: "", blocks };
 }
+
+/** Downloadable CSV template — one row per mile block. */
+export function racePlanMileCsvTemplate(): string {
+  return `mile_start,mile_end,target_pace,pace_min,pace_max,focus
+0,1,6:58,6:53,7:03,"Clear congestion, establish rhythm"
+1,2,7:07,7:02,7:12,"Rosslyn ascent"
+`;
+}

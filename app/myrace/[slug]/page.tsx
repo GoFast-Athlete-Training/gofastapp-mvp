@@ -20,6 +20,7 @@ import { RacePaceHubTabs } from "@/components/races/RacePaceHubTabs";
 import { MyRaceInfoPackets } from "@/components/races/MyRaceInfoPackets";
 import {
   getPublicCoursePageUrl,
+  getPublicRaceCourseUrl,
   getPublicRacePageUrl,
 } from "@/lib/public-race-url";
 import { resolveMyRacePlannerDistance } from "@/lib/races/myrace-planner-distance";
@@ -412,6 +413,8 @@ export default function MyRacePage() {
   const hasPlanForRace = Boolean(trainingPlanId);
   const hasSignup = Boolean(signup);
   const courseTipsUrl = getPublicCoursePageUrl(raceExtras?.courseSlug);
+  const courseIntelligenceUrl =
+    getPublicRaceCourseUrl(race.slug) ?? courseTipsUrl;
   const publicRaceUrl = getPublicRacePageUrl(race.slug);
   const hasCourseSection = Boolean(
     courseTipsUrl || raceExtras?.courseMapUrl || race.registrationUrl || publicRaceUrl
@@ -609,6 +612,7 @@ export default function MyRacePage() {
                     raceForGoal.raceDate?.slice(0, 10) ??
                     new Date().toISOString().slice(0, 10)
                   }
+                  courseIntelligenceUrl={courseIntelligenceUrl}
                   onGoalSaved={(g) => {
                     setGoal(g);
                     setSignup((prev) =>

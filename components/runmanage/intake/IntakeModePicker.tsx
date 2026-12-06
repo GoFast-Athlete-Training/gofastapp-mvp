@@ -15,6 +15,8 @@ type Props = {
   onChange: (mode: IntakeMode) => void;
   className?: string;
   descriptions?: Partial<Record<IntakeMode, string>>;
+  /** Override card/chip labels (e.g. paste → "Paste in"). */
+  labels?: Partial<Record<IntakeMode, string>>;
   /** Subset of modes to show (default: manual, paste, csv). */
   modes?: IntakeMode[];
 };
@@ -27,14 +29,20 @@ const DEFAULT_DESCRIPTIONS: Record<IntakeMode, string> = {
 
 const MODES: IntakeMode[] = ["manual", "paste", "csv"];
 
-function modeMeta(mode: IntakeMode, descriptions: Partial<Record<IntakeMode, string>>): ModeMeta {
+function modeMeta(
+  mode: IntakeMode,
+  descriptions: Partial<Record<IntakeMode, string>>,
+  labels: Partial<Record<IntakeMode, string>>
+): ModeMeta {
   const byMode: Record<IntakeMode, Omit<ModeMeta, "description">> = {
     manual: { label: "Manual", icon: PenLine },
     paste: { label: "AI parse", icon: Sparkles },
     csv: { label: "CSV upload", icon: FileUp },
   };
+  const base = byMode[mode];
   return {
-    ...byMode[mode],
+    ...base,
+    label: labels[mode] ?? base.label,
     description: descriptions[mode] ?? DEFAULT_DESCRIPTIONS[mode],
   };
 }
@@ -44,13 +52,14 @@ export default function IntakeModePicker({
   onChange,
   className = "",
   descriptions = {},
+  labels = {},
   modes = MODES,
 }: Props) {
   if (mode === null) {
     return (
       <div className={`grid gap-3 sm:grid-cols-3 ${className}`}>
         {modes.map((id) => {
-          const { label, icon: Icon, description } = modeMeta(id, descriptions);
+          const { label, icon: Icon, description } = modeMeta(id, descriptions, labels);
           return (
             <button
               key={id}
@@ -73,7 +82,7 @@ export default function IntakeModePicker({
   return (
     <div className={`flex flex-wrap gap-2 ${className}`}>
       {modes.map((id) => {
-        const { label, icon: Icon } = modeMeta(id, descriptions);
+        const { label, icon: Icon } = modeMeta(id, descriptions, labels);
         const active = mode === id;
         return (
           <button

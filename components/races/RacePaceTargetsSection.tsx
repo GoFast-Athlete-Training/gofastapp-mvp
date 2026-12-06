@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import api from "@/lib/api";
 import { LocalStorageAPI } from "@/lib/localstorage";
@@ -15,6 +15,8 @@ import {
   type RacePlanBlock,
   type RacePlanDocument,
 } from "@/lib/races/race-plan-types";
+import { RacePlanOwnIntake } from "@/components/races/RacePlanOwnIntake";
+import type { IntakeMode } from "@/components/runmanage/intake/IntakeModePicker";
 
 type RacePlanContext = {
   athleteRaceId: string;
@@ -136,9 +138,7 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
   const [garminPushedAt, setGarminPushedAt] = useState<string | null>(null);
   const [loadingState, setLoadingState] = useState(false);
 
-  const [sourceText, setSourceText] = useState("");
-  const [deriveError, setDeriveError] = useState<string | null>(null);
-  const [deriving, setDeriving] = useState(false);
+  const [intakeMode, setIntakeMode] = useState<IntakeMode | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -252,19 +252,9 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
     });
   }, [editingIndex, editingPaceLowMin, editingPaceLowSec, editingPaceHighMin, editingPaceHighSec]);
 
-  const handleDerive = async () => {
-    const text = sourceText.trim();
-    if (!text) {
-      setDeriveError("Paste your race plan first.");
-      return;
-    }
-    setDeriveError(null);
-    setDeriving(true);
-    try {
-      const { data } = await api.post<{ planJson: RacePlanDocument }>("races/race-plan/parse", {
-        sourceText: text,
-      });
-      setPlan(data.planJson);
+  const applyImportedPlan = useCallback(
+    (planJson: RacePlanDocument) => {
+      setPlan(planJson);
       setRacePlanId(null);
       setWorkoutTitle(defaultPlanTitle);
       setGarminPushedAt(null);
@@ -272,13 +262,20 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
       setSaveError(null);
       setGarminMessage(null);
       setGarminError(null);
-    } catch (err: unknown) {
-      const ax = err as { response?: { data?: { error?: string } } };
-      setDeriveError(ax.response?.data?.error ?? "Could not parse race plan.");
-    } finally {
-      setDeriving(false);
-    }
-  };
+    },
+    [defaultPlanTitle]
+  );
+
+  const handleStartOver = useCallback(() => {
+    setPlan({ ...EMPTY_RACE_PLAN });
+    setIntakeMode(null);
+    setEditingIndex(null);
+    setWorkoutTitle(defaultPlanTitle);
+    setRacePlanId(null);
+    setGarminPushedAt(null);
+    setSaveMessage(null);
+    setSaveError(null);
+  }, [defaultPlanTitle]);
 
   const persistRacePlan = async (): Promise<string | null> => {
     const title = workoutTitle.trim() || defaultPlanTitle;
@@ -358,44 +355,25 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
       {embedded ? null : (
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wide text-violet-900">
-            Create Race Pace Targets
+            Race pace targets
           </h3>
           <p className="mt-1 text-sm text-gray-600">
-            Paste a coach BLOCK plan or mile CSV (mile_start, mile_end, pace_min, pace_max, focus).
-            Each row or block becomes a Garmin work step on race day.
+            Each block becomes a Garmin work step on race day.
           </p>
         </div>
       )}
 
       {!hasBlocks ? (
-        <div className="rounded-lg border border-gray-200 bg-white/80 p-4">
-          <h4 className="text-sm font-semibold text-gray-900 mb-2">Paste race plan</h4>
-          <p className="mb-2 text-xs text-gray-600">
-            CSV: mile_start,mile_end,target_pace,pace_min,pace_max,focus — or BLOCK headers with Target
-            Pace lines.
-          </p>
-          <textarea
-            value={sourceText}
-            onChange={(e) => setSourceText(e.target.value)}
-            rows={8}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-violet-500 font-mono"
-            placeholder={
-              "mile_start,mile_end,pace_min,pace_max,focus\n0,1,6:53,7:03,\"Opening mile\"\n\n— or —\n\nBLOCK 1 — Miles 0.0 to 3.0\nTarget Pace: 7:03-7:07/mi"
-            }
-          />
-          {deriveError ? <p className="mt-1 text-sm text-red-600">{deriveError}</p> : null}
-          <button
-            type="button"
-            onClick={() => void handleDerive()}
-            disabled={deriving}
-            className="mt-2 inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
-          >
-            <FileText className="w-4 h-4" />
-            {deriving ? "Parsing…" : "Parse race plan"}
-          </button>
-        </div>
+        <RacePlanOwnIntake
+          intakeMode={intakeMode}
+          onIntakeModeChange={setIntakeMode}
+          onPlanLoaded={applyImportedPlan}
+          onStartManual={() => setIntakeMode("manual")}
+        />
       ) : null}
 
+      {hasBlocks || intakeMode === "manual" ? (
+        <>
       {plan.goal ? (
         <div className="rounded-lg border border-violet-100 bg-violet-50/40 px-4 py-3">
           <p className="text-xs font-semibold uppercase text-violet-800">Goal</p>
@@ -570,36 +548,33 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
         </div>
       ) : null}
 
-      <button
-        type="button"
-        onClick={() => {
-          const prevEnd = plan.blocks.length ? plan.blocks[plan.blocks.length - 1]!.mileEnd : 0;
-          setPlan((prev) => ({
-            ...prev,
-            blocks: [...prev.blocks, newBlock(prev.blocks.length, prevEnd)],
-          }));
-          setEditingIndex(plan.blocks.length);
-        }}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-violet-300 px-3 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-50"
-      >
-        <Plus className="w-4 h-4" />
-        Add block
-      </button>
+      {intakeMode === "manual" || hasBlocks ? (
+        <button
+          type="button"
+          onClick={() => {
+            const prevEnd = plan.blocks.length ? plan.blocks[plan.blocks.length - 1]!.mileEnd : 0;
+            setPlan((prev) => ({
+              ...prev,
+              blocks: [...prev.blocks, newBlock(prev.blocks.length, prevEnd)],
+            }));
+            setEditingIndex(plan.blocks.length);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-violet-300 px-3 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-50"
+        >
+          <Plus className="w-4 h-4" />
+          Add block
+        </button>
+      ) : null}
+        </>
+      ) : null}
 
       {hasBlocks ? (
         <button
           type="button"
-          onClick={() => {
-            setPlan({ ...EMPTY_RACE_PLAN });
-            setEditingIndex(null);
-            setSourceText("");
-            setWorkoutTitle(defaultPlanTitle);
-            setRacePlanId(null);
-            setGarminPushedAt(null);
-          }}
+          onClick={handleStartOver}
           className="text-sm text-gray-600 hover:text-gray-900 underline underline-offset-2"
         >
-          Clear and paste again
+          Start over
         </button>
       ) : null}
 
@@ -608,7 +583,6 @@ export function RacePaceTargetsSection({ racePlanContext, raceTitle, embedded }:
           <div>
             <p className="text-sm font-semibold text-gray-900">Save and send</p>
             <p className="mt-1 text-xs text-gray-600">
-              <strong>Parse</strong> only loads a preview in this browser.{" "}
               <strong>Save race plan</strong> stores it on your {raceTitle} signup so it reloads
               next time. <strong>Send to Garmin</strong> saves the latest blocks and creates watch
               workout steps (connect Garmin in Settings if the button is disabled).
