@@ -170,7 +170,8 @@ export default function PlanWeekViewer({
             const selected = w.dateKey === selectedDateKey;
             const status = deriveSessionStatus({
               dateKey: w.dateKey,
-              garminDetailActivityId: w.garminDetailActivityId,
+              actualDistanceMeters: w.actualDistanceMeters,
+              actualDurationSeconds: w.actualDurationSeconds,
               skippedAt: w.skippedAt,
               workoutType: w.workoutType,
               title: w.title,

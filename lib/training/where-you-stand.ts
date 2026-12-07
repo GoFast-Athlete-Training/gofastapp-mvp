@@ -59,6 +59,29 @@ export type WhereYouStandSnapshot = {
   predicted: WhereYouStandPredictedRow | null;
 };
 
+function paceRowHasProposal(row: WhereYouStandPaceRow): boolean {
+  return row.proposedPace != null && row.proposedPace !== row.currentPace;
+}
+
+/** True when this week suggests updating saved anchors (5K, threshold, or long-run durability). */
+export function hasWhereYouStandProposal(stand: WhereYouStandSnapshot): boolean {
+  if (paceRowHasProposal(stand.fiveK) || paceRowHasProposal(stand.threshold)) {
+    return true;
+  }
+  const d = stand.durability;
+  if (d.proposedMiles == null) return false;
+  if (d.currentMiles == null) return true;
+  if (d.proposedMiles !== d.currentMiles) return true;
+  if (
+    d.proposedPaceSecPerMile != null &&
+    d.currentPaceSecPerMile != null &&
+    d.proposedPaceSecPerMile !== d.currentPaceSecPerMile
+  ) {
+    return true;
+  }
+  return false;
+}
+
 type WeekWorkoutRow = {
   id: string;
   title: string;

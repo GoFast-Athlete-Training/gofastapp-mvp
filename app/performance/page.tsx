@@ -16,6 +16,7 @@ import {
 import type { PerformanceSummary } from "@/lib/training/performance-summary";
 import { RacePlanCloseOutCard } from "@/components/training/RacePlanCloseOutCard";
 import type { WeekPerformanceSnapshot } from "@/lib/training/week-performance-types";
+import { hasWhereYouStandProposal } from "@/lib/training/where-you-stand";
 import type { WhereYouStandSnapshot } from "@/lib/training/where-you-stand";
 
 type PerformanceSummaryResponse = {
@@ -27,7 +28,22 @@ type PerformanceSummaryResponse = {
   whereYouStand: WhereYouStandSnapshot | null;
   currentFiveKPace: string | null;
   inRaceCloseOut?: boolean;
+  pendingWeeklyRecap?: boolean;
 };
+
+function showWeekPerformanceSummary(summary: PerformanceSummaryResponse): boolean {
+  if (summary.inRaceCloseOut) return false;
+  const wp = summary.weekPerformance;
+  if (wp && wp.sessionsPlanned > 0) return true;
+  return (summary.weekDays?.length ?? 0) > 0;
+}
+
+function showPaceConfirmBanner(summary: PerformanceSummaryResponse): boolean {
+  if (summary.inRaceCloseOut) return false;
+  if (summary.pendingWeeklyRecap) return true;
+  if (summary.whereYouStand && hasWhereYouStandProposal(summary.whereYouStand)) return true;
+  return false;
+}
 
 function PerformancePageContent() {
   const router = useRouter();
@@ -53,13 +69,17 @@ function PerformancePageContent() {
     }
   }, []);
 
+  const scrollToStand = useCallback(() => {
+    whereYouStandRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
   useEffect(() => {
     if (!weeklyReview || loading) return;
     const t = window.setTimeout(() => {
-      whereYouStandRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToStand();
     }, 200);
     return () => window.clearTimeout(t);
-  }, [weeklyReview, loading, summary]);
+  }, [weeklyReview, loading, summary, scrollToStand]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -73,6 +93,9 @@ function PerformancePageContent() {
     return () => unsub();
   }, [load, router]);
 
+  const paceBanner =
+    summary && !loading ? showPaceConfirmBanner(summary) : false;
+
   return (
     <AthleteAppShell>
       <div className="max-w-4xl mx-auto px-4 py-8">
@@ -82,7 +105,21 @@ function PerformancePageContent() {
             Your current training week, plan sessions, and fitness anchors — confirm or edit
             your numbers.
           </p>
-          {weeklyReview ? (
+          {paceBanner ? (
+            <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2.5 text-sm text-emerald-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <p>
+                Confirm your paces so we build next week&apos;s training correctly — especially
+                your 5K anchor.
+              </p>
+              <button
+                type="button"
+                onClick={scrollToStand}
+                className="shrink-0 text-sm font-semibold text-emerald-800 hover:text-emerald-950 underline"
+              >
+                Review anchors
+              </button>
+            </div>
+          ) : weeklyReview ? (
             <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm text-emerald-950">
               Confirm your paces so we build next week&apos;s training correctly — especially your
               5K anchor.
@@ -90,7 +127,7 @@ function PerformancePageContent() {
           ) : null}
         </div>
 
-        {loading && !authReady ? (
+        {!authReady || loading ? (
           <p className="text-gray-500">Loading…</p>
         ) : error ? (
           <p className="text-red-600">{error}</p>
@@ -104,11 +141,24 @@ function PerformancePageContent() {
               />
             ) : null}
 
-            {!summary?.inRaceCloseOut &&
-            summary?.weekPerformance &&
-            summary.weekPerformance.sessionsPlanned > 0 ? (
+            {summary && showWeekPerformanceSummary(summary) ? (
               <PerformanceWeekSummary
-                weekPerformance={summary.weekPerformance}
+                weekPerformance={
+                  summary.weekPerformance ?? {
+                    sessionsCompleted: 0,
+                    sessionsPlanned: summary.weekDays.length,
+                    sessionsMissed: 0,
+                    sessionsSkipped: 0,
+                    structuredSessionsPlanned: 0,
+                    structuredSessionsCompleted: 0,
+                    plannedMetersTotal: 0,
+                    actualMetersMatched: 0,
+                    weeklyMileageCompletionPct: null,
+                    longRunCompleted: false,
+                    longRunCompletionRatio: null,
+                    structuredPaceAvgDeltaSecPerMile: null,
+                  }
+                }
                 planName={summary.planName}
                 weekNumber={summary.weekNumber}
               />

@@ -12,6 +12,7 @@ const METERS_PER_MILE = 1609.34;
 
 export type StaffWorkoutExecutionSummary = {
   workoutId: string;
+  plannedWorkoutId: string | null;
   title: string;
   workoutType: string;
   planDay: string | null;
@@ -38,6 +39,7 @@ export function toStaffWorkoutExecutionSummary(
 ): StaffWorkoutExecutionSummary {
   return {
     workoutId: workout.id,
+    plannedWorkoutId: workout.plannedWorkoutId ?? null,
     title: workout.title,
     workoutType: String(workout.workoutType),
     planDay,

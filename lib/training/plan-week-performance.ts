@@ -80,7 +80,8 @@ export async function loadPlanWeekPerformance(params: {
     .map((c) => {
       const status = deriveSessionStatus({
         dateKey: c.dateKey,
-        garminDetailActivityId: c.garminDetailActivityId,
+        actualDistanceMeters: c.actualDistanceMeters,
+        actualDurationSeconds: c.actualDurationSeconds,
         skippedAt: c.skippedAt,
         workoutType: c.workoutType,
         title: c.title,

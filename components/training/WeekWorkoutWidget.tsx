@@ -148,7 +148,8 @@ export default function WeekWorkoutWidget({
           ? ("rest" as const)
           : deriveSessionStatus({
               dateKey,
-              garminDetailActivityId: planDay!.garminDetailActivityId,
+              actualDistanceMeters: planDay!.actualDistanceMeters,
+              actualDurationSeconds: planDay!.actualDurationSeconds,
               skippedAt: planDay!.skippedAt,
               workoutType: planDay!.workoutType,
               title: planDay!.title,

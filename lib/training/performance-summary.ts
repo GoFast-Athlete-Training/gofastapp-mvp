@@ -22,6 +22,7 @@ import { resolvePlanTerminalRaceDisplay } from "@/lib/training/plan-race-snapsho
 import { goalAthleteRaceSelect } from "@/lib/goal-race-display";
 import { ensureRetiredActivePlansForPastRaces } from "@/lib/training/plan-lifecycle";
 import { isInRaceCloseOutWindow } from "@/lib/training/race-plan-closeout";
+import { WEEKLY_RECAP_PREFIX } from "@/lib/training/weekly-pace-service";
 
 export type { PerformanceWeekDay } from "@/lib/training/plan-week-performance";
 
@@ -36,6 +37,8 @@ export type PerformanceSummary = {
   currentFiveKPace: string | null;
   /** Active plan is in post-race close-out — skip current-week missed rollup. */
   inRaceCloseOut: boolean;
+  /** Unread end-of-week recap notification for the current plan week. */
+  pendingWeeklyRecap: boolean;
 };
 
 export async function loadPerformanceSummary(
@@ -76,6 +79,7 @@ export async function loadPerformanceSummary(
   let weekDays: PerformanceWeekDay[] = [];
   let whereYouStand: WhereYouStandSnapshot | null = null;
   let inRaceCloseOut = false;
+  let pendingWeeklyRecap = false;
 
   if (activePlan) {
     const terminal = resolvePlanTerminalRaceDisplay(activePlan);
@@ -126,6 +130,18 @@ export async function loadPerformanceSummary(
     weekPerformance = weekBundle.weekPerformance;
     whereYouStand = stand;
     weekDays = weekBundle.weekDays;
+
+    const recapRow = await prisma.pace_adjustment_log.findFirst({
+      where: {
+        athleteId,
+        planId: activePlan.id,
+        weekNumber,
+        seenAt: null,
+        summaryMessage: { startsWith: WEEKLY_RECAP_PREFIX },
+      },
+      select: { id: true },
+    });
+    pendingWeeklyRecap = recapRow != null;
     }
   }
 
@@ -138,5 +154,6 @@ export async function loadPerformanceSummary(
     whereYouStand,
     currentFiveKPace: athlete?.fiveKPace ?? null,
     inRaceCloseOut,
+    pendingWeeklyRecap,
   };
 }

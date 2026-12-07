@@ -99,13 +99,14 @@ export async function GET(request: NextRequest, { params }: Params) {
       raceDistanceMiles,
     });
 
+    /** Hub parity: same top-level keys as GET /api/training/plan/week */
     return NextResponse.json({
-      success: true,
       weekNumber,
+      days: bundle.days,
+      weekPerformance: bundle.weekPerformance,
+      success: true,
       currentWeekNumber,
       effectiveWeeks,
-      weekPerformance: bundle.weekPerformance,
-      days: bundle.days,
       weekDays: bundle.weekDays,
     });
   } catch (e: unknown) {
