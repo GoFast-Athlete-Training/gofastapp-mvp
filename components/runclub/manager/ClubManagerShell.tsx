@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Megaphone,
   PartyPopper,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import TopNav from '@/components/shared/TopNav';
@@ -25,7 +26,8 @@ export type ClubManagerNavSection =
   | 'content'
   | 'runs'
   | 'events'
-  | 'announcements';
+  | 'announcements'
+  | 'activations';
 
 interface ClubManagerShellProps {
   clubName: string;
@@ -45,6 +47,12 @@ const NAV_ITEMS: {
   { id: 'content', label: 'Club profile', href: (s) => clubManagerClubPath(s, 'content'), icon: Building2 },
   { id: 'runs', label: 'Runs', href: (s) => clubManagerClubPath(s, 'runs'), icon: Calendar },
   { id: 'events', label: 'Events', href: (s) => clubManagerClubPath(s, 'events'), icon: PartyPopper },
+  {
+    id: 'activations',
+    label: 'Activations',
+    href: (s) => clubManagerClubPath(s, 'activations'),
+    icon: Sparkles,
+  },
   {
     id: 'announcements',
     label: 'Announcements',

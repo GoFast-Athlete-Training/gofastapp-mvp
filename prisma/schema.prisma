@@ -1643,6 +1643,7 @@ model run_clubs {
   run_club_events       run_club_events[]
   run_club_messages     run_club_messages[]
   city_run_club_associations city_run_club_associations[]
+  club_activations           club_activations[]
 
   @@index([brandId])
   @@index([city])
@@ -1668,6 +1669,37 @@ model run_club_memberships {
   @@index([runClubId])
   @@index([athleteId])
   @@map("run_club_memberships")
+}
+
+enum ClubActivationOrigin {
+  CLAIMED
+  CREATED
+}
+
+/// Club-owned Activation Shell rows (claimed opportunity or created).
+model club_activations {
+  id            String               @id @default(cuid())
+  runClubId     String
+  athleteId     String
+  origin        ClubActivationOrigin
+  opportunityId String?
+  slug          String               @unique
+  name          String
+  description   String?              @db.Text
+  proposedDay   String?
+  city          String?
+  state         String?
+  regionSlug    String?
+  linkedClubs   Json                 @default("[]")
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  run_clubs run_clubs @relation(fields: [runClubId], references: [id], onDelete: Cascade)
+
+  @@unique([runClubId, opportunityId])
+  @@index([runClubId])
+  @@index([origin])
+  @@map("club_activations")
 }
 
 /// Product-scoped athlete distinctions (non-authorizing). e.g. CLUB_LEADER, AMBASSADOR.
