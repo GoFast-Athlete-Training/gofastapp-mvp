@@ -8,7 +8,7 @@ export function slugifyActivationName(name: string): string {
   return base || "activation";
 }
 
-export async function uniqueClubActivationSlug(
+export async function uniqueActivationSlug(
   base: string,
   isTaken: (slug: string) => Promise<boolean>,
 ): Promise<string> {
@@ -19,4 +19,11 @@ export async function uniqueClubActivationSlug(
     if (!(await isTaken(next))) return next;
   }
   return `${root}-${Date.now().toString(36)}`;
+}
+
+export async function uniqueClubActivationSlug(
+  base: string,
+  isTaken: (slug: string) => Promise<boolean>,
+): Promise<string> {
+  return uniqueActivationSlug(base, isTaken);
 }

@@ -1,0 +1,17 @@
+export const dynamic = "force-dynamic";
+
+import { serializeOpportunity } from "@/lib/activations/serialize";
+import { prisma } from "@/lib/prisma";
+import { NextResponse } from "next/server";
+
+export async function GET() {
+  const rows = await prisma.activation_opportunities.findMany({
+    where: { status: { not: "CANCELLED" } },
+    orderBy: [{ proposedDay: "asc" }, { name: "asc" }],
+    take: 100,
+  });
+  return NextResponse.json({
+    success: true,
+    opportunities: rows.map(serializeOpportunity),
+  });
+}

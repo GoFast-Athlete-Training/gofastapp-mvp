@@ -11,17 +11,18 @@ export function resolveBrandEngageUrl(): string {
   );
 }
 
-export function activationShareUrl(slug: string): string {
-  const content =
-    process.env.NEXT_PUBLIC_CONTENT_PUBLIC_URL?.replace(/\/$/, "") ||
-    process.env.GOFAST_CONTENT_PUBLIC_URL?.replace(/\/$/, "");
-  const path = `/activation/${encodeURIComponent(slug.trim())}`;
-  if (content) return `${content}${path}`;
-  return path;
+export { activationShareUrl } from "@/lib/activations/share-url";
+
+function resolveProdPublicUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+    process.env.GOFAST_APP_URL?.replace(/\/$/, "") ||
+    "https://pr.gofastcrushgoals.com"
+  );
 }
 
 export async function fetchPublicOpportunities(): Promise<PublicOpportunity[]> {
-  const res = await fetch(`${resolveBrandEngageUrl()}/api/public/activation-opportunities`, {
+  const res = await fetch(`${resolveProdPublicUrl()}/api/public/activation-opportunities`, {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
@@ -32,7 +33,7 @@ export async function fetchPublicOpportunities(): Promise<PublicOpportunity[]> {
 
 export async function fetchPublicOpportunityBySlug(slug: string): Promise<PublicOpportunity | null> {
   const res = await fetch(
-    `${resolveBrandEngageUrl()}/api/public/activations/${encodeURIComponent(slug.trim())}`,
+    `${resolveProdPublicUrl()}/api/public/activations/${encodeURIComponent(slug.trim())}`,
     { headers: { Accept: "application/json" }, cache: "no-store" },
   );
   if (!res.ok) return null;

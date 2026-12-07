@@ -1,8 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
-import { fetchPublicOpportunityBySlug } from "@/lib/activations/brand-engage";
 import { uniqueClubActivationSlug } from "@/lib/activations/activation-slug";
+import { activationSlugTaken } from "@/lib/activations/slug-available";
 import { serializeClubActivation } from "@/lib/activations/serialize";
 import { leaderAuthFailureResponse, requireRunClubLeader } from "@/lib/run-club-leader-auth";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +24,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     return NextResponse.json({ success: false, error: "opportunitySlug is required" }, { status: 400 });
   }
 
-  const opportunity = await fetchPublicOpportunityBySlug(opportunitySlug);
+  const opportunity = await prisma.activation_opportunities.findFirst({
+    where: { slug: opportunitySlug, status: { not: "CANCELLED" } },
+  });
   if (!opportunity) {
     return NextResponse.json({ success: false, error: "Opportunity not found" }, { status: 404 });
   }
@@ -46,10 +48,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       athleteId: auth.athlete.id,
       origin: "CLAIMED",
       opportunityId: opportunity.id,
-      slug: await uniqueClubActivationSlug(`${opportunity.slug}-${auth.club.slug ?? "club"}`, async (s) => {
-        const hit = await prisma.club_activations.findUnique({ where: { slug: s }, select: { id: true } });
-        return Boolean(hit);
-      }),
+      slug: await uniqueClubActivationSlug(
+        `${opportunity.slug}-${auth.club.slug ?? "club"}`,
+        activationSlugTaken,
+      ),
       name: opportunity.name,
       description: opportunity.description,
       proposedDay: opportunity.proposedDay,

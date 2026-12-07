@@ -1160,6 +1160,7 @@ model race_registry {
   race_announcements       race_announcements[]
   race_events              race_events[]
   city_runs_tagged         city_runs[]               @relation("CityRunRaceRegistry")
+  activation_opportunities activation_opportunities[]
   course_segments          race_registry_course_segments[]
   race_triggers            race_triggers?
 
@@ -1676,6 +1677,73 @@ enum ClubActivationOrigin {
   CREATED
 }
 
+enum BrandActivationOrigin {
+  CLAIMED
+  CREATED
+}
+
+/// Global Activation Shell catalog. Staff imprint from Sponsor Manage → Prod.
+model activation_opportunities {
+  id                  String   @id @default(cuid())
+  slug                String   @unique
+  gsmActivationId     String?  @unique
+  name                String
+  description         String   @db.Text
+  proposedDay         String?
+  city                String?
+  state               String?
+  regionSlug          String?
+  status              String   @default("PROPOSED")
+  snapRaceName        String?
+  coordinatorName     String?
+  estimatedRunMileage Float?
+  leadSponsorName     String?
+  raceRegistryId      String?
+  seededCityRunId     String?
+  seededAt            DateTime?
+  imprintedAt         DateTime @default(now())
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  race_registry race_registry? @relation(fields: [raceRegistryId], references: [id], onDelete: SetNull)
+  seeded_city_run city_runs?   @relation("ActivationSeededRun", fields: [seededCityRunId], references: [id], onDelete: SetNull)
+  brand_claims      brand_activations[]
+  club_claims       club_activations[]
+
+  @@index([proposedDay])
+  @@index([status])
+  @@index([raceRegistryId])
+  @@map("activation_opportunities")
+}
+
+/// Brand-owned Activation Shell rows (claimed opportunity or created). companyId = Brand Engage sponsor_companies.id.
+model brand_activations {
+  id                  String                @id @default(cuid())
+  companyId           String
+  brandUserId         String
+  origin              BrandActivationOrigin
+  opportunityId       String?
+  slug                String                @unique
+  name                String
+  description         String?               @db.Text
+  proposedDay         String?
+  city                String?
+  state               String?
+  regionSlug          String?
+  linkedClubs         Json                  @default("[]")
+  companyDisplayName  String?
+  companySlug         String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  opportunity activation_opportunities? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, opportunityId])
+  @@index([companyId])
+  @@index([origin])
+  @@map("brand_activations")
+}
+
 /// Club-owned Activation Shell rows (claimed opportunity or created).
 model club_activations {
   id            String               @id @default(cuid())
@@ -1694,11 +1762,13 @@ model club_activations {
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
-  run_clubs run_clubs @relation(fields: [runClubId], references: [id], onDelete: Cascade)
+  run_clubs     run_clubs              @relation(fields: [runClubId], references: [id], onDelete: Cascade)
+  opportunity   activation_opportunities? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
 
   @@unique([runClubId, opportunityId])
   @@index([runClubId])
   @@index([origin])
+  @@index([opportunityId])
   @@map("club_activations")
 }
 
@@ -2167,6 +2237,7 @@ model city_runs {
   planned_workouts    planned_workouts[]   @relation("CityRunPlannedRows")
   athlete_link_tree_links athlete_link_tree_links[]
   club_association    city_run_club_associations?
+  activation_seeded_from activation_opportunities[] @relation("ActivationSeededRun")
 
   @@index([athleteGeneratedId])
   @@index([citySlug])
