@@ -73,6 +73,20 @@ export default function AmbassadorWelcomePage() {
             </section>
 
             <section>
+              <h2 className="text-lg font-semibold text-gray-900 mb-2">Get paid via PayPal</h2>
+              <p className="text-gray-600 mb-3">
+                Add the email on your PayPal account (it can differ from your GoFast login). Required before GoFast can send ambassador payouts.
+              </p>
+              <Link
+                href="/settings/ambassador-payout-prep"
+                className="inline-flex items-center gap-2 text-sky-600 hover:text-sky-800 font-medium"
+              >
+                Set up PayPal
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </section>
+
+            <section>
               <h2 className="text-lg font-semibold text-gray-900 mb-2">Where to see your credits</h2>
               <p className="text-gray-600 mb-4">
                 In <strong>Settings → My payment credits</strong> you’ll see how many qualified runs you’ve done this period and the amount earned. When GoFast runs a payout, your balance resets and a new period starts.

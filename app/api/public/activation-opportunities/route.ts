@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
   const rows = await prisma.activation_opportunities.findMany({
-    where: { status: { not: "CANCELLED" } },
+    where: { phase: { in: ["OPPORTUNITY", "LIVE"] } },
     orderBy: [{ proposedDay: "asc" }, { name: "asc" }],
     take: 100,
   });

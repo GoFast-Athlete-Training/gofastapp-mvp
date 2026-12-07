@@ -4,6 +4,7 @@ import { generateId } from "@/lib/domain-runclub-leader";
 import { prisma } from "@/lib/prisma";
 
 const PUBLISH_STATUSES = new Set(["PUBLISHED", "CONFIRMED", "LIVE"]);
+const LIVE_PHASES = new Set(["LIVE", "COMPLETED"]);
 
 function citySlugFromOpportunity(row: activation_opportunities): string {
   const fromRegion = row.regionSlug?.trim();
@@ -17,7 +18,9 @@ function citySlugFromOpportunity(row: activation_opportunities): string {
 export async function seedCityRunFromOpportunity(
   opportunity: activation_opportunities,
 ): Promise<activation_opportunities> {
-  if (!PUBLISH_STATUSES.has(opportunity.status.toUpperCase())) {
+  const statusLive = PUBLISH_STATUSES.has(opportunity.status.toUpperCase());
+  const phaseLive = LIVE_PHASES.has(opportunity.phase);
+  if (!statusLive && !phaseLive) {
     return opportunity;
   }
   if (opportunity.seededCityRunId) {

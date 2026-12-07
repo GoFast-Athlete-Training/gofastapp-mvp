@@ -64,6 +64,9 @@ export async function GET(request: Request) {
         garmin_connected_at: true,
         garmin_last_sync_at: true,
         companyId: true,
+        role: true,
+        paypalEmail: true,
+        ambassadorPayoutPrepCompletedAt: true,
       },
     });
 

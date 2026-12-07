@@ -3,6 +3,7 @@ import {
   isApplePrivateRelayEmail,
   isExternallyContactableEmail,
 } from '@/lib/athlete-contact-email';
+import { deriveAmbassadorPayoutPrepStatus } from '@/lib/ambassador-payout-prep';
 
 type AthleteRow = {
   id: string;
@@ -26,6 +27,9 @@ type AthleteRow = {
   garmin_user_id: string | null;
   garmin_connected_at: Date | null;
   garmin_last_sync_at: Date | null;
+  role?: string | null;
+  paypalEmail?: string | null;
+  ambassadorPayoutPrepCompletedAt?: Date | null;
 };
 
 function hasPersonalInfoComplete(athlete: AthleteRow): boolean {
@@ -76,6 +80,13 @@ export function formatCompanyUser(athlete: AthleteRow) {
     daysSinceCreation: athlete.createdAt
       ? Math.floor((Date.now() - new Date(athlete.createdAt).getTime()) / (1000 * 60 * 60 * 24))
       : 0,
+    role: athlete.role ?? undefined,
+    paypalEmail: athlete.paypalEmail ?? null,
+    payoutPrepStatus: deriveAmbassadorPayoutPrepStatus({
+      paypalEmail: athlete.paypalEmail,
+      ambassadorPayoutPrepCompletedAt: athlete.ambassadorPayoutPrepCompletedAt ?? null,
+    }),
+    ambassadorPayoutPrepCompletedAt: athlete.ambassadorPayoutPrepCompletedAt?.toISOString() ?? null,
     garmin: {
       connected: !!(athlete.garmin_access_token && athlete.garmin_access_token.length > 0),
       userId: athlete.garmin_user_id || undefined,

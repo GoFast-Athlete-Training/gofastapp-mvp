@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 
-import { joinOpportunityForCompany } from "@/lib/activations/brand-catalog-handlers";
+import { claimOpportunityForBrand } from "@/lib/activations/claim-handlers";
 import {
   assertBrandBearerAuth,
   getForwardedBrandId,
@@ -8,6 +8,7 @@ import {
 } from "@/lib/sponsorship/brand-partnership-auth";
 import { NextRequest, NextResponse } from "next/server";
 
+/** Legacy path — forwards to claim-on-parent (no fork row). */
 export async function POST(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
   const authError = await assertBrandBearerAuth(request);
   if (authError) return authError;
@@ -19,14 +20,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
   }
 
   const { slug } = await context.params;
-  const companyDisplayName = request.headers.get("x-gofast-brand-company-name");
-  const companySlug = request.headers.get("x-gofast-brand-company-slug");
+  const displayName =
+    request.headers.get("x-gofast-brand-company-name")?.trim() || "Brand";
 
-  return joinOpportunityForCompany(
-    companyId,
-    brandUserId,
-    slug,
-    companySlug,
-    companyDisplayName,
-  );
+  return claimOpportunityForBrand(companyId, brandUserId, slug, displayName);
 }

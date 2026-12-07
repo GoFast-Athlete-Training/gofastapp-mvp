@@ -40,8 +40,11 @@ export async function fetchPublicOpportunityBySlug(slug: string): Promise<Public
   const json = (await res.json()) as {
     kind?: string;
     opportunity?: PublicOpportunity;
+    activation?: PublicOpportunity;
   };
-  if (json.kind === "opportunity" && json.opportunity) return json.opportunity;
+  if (json.kind === "activation" || json.kind === "opportunity") {
+    return json.activation ?? json.opportunity ?? null;
+  }
   return null;
 }
 

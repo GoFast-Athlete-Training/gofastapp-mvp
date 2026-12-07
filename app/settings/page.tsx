@@ -32,6 +32,7 @@ export default function SettingsPage() {
     periodStart: string | null;
     amountPerCreditCents: number;
   } | null>(null);
+  const [payoutPrepStatus, setPayoutPrepStatus] = useState<"MISSING" | "READY" | null>(null);
 
   const [gwmCreatorType, setGwmCreatorType] = useState<GoFastWithMeCreatorType | null>(null);
   const [gwmCoachSpecialty, setGwmCoachSpecialty] = useState<string | null>(null);
@@ -72,6 +73,11 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (athlete?.role !== 'AMBASSADOR') return;
+    api.get('/me/ambassador-payout-prep').then((res) => {
+      if (res.data?.success && res.data.ambassador) {
+        setPayoutPrepStatus(res.data.payoutPrepStatus ?? 'MISSING');
+      }
+    });
     api
       .get('/me/ambassador-credits')
       .then((res) => {
@@ -183,6 +189,22 @@ export default function SettingsPage() {
               ) : ambassadorCredits && !ambassadorCredits.ambassador ? null : (
                 <div className="text-gray-500 text-sm">Loading…</div>
               )}
+              <div className="mt-4 rounded-lg border border-gray-100 bg-gray-50 p-3">
+                <p className="text-sm font-medium text-gray-900">PayPal payouts</p>
+                {payoutPrepStatus === 'READY' ? (
+                  <p className="mt-1 text-sm text-emerald-700">PayPal ready for payouts</p>
+                ) : (
+                  <p className="mt-1 text-sm text-amber-800">
+                    Set up your PayPal email so GoFast can pay you.
+                  </p>
+                )}
+                <Link
+                  href="/settings/ambassador-payout-prep"
+                  className="mt-2 inline-block text-sm font-medium text-sky-600 hover:text-sky-800"
+                >
+                  {payoutPrepStatus === 'READY' ? 'Update PayPal email' : 'Set up PayPal →'}
+                </Link>
+              </div>
               <Link
                 href="/ambassador-welcome"
                 className="inline-block mt-3 text-sm text-sky-600 hover:text-sky-800"

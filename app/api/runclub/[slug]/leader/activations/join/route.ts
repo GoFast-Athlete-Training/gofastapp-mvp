@@ -1,12 +1,10 @@
 export const dynamic = "force-dynamic";
 
-import { NextResponse } from "next/server";
-import { uniqueClubActivationSlug } from "@/lib/activations/activation-slug";
-import { activationSlugTaken } from "@/lib/activations/slug-available";
-import { serializeClubActivation } from "@/lib/activations/serialize";
+import { claimOpportunityForClub } from "@/lib/activations/claim-handlers";
 import { leaderAuthFailureResponse, requireRunClubLeader } from "@/lib/run-club-leader-auth";
-import { prisma } from "@/lib/prisma";
+import { NextResponse } from "next/server";
 
+/** Legacy path — claim on shared Run Huddle activation row. */
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const auth = await requireRunClubLeader(request, { slug });
@@ -24,42 +22,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     return NextResponse.json({ success: false, error: "opportunitySlug is required" }, { status: 400 });
   }
 
-  const opportunity = await prisma.activation_opportunities.findFirst({
-    where: { slug: opportunitySlug, status: { not: "CANCELLED" } },
-  });
-  if (!opportunity) {
-    return NextResponse.json({ success: false, error: "Opportunity not found" }, { status: 404 });
-  }
-
-  const existing = await prisma.club_activations.findFirst({
-    where: { runClubId: auth.club.id, opportunityId: opportunity.id },
-  });
-  if (existing) {
-    return NextResponse.json({
-      success: true,
-      created: false,
-      activation: serializeClubActivation(existing),
-    });
-  }
-
-  const row = await prisma.club_activations.create({
-    data: {
-      runClubId: auth.club.id,
-      athleteId: auth.athlete.id,
-      origin: "CLAIMED",
-      opportunityId: opportunity.id,
-      slug: await uniqueClubActivationSlug(
-        `${opportunity.slug}-${auth.club.slug ?? "club"}`,
-        activationSlugTaken,
-      ),
-      name: opportunity.name,
-      description: opportunity.description,
-      proposedDay: opportunity.proposedDay,
-      city: opportunity.city,
-      state: opportunity.state,
-      regionSlug: opportunity.regionSlug,
-    },
-  });
-
-  return NextResponse.json({ success: true, created: true, activation: serializeClubActivation(row) });
+  return claimOpportunityForClub(
+    auth.club.id,
+    auth.club.name,
+    auth.athlete.id,
+    opportunitySlug,
+  );
 }

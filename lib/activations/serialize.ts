@@ -1,6 +1,13 @@
+import {
+  parseParticipatingBrands,
+  parseParticipatingClubs,
+  type BrandParticipantSnap,
+  type ClubParticipantSnap,
+} from "@/lib/activations/participation";
 import type {
   BrandActivationOrigin,
   ClubActivationOrigin,
+  RunHuddlePhase,
   activation_opportunities,
   brand_activations,
   club_activations,
@@ -18,16 +25,23 @@ export type OpportunityDto = {
   city: string | null;
   state: string | null;
   regionSlug: string | null;
+  phase: RunHuddlePhase;
   status: string;
   snapRaceName: string | null;
   coordinatorName: string | null;
+  coordinatorRunClubId: string | null;
   estimatedRunMileage: number | null;
   leadSponsorName: string | null;
+  leadSponsorBrandId: string | null;
+  participatingBrands: BrandParticipantSnap[];
+  participatingClubs: ClubParticipantSnap[];
+  linkedClubs: LinkedClubSnap[];
   gsmActivationId: string | null;
   raceRegistryId: string | null;
   seededCityRunId: string | null;
   seededAt: string | null;
   imprintedAt: string;
+  shareUrl: string;
 };
 
 export type BrandActivationDto = {
@@ -58,16 +72,23 @@ export function serializeOpportunity(row: activation_opportunities): Opportunity
     city: row.city,
     state: row.state,
     regionSlug: row.regionSlug,
+    phase: row.phase,
     status: row.status,
     snapRaceName: row.snapRaceName,
     coordinatorName: row.coordinatorName,
+    coordinatorRunClubId: row.coordinatorRunClubId,
     estimatedRunMileage: row.estimatedRunMileage,
     leadSponsorName: row.leadSponsorName,
+    leadSponsorBrandId: row.leadSponsorBrandId,
+    participatingBrands: parseParticipatingBrands(row.participatingBrands),
+    participatingClubs: parseParticipatingClubs(row.participatingClubs),
+    linkedClubs: parseLinkedClubs(row.linkedClubs),
     gsmActivationId: row.gsmActivationId,
     raceRegistryId: row.raceRegistryId,
     seededCityRunId: row.seededCityRunId,
     seededAt: row.seededAt?.toISOString() ?? null,
     imprintedAt: row.imprintedAt.toISOString(),
+    shareUrl: activationShareUrl(row.slug),
   };
 }
 
