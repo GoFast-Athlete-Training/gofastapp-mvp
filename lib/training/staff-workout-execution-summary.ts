@@ -2,7 +2,10 @@
  * Compact execution payload for staff coach view (read-only).
  */
 
-import type { WorkoutExecutionVerdict, WorkoutPerformanceAnalysis } from "./workout-performance-analysis";
+import type {
+  WorkoutExecutionVerdict,
+  WorkoutPerformanceAnalysis,
+} from "./workout-performance-analysis";
 import type { WorkoutWithAnalysis } from "./load-workout-analysis";
 
 const METERS_PER_MILE = 1609.34;
@@ -20,6 +23,7 @@ export type StaffWorkoutExecutionSummary = {
   activityName: string | null;
   executionHeadline: string | null;
   executionVerdict: WorkoutExecutionVerdict | null;
+  performanceAnalysis: WorkoutPerformanceAnalysis;
 };
 
 function milesFromMeters(m: number | null | undefined): number | null {
@@ -45,5 +49,6 @@ export function toStaffWorkoutExecutionSummary(
     activityName: workout.garmin_detail_activity?.activityName ?? null,
     executionHeadline: analysis.executionHeadline,
     executionVerdict: analysis.executionVerdict,
+    performanceAnalysis: analysis,
   };
 }
