@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
       planJson,
     });
 
-    return NextResponse.json({ racePlanId, plannedWorkoutId: racePlanId, workoutId: racePlanId });
+    return NextResponse.json({ racePlanId });
   } catch (e: unknown) {
     const msg =
       e instanceof RacePlanError || e instanceof RaceDayPlanError
