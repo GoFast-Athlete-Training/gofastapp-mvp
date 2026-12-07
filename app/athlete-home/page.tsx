@@ -230,6 +230,8 @@ function workoutTypeMeta(workoutType: string): { Icon: LucideIcon; label: string
       return { Icon: Timer, label: 'Intervals' };
     case 'LongRun':
       return { Icon: Mountain, label: 'Long run' };
+    case 'Race':
+      return { Icon: Trophy, label: 'Race day' };
     default:
       return { Icon: Footprints, label: 'Workout' };
   }
@@ -695,14 +697,6 @@ export default function AthleteHomePage() {
     );
   }
 
-  const goalDaysLeft =
-    primaryGoal?.targetByDate != null
-      ? Math.max(
-          0,
-          Math.ceil((new Date(primaryGoal.targetByDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-        )
-      : null;
-
   const goalRace = goalRaceFromGoal(primaryGoal);
 
   const primaryRaceRegistryId = goalRace?.id ?? null;
@@ -718,6 +712,9 @@ export default function AthleteHomePage() {
         : '';
 
   const goalRaceIsoStr = raceDateToIsoString(goalRace?.raceDate);
+  const goalDaysUntilSidebar = raceCalendarDaysFromTodayLocal(goalRaceIsoStr);
+  const goalDaysLeft =
+    goalDaysUntilSidebar != null ? Math.max(0, goalDaysUntilSidebar) : null;
   const goalPhase = getRacePhaseLocal(goalRaceIsoStr);
   const goalIsPastRace = goalPhase === 'post_early' || goalPhase === 'post_cooled';
   const showPostRaceHomePhase = goalIsPastRace || goalIsCompleteForModal;
@@ -1364,22 +1361,6 @@ export default function AthleteHomePage() {
                       </div>
                     </div>
                   </div>
-                ) : activePlanSummary?.hasSchedule ? (
-                  <div className="rounded-xl border border-dashed border-gray-300 bg-white p-5 shadow-sm h-full flex flex-col justify-center">
-                    <p className="text-sm font-medium text-gray-800">No session on your schedule today</p>
-                    <p className="text-gray-600 text-sm mt-1">Log a run or check your week in Training Hub.</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Link
-                        href="/activities"
-                        className="text-sm font-semibold text-orange-600 hover:text-orange-700"
-                      >
-                        Activity →
-                      </Link>
-                      <Link href="/training" className="text-sm font-semibold text-gray-700 hover:text-gray-900">
-                        Training Hub →
-                      </Link>
-                    </div>
-                  </div>
                 ) : primaryGoal && showPostRaceHomePhase ? (
                   <div className="rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-5 shadow-sm h-full flex flex-col">
                     <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
@@ -1433,6 +1414,22 @@ export default function AthleteHomePage() {
                         Analyze your plan →
                       </Link>
                     ) : null}
+                  </div>
+                ) : activePlanSummary?.hasSchedule ? (
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-white p-5 shadow-sm h-full flex flex-col justify-center">
+                    <p className="text-sm font-medium text-gray-800">No session on your schedule today</p>
+                    <p className="text-gray-600 text-sm mt-1">Log a run or check your week in Training Hub.</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Link
+                        href="/activities"
+                        className="text-sm font-semibold text-orange-600 hover:text-orange-700"
+                      >
+                        Activity →
+                      </Link>
+                      <Link href="/training" className="text-sm font-semibold text-gray-700 hover:text-gray-900">
+                        Training Hub →
+                      </Link>
+                    </div>
                   </div>
                 ) : primaryGoal ? (
                   <div className="rounded-2xl border-2 border-orange-300 bg-gradient-to-br from-orange-50 to-amber-50 p-5 shadow-sm h-full flex flex-col">

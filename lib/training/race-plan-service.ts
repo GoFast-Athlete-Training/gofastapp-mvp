@@ -1,4 +1,3 @@
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   normalizeRacePlanDocument,
@@ -10,6 +9,8 @@ import {
   normalizeDateKeyInput,
   resolveRaceDayKey,
 } from "@/lib/plan-calendar-day";
+import { getPlannedRacePlanForAthleteRace } from "@/lib/training/planned-race-plan-read";
+import { persistRacePlanDocumentToPlannedWorkout } from "@/lib/training/persist-race-plan-to-planned";
 
 export class RacePlanError extends Error {
   constructor(message: string) {
@@ -31,24 +32,48 @@ function parseRaceDayAndAnchor(raw: Date | string, fallback?: { raceDate: Date; 
 export async function getRacePlanForAthleteRace(params: {
   athleteId: string;
   athleteRaceId: string;
+  planId?: string | null;
 }): Promise<{
   racePlanId: string | null;
+  plannedWorkoutId: string | null;
   title: string | null;
   planJson: RacePlanDocument;
   pushedAt: Date | null;
+  planId: string | null;
 }> {
+  const planned = await getPlannedRacePlanForAthleteRace(params);
+  if (planned?.plannedWorkoutId && planned.planJson.blocks.length > 0) {
+    return {
+      racePlanId: planned.plannedWorkoutId,
+      plannedWorkoutId: planned.plannedWorkoutId,
+      title: planned.title,
+      planJson: planned.planJson,
+      pushedAt: planned.pushedAt,
+      planId: planned.planId,
+    };
+  }
+
   const row = await prisma.race_plans.findFirst({
     where: { athleteId: params.athleteId, athleteRaceId: params.athleteRaceId },
-    select: { id: true, title: true, planJson: true, pushedAt: true },
+    select: { id: true, title: true, planJson: true, pushedAt: true, planId: true },
   });
   if (!row) {
-    return { racePlanId: null, title: null, planJson: { ...EMPTY_RACE_PLAN }, pushedAt: null };
+    return {
+      racePlanId: planned?.plannedWorkoutId ?? null,
+      plannedWorkoutId: planned?.plannedWorkoutId ?? null,
+      title: planned?.title ?? null,
+      planJson: planned?.planJson ?? { ...EMPTY_RACE_PLAN },
+      pushedAt: planned?.pushedAt ?? null,
+      planId: planned?.planId ?? null,
+    };
   }
   return {
     racePlanId: row.id,
+    plannedWorkoutId: planned?.plannedWorkoutId ?? null,
     title: row.title?.trim() || null,
     planJson: normalizeRacePlanDocument(row.planJson),
     pushedAt: row.pushedAt,
+    planId: row.planId,
   };
 }
 
@@ -59,7 +84,7 @@ export async function upsertRacePlan(params: {
   title: string;
   raceDate: Date | string;
   planJson: RacePlanDocument;
-}): Promise<{ racePlanId: string }> {
+}): Promise<{ racePlanId: string; plannedWorkoutId: string; planId: string }> {
   const title = params.title?.trim();
   if (!title) throw new RacePlanError("Title is required");
 
@@ -72,46 +97,17 @@ export async function upsertRacePlan(params: {
   const doc = normalizeRacePlanDocument(params.planJson);
   validateRacePlanDocument(doc);
 
-  const { raceDate, raceDay } = parseRaceDayAndAnchor(
-    params.raceDate ?? athleteRace.raceDate,
-    athleteRace
-  );
+  parseRaceDayAndAnchor(params.raceDate ?? athleteRace.raceDate, athleteRace);
   const planId = params.planId?.trim() || null;
 
-  const existing = await prisma.race_plans.findUnique({
-    where: { athleteRaceId: params.athleteRaceId },
-    select: { id: true },
-  });
-
-  const planJson = doc as unknown as Prisma.InputJsonValue;
-
-  if (existing) {
-    await prisma.race_plans.update({
-      where: { id: existing.id },
-      data: {
-        title,
-        planId,
-        raceDate,
-        raceDay,
-        planJson,
-        updatedAt: new Date(),
-      },
-    });
-    return { racePlanId: existing.id };
-  }
-
-  const created = await prisma.race_plans.create({
-    data: {
+  const { plannedWorkoutId, planId: resolvedPlanId } =
+    await persistRacePlanDocumentToPlannedWorkout({
       athleteId: params.athleteId,
       athleteRaceId: params.athleteRaceId,
       planId,
-      raceDate,
-      raceDay,
       title,
-      planJson,
-      updatedAt: new Date(),
-    },
-    select: { id: true },
-  });
-  return { racePlanId: created.id };
+      planJson: doc,
+    });
+
+  return { racePlanId: plannedWorkoutId, plannedWorkoutId, planId: resolvedPlanId };
 }

@@ -71,25 +71,40 @@ export async function findMatchedRaceWorkoutForAthleteRace(
   });
   if (!athleteRace?.raceDate) return null;
 
-  const [racePlan, trainingPlan] = await Promise.all([
-    prisma.race_plans.findFirst({
-      where: { athleteRaceId, athleteId },
-      select: { title: true },
-    }),
-    prisma.training_plans.findFirst({
-      where: { athleteId, athleteRaceId },
-      orderBy: { updatedAt: "desc" },
-      select: { id: true },
-    }),
-  ]);
-
-  const names = raceNameCandidates({
-    athleteRaceName: athleteRace.name,
-    racePlanTitle: racePlan?.title ?? null,
+  const trainingPlan = await prisma.training_plans.findFirst({
+    where: { athleteId, athleteRaceId },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true },
   });
 
   const raceYmd = ymdFromDate(athleteRace.raceDate);
   const { start, end } = utcDayRangeFromYmd(raceYmd);
+
+  const plannedRace =
+    trainingPlan?.id != null
+      ? await prisma.planned_workouts.findFirst({
+          where: {
+            athleteId,
+            planId: trainingPlan.id,
+            athleteRaceId,
+            workoutType: "Race",
+            date: { gte: start, lt: end },
+          },
+          select: { title: true },
+        })
+      : null;
+
+  const racePlan = plannedRace
+    ? null
+    : await prisma.race_plans.findFirst({
+        where: { athleteRaceId, athleteId },
+        select: { title: true },
+      });
+
+  const names = raceNameCandidates({
+    athleteRaceName: athleteRace.name,
+    racePlanTitle: plannedRace?.title ?? racePlan?.title ?? null,
+  });
 
   const workouts = await prisma.workouts.findMany({
     where: {
@@ -114,7 +129,11 @@ export async function findMatchedRaceWorkoutForAthleteRace(
     : [];
 
   if (matched.length === 0 && trainingPlan?.id) {
-    matched = workouts.filter((w) => w.planId === trainingPlan.id);
+    matched = workouts.filter(
+      (w) =>
+        w.planId === trainingPlan.id &&
+        (w.workoutType === "Race" || w.plannedWorkoutId != null)
+    );
   }
 
   if (matched.length === 0) {

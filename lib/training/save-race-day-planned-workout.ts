@@ -15,6 +15,7 @@ import type { WorkoutStep } from "@/lib/training/prescription";
 import { canonicalizeSegmentsForPersist } from "@/lib/training/segment-canonicalize";
 import { ensurePlannedWorkoutPrescriptionNarrative } from "@/lib/training/prescription-narrative-service";
 import { segmentSnapshotDocumentFromApiSegments } from "@/lib/training/workout-segment-snapshot";
+import { raceStampDataFromScheduleDay } from "@/lib/training/race-planned-workout-upsert";
 
 export class RaceDayPlanError extends Error {
   constructor(message: string) {
@@ -81,7 +82,13 @@ async function loadScheduledRaceDay(params: {
   athleteId: string;
   planId: string;
   dateParam: string;
-}): Promise<{ scheduled: PlanScheduleDay; dateKey: string; gte: Date; lte: Date }> {
+}): Promise<{
+  scheduled: PlanScheduleDay;
+  dateKey: string;
+  gte: Date;
+  lte: Date;
+  planAthleteRaceId: string | null;
+}> {
   const anchor = parseDateParam(params.dateParam);
   const dateKey = utcDateOnly(anchor).toISOString().slice(0, 10);
   const { gte, lte } = utcDayBounds(anchor);
@@ -128,7 +135,7 @@ async function loadScheduledRaceDay(params: {
     throw new RaceDayPlanError("This plan day is not a race day");
   }
 
-  return { scheduled, dateKey, gte, lte };
+  return { scheduled, dateKey, gte, lte, planAthleteRaceId: plan.athleteRaceId };
 }
 
 export async function getRaceDayPlanState(params: {
@@ -142,7 +149,8 @@ export async function getRaceDayPlanState(params: {
     ReturnType<typeof prisma.planned_workout_segments.findMany>
   >;
 }> {
-  const { scheduled, gte, lte } = await loadScheduledRaceDay(params);
+  const { scheduled, gte, lte, planAthleteRaceId } = await loadScheduledRaceDay(params);
+  const stamps = raceStampDataFromScheduleDay(scheduled, planAthleteRaceId);
 
   const existing = await prisma.planned_workouts.findFirst({
     where: {
@@ -176,7 +184,8 @@ export async function upsertRaceDayPlannedWorkout(params: {
   if (!title) throw new RaceDayPlanError("Title is required");
 
   const steps = canonicalizeSegmentsForPersist(parseStepsFromBody(params.segments));
-  const { scheduled, gte, lte } = await loadScheduledRaceDay(params);
+  const { scheduled, gte, lte, planAthleteRaceId } = await loadScheduledRaceDay(params);
+  const stamps = raceStampDataFromScheduleDay(scheduled, planAthleteRaceId);
   const estMeters = estimatedMetersFromSteps(steps);
 
   const existing = await prisma.planned_workouts.findFirst({
@@ -205,6 +214,10 @@ export async function upsertRaceDayPlannedWorkout(params: {
           nOffset: scheduled.nOffset,
           planCycleIndex: scheduled.planCycleIndex,
           planDay: scheduled.dateKey,
+          athleteRaceId: stamps.athleteRaceId,
+          raceRegistryId: stamps.raceRegistryId,
+          planRaceEventRole: stamps.planRaceEventRole,
+          raceName: stamps.raceName,
           updatedAt: new Date(),
           ...(existing.workoutPushed ? { workoutEditedAfterPush: true } : {}),
         },
@@ -224,6 +237,10 @@ export async function upsertRaceDayPlannedWorkout(params: {
           dayAssigned: scheduled.dayAssigned,
           nOffset: scheduled.nOffset,
           planCycleIndex: scheduled.planCycleIndex,
+          athleteRaceId: stamps.athleteRaceId,
+          raceRegistryId: stamps.raceRegistryId,
+          planRaceEventRole: stamps.planRaceEventRole,
+          raceName: stamps.raceName,
           updatedAt: new Date(),
         },
       });

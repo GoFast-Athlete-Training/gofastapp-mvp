@@ -117,6 +117,9 @@ model Athlete {
   paceAdjusterIntervalSecPerMile  Int @default(-10)
   weeklyMileage           Int?
   role                    AthleteRole               @default(USER)
+  /// PayPal Payouts receiver email — may differ from login email; set via ambassador prep.
+  paypalEmail             String?
+  ambassadorPayoutPrepCompletedAt DateTime?
   runClubId               String?
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
@@ -1163,6 +1166,7 @@ model race_registry {
   activation_opportunities activation_opportunities[]
   course_segments          race_registry_course_segments[]
   race_triggers            race_triggers?
+  planned_workout_stamps   planned_workouts[]          @relation("PlannedWorkoutRaceRegistry")
 
   @@index([city, state])
   @@index([isActive])
@@ -1250,6 +1254,7 @@ model athlete_races {
   race_trigger_member       race_trigger_athletes?
   race_plan                 race_plans?  @relation("RacePlanAthleteRace")
   link_tree_links           athlete_link_tree_links[]
+  planned_workouts          planned_workouts[]
 
   @@unique([athleteId, raceRegistryId])
   @@index([athleteId])
@@ -1278,6 +1283,7 @@ model race_plans {
   Athlete         Athlete        @relation(fields: [athleteId], references: [id], onDelete: Cascade)
   athlete_race    athlete_races  @relation("RacePlanAthleteRace", fields: [athleteRaceId], references: [id], onDelete: Cascade)
   training_plans  training_plans? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  migrated_planned_rows     planned_workouts[]
 
   @@index([athleteId])
   @@index([planId])
@@ -1682,37 +1688,52 @@ enum BrandActivationOrigin {
   CREATED
 }
 
-/// Global Activation Shell catalog. Staff imprint from Sponsor Manage → Prod.
-model activation_opportunities {
-  id                  String   @id @default(cuid())
-  slug                String   @unique
-  gsmActivationId     String?  @unique
-  name                String
-  description         String   @db.Text
-  proposedDay         String?
-  city                String?
-  state               String?
-  regionSlug          String?
-  status              String   @default("PROPOSED")
-  snapRaceName        String?
-  coordinatorName     String?
-  estimatedRunMileage Float?
-  leadSponsorName     String?
-  raceRegistryId      String?
-  seededCityRunId     String?
-  seededAt            DateTime?
-  imprintedAt         DateTime @default(now())
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+enum RunHuddlePhase {
+  OPPORTUNITY
+  LIVE
+  CANCELLED
+  COMPLETED
+}
 
-  race_registry race_registry? @relation(fields: [raceRegistryId], references: [id], onDelete: SetNull)
-  seeded_city_run city_runs?   @relation("ActivationSeededRun", fields: [seededCityRunId], references: [id], onDelete: SetNull)
+/// Run Huddle activation — single shared catalog row (Prod canon).
+model activation_opportunities {
+  id                    String           @id @default(cuid())
+  slug                  String           @unique
+  gsmActivationId       String?          @unique
+  name                  String
+  description           String           @db.Text
+  proposedDay           String?
+  city                  String?
+  state                 String?
+  regionSlug            String?
+  phase                 RunHuddlePhase   @default(OPPORTUNITY)
+  status                String           @default("PROPOSED")
+  snapRaceName          String?
+  coordinatorName       String?
+  coordinatorRunClubId  String?
+  estimatedRunMileage   Float?
+  leadSponsorName       String?
+  leadSponsorBrandId    String?
+  participatingBrands   Json             @default("[]")
+  participatingClubs    Json             @default("[]")
+  linkedClubs           Json             @default("[]")
+  raceRegistryId        String?
+  seededCityRunId       String?
+  seededAt              DateTime?
+  imprintedAt           DateTime         @default(now())
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  race_registry   race_registry?   @relation(fields: [raceRegistryId], references: [id], onDelete: SetNull)
+  seeded_city_run city_runs?       @relation("ActivationSeededRun", fields: [seededCityRunId], references: [id], onDelete: SetNull)
   brand_claims      brand_activations[]
   club_claims       club_activations[]
 
   @@index([proposedDay])
   @@index([status])
+  @@index([phase])
   @@index([raceRegistryId])
+  @@index([leadSponsorBrandId])
   @@map("activation_opportunities")
 }
 
@@ -3425,10 +3446,20 @@ model planned_workouts {
   /// Athlete opened reminder in app inbox.
   appnotificationReminderDeliveredAt  DateTime?
   appnotificationReminderLastError    String?
+  /// Plan race identity — mirrored from planSchedule JSON stamps.
+  athleteRaceId             String?
+  raceRegistryId            String?
+  planRaceEventRole         PlanRaceEventRole?
+  raceName                  String?
+  /// One-time migration pointer from deprecated race_plans row.
+  legacyRacePlanId          String?
   createdAt                 DateTime            @default(now())
   updatedAt                 DateTime            @updatedAt
   Athlete                   Athlete?            @relation(fields: [athleteId], references: [id], onDelete: Cascade)
   training_plans            training_plans?     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  athlete_race              athlete_races?      @relation(fields: [athleteRaceId], references: [id], onDelete: SetNull)
+  race_registry_stamp       race_registry?      @relation("PlannedWorkoutRaceRegistry", fields: [raceRegistryId], references: [id], onDelete: SetNull)
+  legacy_race_plan          race_plans?         @relation(fields: [legacyRacePlanId], references: [id], onDelete: SetNull)
   city_run                  city_runs?          @relation("CityRunPlannedRows", fields: [cityRunId], references: [id], onDelete: SetNull)
   city_run_template         city_runs?          @relation("CityRunPlannedTemplate")
   workout_catalogue         workout_catalogue?  @relation(fields: [catalogueWorkoutId], references: [id], onDelete: SetNull)
@@ -3441,6 +3472,8 @@ model planned_workouts {
   @@index([planId, planDay])
   @@index([cityRunId])
   @@index([catalogueWorkoutId])
+  @@index([athleteRaceId])
+  @@index([planId, athleteRaceId])
 }
 
 model planned_workout_segments {
@@ -3934,6 +3967,11 @@ enum WorkoutType {
   Intervals
   LongRun
   Race
+}
+
+enum PlanRaceEventRole {
+  PRIMARY
+  SECONDARY
 }
 
 /// Swim plan preset workout taxonomy — distinct from run WorkoutType.

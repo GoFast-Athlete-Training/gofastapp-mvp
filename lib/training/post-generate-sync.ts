@@ -4,6 +4,7 @@
  */
 
 import { ensureWorkoutHorizonForAthlete } from "@/lib/training/ensure-workout-horizon";
+import { materializePlanRaceDaysForAthlete } from "@/lib/training/materialize-plan-race-days";
 import { localTodayKey } from "@/lib/training/plan-utils";
 
 export type PostGenerateSyncResult = {
@@ -29,6 +30,11 @@ export async function syncPlanAfterGenerate(params: {
 }): Promise<PostGenerateSyncResult> {
   const startDateKey = localTodayKey();
   const days = params.horizonDays ?? DEFAULT_HORIZON_DAYS;
+
+  void (await materializePlanRaceDaysForAthlete({
+    athleteId: params.athleteId,
+    fromDateKey: startDateKey,
+  }));
 
   const horizon = await ensureWorkoutHorizonForAthlete({
     athleteId: params.athleteId,

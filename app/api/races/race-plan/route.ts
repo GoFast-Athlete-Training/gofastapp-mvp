@@ -17,7 +17,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const athleteRaceId = new URL(request.url).searchParams.get("athleteRaceId")?.trim();
+    const url = new URL(request.url);
+    const athleteRaceId = url.searchParams.get("athleteRaceId")?.trim();
+    const planId = url.searchParams.get("planId")?.trim() || null;
     if (!athleteRaceId) {
       return NextResponse.json({ error: "athleteRaceId is required" }, { status: 400 });
     }
@@ -25,10 +27,13 @@ export async function GET(request: NextRequest) {
     const state = await getRacePlanForAthleteRace({
       athleteId: auth.athlete.id,
       athleteRaceId,
+      planId,
     });
 
     return NextResponse.json({
       racePlanId: state.racePlanId,
+      plannedWorkoutId: state.plannedWorkoutId,
+      planId: state.planId,
       title: state.title,
       planJson: state.planJson,
       pushedAt: state.pushedAt?.toISOString() ?? null,
@@ -68,7 +73,10 @@ export async function POST(request: NextRequest) {
       planJson,
     });
 
-    return NextResponse.json({ racePlanId });
+    return NextResponse.json({
+      racePlanId,
+      plannedWorkoutId: racePlanId,
+    });
   } catch (e: unknown) {
     const msg = e instanceof RacePlanError ? e.message : e instanceof Error ? e.message : "Failed";
     const status = msg.includes("not found") ? 404 : 400;

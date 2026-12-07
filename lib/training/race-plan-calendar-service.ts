@@ -247,6 +247,16 @@ export async function persistPlanRaceSnapshots(params: {
       updatedAt: new Date(),
     },
   });
+
+  const { materializePlanRaceDaysForAthlete } = await import(
+    "@/lib/training/materialize-plan-race-days"
+  );
+  void materializePlanRaceDaysForAthlete({
+    athleteId: params.athleteId,
+    planId: plan.id,
+  }).catch((e) =>
+    console.warn("materializePlanRaceDaysForAthlete after race snapshots:", e)
+  );
 }
 
 export function previewPlanRaceCollision(params: {

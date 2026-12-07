@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { pushPlannedWorkoutToGarminForAthlete } from "@/lib/garmin-workouts/push-workout-for-athlete";
 import { assembleGarminRacePlanWorkout } from "@/lib/garmin-workouts/assemble-garmin-race-plan";
 import {
   GarminApiError,
@@ -27,6 +28,40 @@ export async function pushRacePlanToGarminForAthlete(
   racePlanId: string
 ): Promise<PushRacePlanResult> {
   try {
+    const planned = await prisma.planned_workouts.findFirst({
+      where: { id: racePlanId, athleteId, workoutType: "Race" },
+      select: { id: true, planDay: true, date: true },
+    });
+    if (planned) {
+      const scheduledDate =
+        planned.planDay?.trim() || ymdFromDate(planned.date);
+      const push = await pushPlannedWorkoutToGarminForAthlete(
+        athleteId,
+        planned.id,
+        scheduledDate
+      );
+      if (!push.ok) {
+        return {
+          ok: false,
+          code:
+            push.code === "garmin_disconnected"
+              ? "garmin_disconnected"
+              : push.code === "not_found"
+                ? "not_found"
+                : push.code === "no_segments"
+                  ? "no_blocks"
+                  : "garmin_api",
+          message: push.message,
+          garminStatus: push.garminStatus,
+        };
+      }
+      return {
+        ok: true,
+        scheduledDate: push.scheduledDate ?? scheduledDate,
+        racePlanId: planned.id,
+      };
+    }
+
     const row = await prisma.race_plans.findFirst({
       where: { id: racePlanId, athleteId },
       select: {

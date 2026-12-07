@@ -333,22 +333,12 @@ export default function TrainingPlanDayPreviewPage() {
       setPlanDetail(plan);
       setRaceResultRow(null);
 
-      const planRaceIso =
-        plan.athlete_race?.raceDate ?? plan.race_registry?.raceDate ?? null;
-      const planRaceDateKey = planRaceIso
-        ? ymdFromDate(utcDateOnly(new Date(planRaceIso)))
-        : null;
-      const isPlanRaceDay = planRaceDateKey != null && planRaceDateKey === dateKey;
-
       setWorkoutLoading(true);
       try {
-        const raceSlotRes =
-          isPlanRaceDay
-            ? await fetch(
-                `/api/training/race-day?planId=${encodeURIComponent(plan.id)}&date=${encodeURIComponent(dateKey)}`,
-                { headers: athleteBearerFetchHeaders(token) }
-              )
-            : null;
+        const raceSlotRes = await fetch(
+          `/api/training/race-day?planId=${encodeURIComponent(plan.id)}&date=${encodeURIComponent(dateKey)}`,
+          { headers: athleteBearerFetchHeaders(token) }
+        );
         if (raceSlotRes?.ok) {
           const raceSlot = (await raceSlotRes.json()) as {
             scheduled?: { title?: string; workoutType?: string; weekNumber?: number };

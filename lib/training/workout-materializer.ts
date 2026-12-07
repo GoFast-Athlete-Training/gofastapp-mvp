@@ -420,21 +420,27 @@ export async function materializeWorkoutForPlanDay(params: {
   }
 
   if (scheduled.workoutType === "Race") {
+    const { ensureRacePlannedWorkoutFromScheduleDay } = await import(
+      "@/lib/training/race-planned-workout-upsert"
+    );
+    const raceUpsert = await ensureRacePlannedWorkoutFromScheduleDay({
+      athleteId,
+      planId,
+      day: scheduled,
+      planTerminalAthleteRaceId: plan.athleteRaceId,
+    });
     const raceExisting = await prisma.planned_workouts.findFirst({
-      where: {
-        planId,
-        athleteId,
-        date: { gte, lte },
-      },
+      where: { id: raceUpsert.plannedWorkoutId },
       select: { id: true, _count: { select: { segments: true } } },
     });
     if (raceExisting && raceExisting._count.segments > 0) {
       enqueuePrescriptionNarrative(raceExisting.id, athleteId);
       return resultFromPlannedId(raceExisting.id, "already_ready");
     }
-    throw new MaterializeWorkoutError(
-      `${RACE_DAY_USE_BUILDER}: Build your race plan on this day — no catalogue prescription.`
-    );
+    if (raceUpsert.status === "unchanged") {
+      return resultFromPlannedId(raceUpsert.plannedWorkoutId, "already_ready");
+    }
+    return resultFromPlannedId(raceUpsert.plannedWorkoutId, "materialized");
   }
 
   let existing = await prisma.planned_workouts.findFirst({

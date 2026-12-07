@@ -19,6 +19,7 @@ import {
 export type AthletePlanContext = {
   id: string;
   athleteId: string;
+  athleteRaceId: string | null;
   startDate: Date;
   totalWeeks: number;
   planSchedule: unknown;
@@ -38,6 +39,7 @@ export async function loadAthletePlanContext(
       select: {
         id: true,
         athleteId: true,
+        athleteRaceId: true,
         startDate: true,
         totalWeeks: true,
         planSchedule: true,
@@ -71,6 +73,7 @@ export async function loadAthletePlanContext(
   return {
     id: plan.id,
     athleteId: plan.athleteId,
+    athleteRaceId: plan.athleteRaceId,
     startDate: plan.startDate,
     totalWeeks: plan.totalWeeks,
     planSchedule: plan.planSchedule,

@@ -78,7 +78,25 @@ export async function materializeTodayPlanWorkoutForAthlete(
   }
 
   if (scheduled.workoutType === "Race") {
-    return { status: "race_day_skip" };
+    const { ensureRacePlannedWorkoutFromScheduleDay } = await import(
+      "@/lib/training/race-planned-workout-upsert"
+    );
+    try {
+      const raceUpsert = await ensureRacePlannedWorkoutFromScheduleDay({
+        athleteId,
+        planId: plan.id,
+        day: scheduled,
+        planTerminalAthleteRaceId: plan.athleteRaceId,
+      });
+      return {
+        status: "materialized",
+        plannedWorkoutId: raceUpsert.plannedWorkoutId,
+        workoutId: raceUpsert.plannedWorkoutId,
+      };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "race planned upsert failed";
+      return { status: "error", message };
+    }
   }
 
   try {

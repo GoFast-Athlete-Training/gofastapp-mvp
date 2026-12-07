@@ -11,6 +11,7 @@ import {
 } from "@/lib/training/workout-or-planned-resolve";
 import type { WorkoutStep } from "@/lib/training/prescription";
 import { dateKeyFromDate } from "@/lib/calendar-date";
+import { raceStampDataFromScheduleDay } from "@/lib/training/race-planned-workout-upsert";
 
 function stepsToPrescribeInput(steps: WorkoutStep[]): PrescribeSegmentInput[] {
   return steps.map((s, i) => ({
@@ -40,6 +41,10 @@ export async function upsertPlannedWorkoutFromIngestDay(params: {
   }
 
   const planDay = dateKeyFromDate(params.day.date);
+  const raceStamps =
+    params.day.workoutType === "Race"
+      ? raceStampDataFromScheduleDay(params.day, null)
+      : null;
 
   const existing = await prisma.planned_workouts.findFirst({
     where: {
@@ -64,6 +69,14 @@ export async function upsertPlannedWorkoutFromIngestDay(params: {
         nOffset: params.day.nOffset,
         planCycleIndex: params.day.planCycleIndex,
         planDay,
+        ...(raceStamps
+          ? {
+              athleteRaceId: raceStamps.athleteRaceId,
+              raceRegistryId: raceStamps.raceRegistryId,
+              planRaceEventRole: raceStamps.planRaceEventRole,
+              raceName: raceStamps.raceName,
+            }
+          : {}),
         updatedAt: new Date(),
       },
     });
@@ -83,6 +96,14 @@ export async function upsertPlannedWorkoutFromIngestDay(params: {
         dayAssigned: params.day.dayAssigned,
         nOffset: params.day.nOffset,
         planCycleIndex: params.day.planCycleIndex,
+        ...(raceStamps
+          ? {
+              athleteRaceId: raceStamps.athleteRaceId,
+              raceRegistryId: raceStamps.raceRegistryId,
+              planRaceEventRole: raceStamps.planRaceEventRole,
+              raceName: raceStamps.raceName,
+            }
+          : {}),
         updatedAt: new Date(),
       },
     });

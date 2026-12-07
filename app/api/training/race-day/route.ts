@@ -10,7 +10,6 @@ import {
 } from "@/lib/training/race-plan-service";
 import { normalizeRacePlanDocument } from "@/lib/races/race-plan-builder";
 import { RaceDayPlanError } from "@/lib/training/save-race-day-planned-workout";
-import { utcDateOnly, ymdFromDate } from "@/lib/training/plan-utils";
 
 /** GET — race plan for plan race day (resolves athleteRaceId from training plan). */
 export async function GET(request: NextRequest) {
@@ -27,36 +26,40 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "planId and date are required" }, { status: 400 });
     }
 
+    const { getRaceDayPlanState } = await import(
+      "@/lib/training/save-race-day-planned-workout"
+    );
+    const raceDay = await getRaceDayPlanState({
+      athleteId: auth.athlete.id,
+      planId,
+      dateParam: date,
+    });
+
     const plan = await prisma.training_plans.findFirst({
       where: { id: planId, athleteId: auth.athlete.id },
-      select: {
-        athleteRaceId: true,
-        athlete_race: { select: { raceDate: true } },
-      },
+      select: { athleteRaceId: true },
     });
-    if (!plan?.athleteRaceId) {
-      return NextResponse.json({ error: "Plan has no linked athlete race" }, { status: 404 });
-    }
 
-    const raceDate = plan.athlete_race?.raceDate;
-    if (!raceDate) {
-      return NextResponse.json({ error: "Plan race date not found" }, { status: 404 });
-    }
-    const raceDateKey = ymdFromDate(utcDateOnly(raceDate));
-    if (raceDateKey !== date) {
-      return NextResponse.json({ error: "Not plan race day" }, { status: 404 });
-    }
+    const athleteRaceId =
+      raceDay.scheduled.athleteRaceId?.trim() || plan?.athleteRaceId || null;
 
-    const state = await getRacePlanForAthleteRace({
-      athleteId: auth.athlete.id,
-      athleteRaceId: plan.athleteRaceId,
-    });
+    const state =
+      athleteRaceId != null
+        ? await getRacePlanForAthleteRace({
+            athleteId: auth.athlete.id,
+            athleteRaceId,
+            planId,
+          })
+        : null;
 
     return NextResponse.json({
-      racePlanId: state.racePlanId,
-      planJson: state.planJson,
-      pushedAt: state.pushedAt?.toISOString() ?? null,
-      athleteRaceId: plan.athleteRaceId,
+      scheduled: raceDay.scheduled,
+      plannedWorkoutId: raceDay.plannedWorkoutId,
+      segments: raceDay.segments,
+      racePlanId: state?.racePlanId ?? raceDay.plannedWorkoutId,
+      planJson: state?.planJson ?? null,
+      pushedAt: state?.pushedAt?.toISOString() ?? null,
+      athleteRaceId,
       date,
     });
   } catch (e: unknown) {

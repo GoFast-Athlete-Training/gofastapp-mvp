@@ -76,11 +76,48 @@ export function canAutoMatchPlannedWorkout(params: {
   scored: Pick<ScoredActivityCandidate, "reasons"> | null;
   titleMatchCount: number;
   activityName: string | null | undefined;
+  planned?: {
+    workoutType: string;
+    planRaceEventRole: string | null;
+    garminWorkoutId: number | null;
+  };
+  garminWorkoutIdFromActivity?: number | null;
 }): boolean {
+  const garminFromActivity = params.garminWorkoutIdFromActivity ?? null;
+  if (
+    params.planned?.workoutType === "Race" &&
+    params.planned.planRaceEventRole === "PRIMARY" &&
+    garminFromActivity != null &&
+    params.planned.garminWorkoutId === garminFromActivity &&
+    params.scored &&
+    isHighConfidenceActivityCandidate(params.scored)
+  ) {
+    return true;
+  }
   if (!activityNameHasPushedWorkoutMarker(params.activityName)) return false;
   if (params.titleMatchCount !== 1) return false;
   if (!params.scored) return false;
   return isHighConfidenceActivityCandidate(params.scored);
+}
+
+function preferPrimaryRacePlannedCandidates<T extends {
+  workoutType: string;
+  planRaceEventRole: string | null;
+  athleteRaceId: string | null;
+  planId: string | null;
+}>(candidates: T[], terminalAthleteRaceId: string | null): T[] {
+  if (candidates.length <= 1) return candidates;
+  const primary = candidates.filter(
+    (c) =>
+      c.workoutType === "Race" &&
+      c.planRaceEventRole === "PRIMARY" &&
+      (terminalAthleteRaceId == null || c.athleteRaceId === terminalAthleteRaceId)
+  );
+  if (primary.length === 1) return primary;
+  if (primary.length > 1) return primary;
+  const raceRows = candidates.filter((c) => c.workoutType === "Race");
+  if (raceRows.length === 1) return raceRows;
+  return candidates;
 }
 
 function activityCandidateInput(activity: {
@@ -322,7 +359,18 @@ export async function tryMatchActivityToTrainingWorkout(
   {
     const activityYmd = activityLocalYmdFromSummary(activity.startTime, summaryBlob);
     const { start, end } = activityMatchCandidateUtcRange(activityYmd);
-    const planCandidates = await prisma.planned_workouts.findMany({
+    const garminWorkoutIdFromActivity = extractGarminWorkoutIdFromSummary(summaryBlob);
+
+    const activePlan = await prisma.training_plans.findFirst({
+      where: {
+        athleteId: activity.athleteId,
+        lifecycleStatus: TrainingPlanLifecycle.ACTIVE,
+      },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, athleteRaceId: true },
+    });
+
+    let planCandidates = await prisma.planned_workouts.findMany({
       where: {
         athleteId: activity.athleteId,
         date: { gte: start, lt: end },
@@ -334,6 +382,25 @@ export async function tryMatchActivityToTrainingWorkout(
       include: plannedMatchInclude,
       orderBy: [{ workoutPushed: "desc" }, { updatedAt: "desc" }],
     });
+
+    if (activePlan?.id) {
+      const onActive = planCandidates.filter((p) => p.planId === activePlan.id);
+      if (onActive.length > 0) planCandidates = onActive;
+    }
+
+    if (garminWorkoutIdFromActivity != null) {
+      const garminHit = planCandidates.find(
+        (p) => p.garminWorkoutId === garminWorkoutIdFromActivity
+      );
+      if (garminHit) {
+        planCandidates = [garminHit];
+      }
+    } else {
+      planCandidates = preferPrimaryRacePlannedCandidates(
+        planCandidates,
+        activePlan?.athleteRaceId ?? null
+      );
+    }
 
     const selected = selectPlannedWorkoutCandidate({
       planCandidates,
@@ -410,6 +477,12 @@ export async function tryMatchActivityToTrainingWorkout(
       scored,
       titleMatchCount,
       activityName: activity.activityName,
+      planned: {
+        workoutType: plannedCandidate.workoutType,
+        planRaceEventRole: plannedCandidate.planRaceEventRole,
+        garminWorkoutId: plannedCandidate.garminWorkoutId,
+      },
+      garminWorkoutIdFromActivity: extractGarminWorkoutIdFromSummary(summaryBlob),
     });
 
     if (autoMatchEligible && scored) {

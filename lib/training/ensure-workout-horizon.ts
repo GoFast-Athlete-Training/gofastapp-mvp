@@ -12,6 +12,7 @@ import {
   MaterializeWorkoutError,
   materializeWorkoutForPlanDay,
 } from "./workout-materializer";
+import { ensureRacePlannedWorkoutFromScheduleDay } from "./race-planned-workout-upsert";
 
 export type HorizonDayResult =
   | { dateKey: string; status: "already_ready"; plannedWorkoutId: string; workoutId: string }
@@ -136,6 +137,39 @@ export async function ensureWorkoutHorizonForAthlete(params: {
       maxWeekNumber: plan.totalWeeks,
       catalogueTitleById: {},
     });
+
+    if (scheduled?.workoutType === "Race") {
+      try {
+        const result = await ensureRacePlannedWorkoutFromScheduleDay({
+          athleteId: params.athleteId,
+          planId: plan.id,
+          day: scheduled,
+          planTerminalAthleteRaceId: plan.athleteRaceId,
+        });
+        if (result.status === "unchanged") {
+          days.push({
+            dateKey,
+            status: "already_ready",
+            plannedWorkoutId: result.plannedWorkoutId,
+            workoutId: result.plannedWorkoutId,
+          });
+          alreadyReady++;
+        } else {
+          days.push({
+            dateKey,
+            status: "materialized",
+            plannedWorkoutId: result.plannedWorkoutId,
+            workoutId: result.plannedWorkoutId,
+          });
+          materialized++;
+        }
+      } catch (e) {
+        const message = e instanceof Error ? e.message : "race planned upsert failed";
+        days.push({ dateKey, status: "error", message });
+        errors++;
+      }
+      continue;
+    }
 
     if (!isRunnablePlanDay(scheduled)) {
       days.push({ dateKey, status: "skipped_no_session" });

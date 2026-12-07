@@ -104,6 +104,10 @@ export type PlanScheduleDay = {
   catalogueWorkoutId?: string | null;
   /** Present when structured day was already materialized to a workouts row */
   workoutId?: string | null;
+  athleteRaceId?: string | null;
+  raceRegistryId?: string | null;
+  planRaceEventRole?: "PRIMARY" | "SECONDARY" | null;
+  raceName?: string | null;
 };
 
 function rawWeek(planSchedule: unknown, weekNumber: number): unknown | null {
@@ -292,6 +296,8 @@ function expandStructuredDays(params: {
     workoutId?: string | null;
     planRaceEventRole?: "PRIMARY" | "SECONDARY" | null;
     raceNameOnDay?: string | null;
+    athleteRaceId?: string | null;
+    raceRegistryId?: string | null;
   }) {
     const date = dateForDayInWeek(
       planStartDate,
@@ -363,6 +369,10 @@ function expandStructuredDays(params: {
       estimatedDistanceInMeters: distMeters,
       catalogueWorkoutId: opts.catalogueWorkoutId ?? null,
       workoutId: opts.workoutId ?? null,
+      athleteRaceId: opts.athleteRaceId ?? null,
+      raceRegistryId: opts.raceRegistryId ?? null,
+      planRaceEventRole: opts.planRaceEventRole ?? null,
+      raceName: opts.raceNameOnDay?.trim() || null,
     });
   }
 
@@ -378,6 +388,8 @@ function expandStructuredDays(params: {
       workoutId: d.workoutId ?? null,
       planRaceEventRole: d.planRaceEventRole ?? null,
       raceNameOnDay: d.raceName ?? null,
+      athleteRaceId: d.athleteRaceId ?? null,
+      raceRegistryId: d.raceRegistryId ?? null,
     });
   }
 
@@ -400,6 +412,8 @@ function expandStructuredDays(params: {
           workoutId: d.workoutId ?? null,
           planRaceEventRole: d.planRaceEventRole ?? null,
           raceNameOnDay: d.raceName ?? null,
+          athleteRaceId: d.athleteRaceId ?? null,
+          raceRegistryId: d.raceRegistryId ?? null,
         });
       }
     }

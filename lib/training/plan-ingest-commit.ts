@@ -195,7 +195,23 @@ async function rematerializeFutureDaysInWeek(params: {
     if (dayDate.getTime() < todayUtc.getTime()) continue;
     if (params.protectedDateKeys?.has(d.dateKey)) continue;
     if (d.title === "Rest") continue;
-    if (d.workoutType === WT.Race) continue;
+    if (d.workoutType === WT.Race) {
+      try {
+        const { ensureRacePlannedWorkoutFromScheduleDay } = await import(
+          "@/lib/training/race-planned-workout-upsert"
+        );
+        await ensureRacePlannedWorkoutFromScheduleDay({
+          athleteId: params.plan.athleteId,
+          planId: params.plan.id,
+          day: d,
+          planTerminalAthleteRaceId: params.plan.athleteRaceId,
+        });
+        materialized += 1;
+      } catch (e) {
+        errors.push(`${d.dateKey}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      continue;
+    }
 
     const ingestSegments = params.daySegmentsByDateKey?.[d.dateKey];
 
