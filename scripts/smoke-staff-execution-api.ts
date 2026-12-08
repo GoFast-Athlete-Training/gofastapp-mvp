@@ -33,9 +33,11 @@ async function main() {
       planSchedule: true,
       race_registry: {
         select: {
+          id: true,
           raceDate: true,
           name: true,
           distanceMeters: true,
+          distanceLabel: true,
         },
       },
       athlete_race: { select: goalAthleteRaceSelect },
