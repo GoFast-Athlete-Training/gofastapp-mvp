@@ -63,6 +63,42 @@ export function parseParticipatingClubs(raw: unknown): ClubParticipantSnap[] {
   return out;
 }
 
+export function stampBrandAsCreator(input: {
+  companyId: string;
+  brandUserId: string;
+  displayName: string;
+  hostMode: "UNSET" | "HOST_AT_STORE" | "SEEKING_STORE";
+}): {
+  leadSponsorName: string;
+  leadSponsorBrandId: string;
+  participatingBrands: Prisma.InputJsonValue;
+} {
+  const now = new Date().toISOString();
+  const brands: BrandParticipantSnap[] = [
+    {
+      name: input.displayName,
+      brandCompanyId: input.companyId,
+      role: "lead",
+      claimedAt: now,
+      brandUserId: input.brandUserId,
+    },
+  ];
+  if (input.hostMode === "HOST_AT_STORE") {
+    brands.push({
+      name: input.displayName,
+      brandCompanyId: input.companyId,
+      role: "store",
+      claimedAt: now,
+      brandUserId: input.brandUserId,
+    });
+  }
+  return {
+    leadSponsorName: input.displayName,
+    leadSponsorBrandId: input.companyId,
+    participatingBrands: brands as unknown as Prisma.InputJsonValue,
+  };
+}
+
 export function brandParticipates(
   row: {
     leadSponsorBrandId: string | null;

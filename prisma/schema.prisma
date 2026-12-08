@@ -1695,34 +1695,55 @@ enum RunHuddlePhase {
   COMPLETED
 }
 
+enum ActivationHostMode {
+  UNSET
+  HOST_AT_STORE
+  SEEKING_STORE
+}
+
+enum ActivationCreatedByKind {
+  STAFF
+  BRAND
+}
+
 /// Run Huddle activation — single shared catalog row (Prod canon).
 model activation_opportunities {
-  id                    String           @id @default(cuid())
-  slug                  String           @unique
-  gsmActivationId       String?          @unique
+  id                    String                   @id @default(cuid())
+  slug                  String                   @unique
+  gsmActivationId       String?                  @unique
   name                  String
-  description           String           @db.Text
+  description           String                   @db.Text
+  concept               String?                  @db.Text
+  publicDescription     String?                  @db.Text
+  posterUrl             String?
   proposedDay           String?
+  localStartTime        String?
+  venueAddress          String?
   city                  String?
   state                 String?
   regionSlug            String?
-  phase                 RunHuddlePhase   @default(OPPORTUNITY)
-  status                String           @default("PROPOSED")
+  hostMode              ActivationHostMode       @default(UNSET)
+  hostStoreName         String?
+  phase                 RunHuddlePhase           @default(OPPORTUNITY)
+  status                String                   @default("PROPOSED")
   snapRaceName          String?
   coordinatorName       String?
   coordinatorRunClubId  String?
   estimatedRunMileage   Float?
   leadSponsorName       String?
   leadSponsorBrandId    String?
-  participatingBrands   Json             @default("[]")
-  participatingClubs    Json             @default("[]")
-  linkedClubs           Json             @default("[]")
+  participatingBrands   Json                     @default("[]")
+  participatingClubs    Json                     @default("[]")
+  linkedClubs           Json                     @default("[]")
   raceRegistryId        String?
   seededCityRunId       String?
   seededAt              DateTime?
-  imprintedAt           DateTime         @default(now())
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
+  createdByKind         ActivationCreatedByKind  @default(STAFF)
+  createdByBrandId      String?
+  createdByBrandUserId  String?
+  imprintedAt           DateTime                 @default(now())
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
 
   race_registry   race_registry?   @relation(fields: [raceRegistryId], references: [id], onDelete: SetNull)
   seeded_city_run city_runs?       @relation("ActivationSeededRun", fields: [seededCityRunId], references: [id], onDelete: SetNull)
@@ -1734,6 +1755,7 @@ model activation_opportunities {
   @@index([phase])
   @@index([raceRegistryId])
   @@index([leadSponsorBrandId])
+  @@index([createdByBrandId])
   @@map("activation_opportunities")
 }
 

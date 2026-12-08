@@ -29,11 +29,18 @@ Do **not** create `brand_activations` / `club_activations` rows for new claims. 
 | Brand Engage local imprint | **410** |
 | `POST .../join` (fork copy) | **410** — use `POST .../claim` |
 
+## Create wizard (brand + staff)
+
+Same payload, one Prod row: `name`, `concept`, `publicDescription`, `posterUrl`, `proposedDay`, `localStartTime`, `venueAddress`, `city`, `state`, `hostMode`, `hostStoreName`, `raceRegistryId?`, `invitedClubs[]`.
+
+`description` is stored as `publicDescription || concept` for older readers. Concept is never public.
+
 ## Write lanes
 
 | Actor | API |
 |-------|-----|
 | Staff | `POST/PATCH /api/staff/activation-opportunities` |
+| Brand create | `POST /api/brand/activations/mine` (parent row; stamps lead + optional store) |
 | Brand | `POST /api/brand/activations/opportunities/[slug]/claim` |
 | Club leader | `POST /api/runclub/[slug]/leader/activations/claim` |
 | Public read | `GET /api/public/activations/[slug]`, `GET /api/public/activation-opportunities` |

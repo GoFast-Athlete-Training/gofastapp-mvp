@@ -5,6 +5,8 @@ import {
   type ClubParticipantSnap,
 } from "@/lib/activations/participation";
 import type {
+  ActivationCreatedByKind,
+  ActivationHostMode,
   BrandActivationOrigin,
   ClubActivationOrigin,
   RunHuddlePhase,
@@ -21,10 +23,17 @@ export type OpportunityDto = {
   slug: string;
   name: string;
   description: string;
+  concept: string | null;
+  publicDescription: string | null;
+  posterUrl: string | null;
   proposedDay: string | null;
+  localStartTime: string | null;
+  venueAddress: string | null;
   city: string | null;
   state: string | null;
   regionSlug: string | null;
+  hostMode: ActivationHostMode;
+  hostStoreName: string | null;
   phase: RunHuddlePhase;
   status: string;
   snapRaceName: string | null;
@@ -40,6 +49,8 @@ export type OpportunityDto = {
   raceRegistryId: string | null;
   seededCityRunId: string | null;
   seededAt: string | null;
+  createdByKind: ActivationCreatedByKind;
+  createdByBrandId: string | null;
   imprintedAt: string;
   shareUrl: string;
 };
@@ -68,10 +79,17 @@ export function serializeOpportunity(row: activation_opportunities): Opportunity
     slug: row.slug,
     name: row.name,
     description: row.description,
+    concept: row.concept,
+    publicDescription: row.publicDescription,
+    posterUrl: row.posterUrl,
     proposedDay: row.proposedDay,
+    localStartTime: row.localStartTime,
+    venueAddress: row.venueAddress,
     city: row.city,
     state: row.state,
     regionSlug: row.regionSlug,
+    hostMode: row.hostMode,
+    hostStoreName: row.hostStoreName,
     phase: row.phase,
     status: row.status,
     snapRaceName: row.snapRaceName,
@@ -87,6 +105,8 @@ export function serializeOpportunity(row: activation_opportunities): Opportunity
     raceRegistryId: row.raceRegistryId,
     seededCityRunId: row.seededCityRunId,
     seededAt: row.seededAt?.toISOString() ?? null,
+    createdByKind: row.createdByKind,
+    createdByBrandId: row.createdByBrandId,
     imprintedAt: row.imprintedAt.toISOString(),
     shareUrl: activationShareUrl(row.slug),
   };

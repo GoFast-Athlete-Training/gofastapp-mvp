@@ -26,7 +26,11 @@ export function placeDayLabel(row: {
   city?: string | null;
   state?: string | null;
   proposedDay?: string | null;
+  localStartTime?: string | null;
+  venueAddress?: string | null;
 }): string {
-  const place = [row.city, row.state].filter(Boolean).join(", ") || "Location TBD";
-  return `${place} · ${row.proposedDay || "Date TBD"}`;
+  const place =
+    [row.venueAddress, row.city, row.state].filter(Boolean).join(", ") || "Location TBD";
+  const when = [row.proposedDay || "Date TBD", row.localStartTime].filter(Boolean).join(" · ");
+  return `${place} · ${when}`;
 }

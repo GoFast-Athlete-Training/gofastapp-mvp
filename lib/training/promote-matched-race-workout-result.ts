@@ -117,6 +117,7 @@ export async function findMatchedRaceWorkoutForAthleteRace(
       title: true,
       workoutType: true,
       planId: true,
+      plannedWorkoutId: true,
       garminDetailActivityId: true,
       actualDurationSeconds: true,
       actualDistanceMeters: true,
