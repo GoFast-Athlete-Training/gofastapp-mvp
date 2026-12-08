@@ -8,7 +8,7 @@ type GwmIntroRow = {
 
 /** True once the athlete has a persisted gofast_with_me row with creator framing. */
 export function hasGoFastWithMeStudioData(row: GwmIntroRow): boolean {
-  return Boolean(row?.creatorType);
+  return Boolean(row?.welcome?.trim() || row?.gofastWithMeBio?.trim());
 }
 
 export function shouldShowStudioExplainer(_row: GwmIntroRow, introDismissed: boolean): boolean {

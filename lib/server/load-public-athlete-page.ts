@@ -23,6 +23,8 @@ import {
 } from '@/lib/athlete-company/athlete-company-service';
 import { listPublicUpcomingRunsForAthlete } from '@/lib/public-athlete-upcoming-runs';
 import { listPublishedActivityPosts } from '@/lib/gofast-with-me/activity-posts';
+import { athleteHasPublishedCoachPage } from '@/lib/athlete-coach/athlete-coach-service';
+import { coachPublicLandingUrl } from '@/lib/athlete-coach/coach-public-url';
 
 const METERS_PER_MILE = 1609.344;
 
@@ -118,6 +120,12 @@ export async function loadPublicAthletePage(rawHandle: string) {
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
   const weekStart = startOfWeekMonday(now);
+
+  const publishedCoachPage = await athleteHasPublishedCoachPage(athlete.id);
+  const coachingPageUrl =
+    publishedCoachPage && athlete.gofastHandle?.trim()
+      ? coachPublicLandingUrl(athlete.gofastHandle)
+      : null;
 
   const [
     athleteRaceRows,
@@ -409,6 +417,7 @@ export async function loadPublicAthletePage(rawHandle: string) {
     publishedPlans,
     gofastWithMe,
     nextRace,
+    coachingPageUrl,
     publicActions: resolvePublicActions({
       gofastSlugSnapshot: gofastWithMe?.gofastSlugSnapshot ?? null,
       gofastHandle: athlete.gofastHandle,
@@ -416,6 +425,7 @@ export async function loadPublicAthletePage(rawHandle: string) {
       upcomingRuns,
       publishedPlans,
       joinableGroupTraining,
+      coachingPageUrl,
     }),
     athlete: {
       id: athlete.id,

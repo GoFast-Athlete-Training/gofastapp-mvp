@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { requireAthleteFromBearer } from '@/lib/training/require-athlete';
+import { athleteHasCoachDesignation } from '@/lib/coach-athlete-designation';
 import {
   buildGoFastWithMeUrl,
   ensureGoFastWithMeForAthlete,
@@ -22,11 +23,13 @@ export async function GET(request: Request) {
 
     const handle = athlete.gofastHandle?.trim();
     if (!handle) {
-      return NextResponse.json({
-        success: true,
-        hasHandle: false,
-        gofastWithMe: null,
-      });
+    const hasCoachDesignation = await athleteHasCoachDesignation(athlete.id);
+    return NextResponse.json({
+      success: true,
+      hasHandle: false,
+      gofastWithMe: null,
+      hasCoachDesignation,
+    });
     }
 
     let gofastWithMe = await getGoFastWithMeForAthlete(athlete.id);
@@ -38,6 +41,8 @@ export async function GET(request: Request) {
       gofastWithMe = await getGoFastWithMeForAthlete(athlete.id);
     }
 
+    const hasCoachDesignation = await athleteHasCoachDesignation(athlete.id);
+
     return NextResponse.json({
       success: true,
       hasHandle: true,
@@ -47,6 +52,7 @@ export async function GET(request: Request) {
         ? buildGoFastWithMeUrl(gofastWithMe.gofastSlugSnapshot)
         : null,
       gofastHandle: handle,
+      hasCoachDesignation,
     });
   } catch (e) {
     console.error('GET /api/me/gofast-with-me', e);

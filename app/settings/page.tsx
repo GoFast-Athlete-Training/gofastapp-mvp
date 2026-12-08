@@ -10,8 +10,6 @@ import { LocalStorageAPI } from '@/lib/localstorage';
 import AthleteAppShell from '@/components/athlete/AthleteAppShell';
 import api from '@/lib/api';
 import { athletePublicLandingUrl } from '@/lib/gofast-with-me/athlete-community-routes';
-import GoFastWithMeCreatorTypeSettings from '@/components/gofast-with-me/GoFastWithMeCreatorTypeSettings';
-import type { GoFastWithMeCreatorType } from '@/lib/gofast-with-me/gofast-with-me-service';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -34,9 +32,7 @@ export default function SettingsPage() {
   } | null>(null);
   const [payoutPrepStatus, setPayoutPrepStatus] = useState<"MISSING" | "READY" | null>(null);
 
-  const [gwmCreatorType, setGwmCreatorType] = useState<GoFastWithMeCreatorType | null>(null);
-  const [gwmCoachSpecialty, setGwmCoachSpecialty] = useState<string | null>(null);
-  const [gwmLoading, setGwmLoading] = useState(false);
+  const [hasCoachDesignation, setHasCoachDesignation] = useState<boolean | null>(null);
 
   useEffect(() => {
     const id = LocalStorageAPI.getAthleteId();
@@ -97,22 +93,16 @@ export default function SettingsPage() {
   }, [athlete?.role]);
 
   useEffect(() => {
-    if (!athlete?.gofastHandle?.trim()) return;
-    setGwmLoading(true);
+    if (!athleteReady) return;
     api
       .get('/me/gofast-with-me')
       .then((res) => {
-        const gwm = res.data?.gofastWithMe;
-        if (gwm) {
-          setGwmCreatorType(gwm.creatorType ?? null);
-          setGwmCoachSpecialty(gwm.coachSpecialty ?? null);
+        if (res.data?.success) {
+          setHasCoachDesignation(Boolean(res.data.hasCoachDesignation));
         }
       })
-      .catch(() => {
-        /* optional section */
-      })
-      .finally(() => setGwmLoading(false));
-  }, [athlete?.gofastHandle]);
+      .catch(() => setHasCoachDesignation(null));
+  }, [athleteReady]);
 
   const copyPublicProfileUrl = async () => {
     const h = athlete?.gofastHandle;
@@ -258,29 +248,36 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {/* GoFast With Me creator type */}
+          {hasCoachDesignation === false ? (
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <h2 className="text-xl font-semibold text-gray-900 mb-1">Coach on GoFast</h2>
+              <p className="text-gray-600 text-sm mb-4">
+                Training athletes, publishing programs, and managing your storefront happen on the
+                Coach Platform — not in the athlete app.
+              </p>
+              <a
+                href={
+                  process.env.NEXT_PUBLIC_COACH_PLATFORM_URL?.replace(/\/$/, '') ||
+                  'https://coachplatform.gofastcrushgoals.com'
+                }
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold transition"
+              >
+                I coach — open Coach Platform
+              </a>
+            </div>
+          ) : null}
+
           {athlete?.gofastHandle?.trim() ? (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <h2 className="text-xl font-semibold text-gray-900 mb-1">GoFast With Me</h2>
               <p className="text-gray-600 text-sm mb-4">
-                Creator type for your public With Me landing. Set once during studio onboarding — edit
-                here anytime.
+                Edit your public community landing, story, and content in the studio.
               </p>
-              {gwmLoading ? (
-                <p className="text-sm text-gray-500">Loading…</p>
-              ) : (
-                <GoFastWithMeCreatorTypeSettings
-                  initialCreatorType={gwmCreatorType}
-                  initialCoachSpecialty={gwmCoachSpecialty}
-                  onSaved={({ creatorType, coachSpecialty }) => {
-                    setGwmCreatorType(creatorType);
-                    setGwmCoachSpecialty(coachSpecialty);
-                  }}
-                />
-              )}
               <Link
                 href="/gofast-contentbuilder"
-                className="inline-block mt-4 text-sm font-semibold text-orange-600 hover:text-orange-700"
+                className="inline-block text-sm font-semibold text-orange-600 hover:text-orange-700"
               >
                 Open My Community →
               </Link>

@@ -15,6 +15,14 @@ export function isCoachHostname(hostname: string): boolean {
   return hostname.toLowerCase().startsWith('coach.');
 }
 
+/** External Coach Platform desk (not legacy coach-hub on Prod). */
+export function coachPlatformBaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_COACH_PLATFORM_URL?.replace(/\/$/, '') ||
+    'https://coachplatform.gofastcrushgoals.com'
+  );
+}
+
 export function isLeaderHostname(hostname: string): boolean {
   return hostname.toLowerCase().startsWith('leader.');
 }
@@ -66,7 +74,7 @@ export function resolveRootEntryPath(opts: {
   }
 
   if (intent === 'coach') {
-    return opts.isAuthenticated ? '/coach-hub' : '/coach-signup';
+    return '/coach-signup';
   }
 
   if (opts.isAuthenticated) {

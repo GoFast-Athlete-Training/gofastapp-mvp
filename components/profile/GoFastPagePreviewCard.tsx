@@ -344,15 +344,8 @@ export default function GoFastPagePreviewCard({
           data.gofastWithMe?.whatYoullSeeHere?.trim() ||
           data.gofastWithMe?.sportFocus?.trim() ||
           data.gofastWithMe?.modelFocus?.trim() ||
-          data.gofastWithMe?.myAchievements?.trim() ||
-          data.gofastWithMe?.coachSpecialty?.trim()) ? (
+          data.gofastWithMe?.myAchievements?.trim()) ? (
           <section className="rounded-2xl border border-amber-500/30 bg-zinc-900/85 p-5 space-y-4">
-            {data.gofastWithMe?.creatorType === "coach" &&
-            data.gofastWithMe?.coachSpecialty?.trim() ? (
-              <p className="text-xs font-semibold uppercase tracking-wide text-violet-300">
-                Coaching · {data.gofastWithMe.coachSpecialty.trim()}
-              </p>
-            ) : null}
             {data.gofastWithMe?.welcome?.trim() ? (
               <div>
                 <div className="text-amber-400/90 text-xs font-semibold uppercase tracking-wide mb-2">

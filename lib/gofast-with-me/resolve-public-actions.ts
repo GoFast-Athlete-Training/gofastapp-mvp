@@ -14,6 +14,7 @@ type ResolvePublicActionsInput = {
   upcomingRuns: { gorunPath: string; title: string }[];
   publishedPlans: { slug: string; title: string }[];
   joinableGroupTraining: { handle: string } | null;
+  coachingPageUrl?: string | null;
 };
 
 /** Derive join actions from real hydrated modules — no fake CTA config. */
@@ -41,6 +42,14 @@ export function resolvePublicActions(input: ResolvePublicActionsInput): PublicAc
     actions.push({
       label: 'Join group training',
       href: `${appBase}/join/training/${encodeURIComponent(input.joinableGroupTraining.handle)}`,
+    });
+  }
+
+  const coachingUrl = input.coachingPageUrl?.trim();
+  if (coachingUrl) {
+    actions.push({
+      label: 'Coach with me',
+      href: coachingUrl,
     });
   }
 

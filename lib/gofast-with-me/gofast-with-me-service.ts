@@ -265,19 +265,7 @@ export async function updateGoFastWithMeIntro(
         ? null
         : normalizeGoFastWithMePhotoType(String(input.gofastWithMePhotoType));
   }
-  if (input.creatorType !== undefined) {
-    const ct = normalizeCreatorType(input.creatorType);
-    if (input.creatorType != null && input.creatorType !== '' && !ct) {
-      throw new Error('creatorType must be "person" or "coach"');
-    }
-    data.creatorType = ct;
-    if (ct === 'person') {
-      data.coachSpecialty = null;
-    }
-  }
-  if (input.coachSpecialty !== undefined) {
-    data.coachSpecialty = trimOrNull(input.coachSpecialty);
-  }
+  // creatorType / coachSpecialty retired — coach designation lives on athlete_product_roles.COACH.
   if (input.instagramDescription !== undefined) {
     data.instagramDescription = trimOrNull(input.instagramDescription);
   }

@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 import { GOFAST_COMPANY_ID } from '@/lib/goFastCompanyConfig';
 import { createAthlete } from '@/lib/domain-athlete';
 import { normalizeGoFastWithMeSlug } from '@/lib/gofast-with-me/gofast-with-me-url-service';
+import { athleteHasCoachDesignation } from '@/lib/coach-athlete-designation';
 import { ensureAthleteCoachProfile } from '@/lib/athlete-coach/athlete-coach-service';
 import { coachPublicLandingUrl } from '@/lib/athlete-coach/coach-public-url';
 
@@ -62,7 +63,7 @@ async function uniqueHandle(preferred: string, athleteId: string): Promise<strin
 
 /**
  * POST /api/coach/catalog/publish
- * Coach Firebase Bearer → ensure Athlete (same UID) + isCoach + athlete_coach_* catalog.
+ * Coach Firebase Bearer → published athlete_coach_* catalog (designation required; no isCoach writes).
  * Does not merge Coach.id with Athlete.id.
  */
 export async function POST(request: Request) {
@@ -138,7 +139,6 @@ export async function POST(request: Request) {
       await prisma.athlete.update({
         where: { id: athleteId },
         data: {
-          isCoach: true,
           ...(email ? { email } : {}),
           ...(firstName !== undefined ? { firstName } : {}),
           ...(lastName !== undefined ? { lastName } : {}),
@@ -165,12 +165,22 @@ export async function POST(request: Request) {
       await prisma.athlete.update({
         where: { id: athleteId },
         data: {
-          isCoach: true,
           photoURL: body.athlete?.photoURL?.trim() || null,
           city: body.athlete?.city?.trim() || null,
           state: body.athlete?.state?.trim() || null,
         },
       });
+    }
+
+    const designated = await athleteHasCoachDesignation(athleteId);
+    if (!designated) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Complete coach onboarding on Coach Platform before publishing.',
+        },
+        { status: 403 }
+      );
     }
 
     const handlePref =

@@ -1,3 +1,4 @@
+import { athleteHasCoachDesignation } from '@/lib/coach-athlete-designation';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { normalizeGoFastWithMeSlug } from '@/lib/gofast-with-me/gofast-with-me-url-service';
@@ -68,8 +69,10 @@ export async function loadAthleteCoachEditorPayload(
       },
     },
   });
-  if (!athlete?.isCoach) return null;
-  return athlete as AthleteCoachEditorPayload;
+  if (!athlete) return null;
+  const designated = await athleteHasCoachDesignation(athlete.id);
+  if (!designated) return null;
+  return { ...athlete, isCoach: true } as AthleteCoachEditorPayload;
 }
 
 export type CoachPublicOffering = {
@@ -179,7 +182,9 @@ export async function loadPublicCoachPage(rawHandle: string): Promise<CoachPubli
     },
   });
 
-  if (!athlete?.isCoach || !athlete.athlete_coach_profile) return null;
+  if (!athlete?.athlete_coach_profile) return null;
+  const designated = await athleteHasCoachDesignation(resolved.athleteId);
+  if (!designated) return null;
   if (!athlete.athlete_coach_profile.isPublished) return null;
 
   const { runnerPublicLandingUrl } = await import('@/lib/gofast-with-me/runner-public-url');
@@ -211,12 +216,13 @@ export async function loadPublicCoachPage(rawHandle: string): Promise<CoachPubli
 }
 
 export async function athleteHasPublishedCoachPage(athleteId: string): Promise<boolean> {
+  const designated = await athleteHasCoachDesignation(athleteId);
+  if (!designated) return false;
   const row = await prisma.athlete.findUnique({
     where: { id: athleteId },
     select: {
-      isCoach: true,
       athlete_coach_profile: { select: { isPublished: true } },
     },
   });
-  return Boolean(row?.isCoach && row.athlete_coach_profile?.isPublished);
+  return Boolean(row?.athlete_coach_profile?.isPublished);
 }

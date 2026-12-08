@@ -7,6 +7,7 @@ import { auth } from '@/lib/firebase';
 import Image from 'next/image';
 import { LocalStorageAPI } from '@/lib/localstorage';
 import {
+  coachPlatformBaseUrl,
   resolveRootEntryPath,
   resolveRootHostIntent,
   type RootHostIntent,
@@ -53,9 +54,15 @@ export default function RootPage() {
     if (isLoading) return;
     if (typeof window === 'undefined') return;
 
+    const hostname = window.location.hostname;
+    const intent = resolveRootHostIntent(hostname);
+    if (intent === 'coach' && isAuthenticated) {
+      window.location.replace(`${coachPlatformBaseUrl()}/dashboard`);
+      return;
+    }
     router.replace(
       resolveRootEntryPath({
-        hostname: window.location.hostname,
+        hostname,
         isAuthenticated,
       })
     );

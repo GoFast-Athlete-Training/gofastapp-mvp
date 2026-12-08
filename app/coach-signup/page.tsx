@@ -14,6 +14,7 @@ import { auth } from '@/lib/firebase';
 import { signInWithGoogle } from '@/lib/auth';
 import api from '@/lib/api';
 import { LocalStorageAPI } from '@/lib/localstorage';
+import { coachPlatformUrl } from '@/lib/coach-platform-redirect';
 
 async function loadOrCreateCoach() {
   try {
@@ -68,7 +69,7 @@ export default function CoachSignupPage() {
           localStorage.setItem('firebaseId', user.uid);
           localStorage.setItem('email', user.email || '');
           LocalStorageAPI.setCoachId(out.coachId);
-          router.replace('/coach-hub');
+          window.location.replace(coachPlatformUrl('/signup'));
           return;
         }
       } catch (err) {
@@ -89,7 +90,7 @@ export default function CoachSignupPage() {
     localStorage.setItem('firebaseId', user.uid);
     localStorage.setItem('email', user.email || '');
     LocalStorageAPI.setCoachId(out.coachId);
-    router.replace('/coach-hub');
+    window.location.replace(coachPlatformUrl('/dashboard'));
   };
 
   const handleGoogle = async () => {

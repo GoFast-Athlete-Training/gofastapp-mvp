@@ -14,6 +14,7 @@ enum AthleteRole {
   CLUB_LEADER   // Club leader - can manage their RunClub's CityRuns
   AMBASSADOR    // Ambassador - can manage their RunClub's CityRuns (future)
   RUN_MANAGER   // Run Manage host — staff-attributed run authoring (athlete session)
+  COACH         // Individual coach — Coach Platform onboarding; not set by storefront publish
 }
 
 /// At most one ACTIVE training plan per athlete (enforced in application code).
