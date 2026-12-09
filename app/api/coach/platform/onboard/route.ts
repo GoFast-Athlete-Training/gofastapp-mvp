@@ -29,14 +29,47 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Invalid token' }, { status: 401 });
     }
 
+    type CoachSnapshot = {
+      email?: string | null;
+      firstName?: string | null;
+      lastName?: string | null;
+      photoURL?: string | null;
+    };
+    let platformCoach: CoachSnapshot | null = null;
+    try {
+      const body = await request.json();
+      if (body?.coach && typeof body.coach === 'object') {
+        platformCoach = body.coach as CoachSnapshot;
+      }
+    } catch {
+      // body optional
+    }
+
     const firebaseId = decoded.uid;
-    const email = decoded.email?.trim() || null;
+    const tokenEmail = decoded.email?.trim() || null;
     const displayName =
       (decoded as { name?: string }).name ||
       (decoded as { displayName?: string }).displayName ||
       undefined;
-    const picture = (decoded as { picture?: string }).picture || undefined;
-    const { firstName, lastName } = coachDisplayNameFromToken(displayName);
+    const tokenPicture = (decoded as { picture?: string }).picture || undefined;
+    const fromToken = coachDisplayNameFromToken(displayName);
+
+    const email =
+      platformCoach?.email?.trim() ||
+      tokenEmail ||
+      null;
+    const firstName =
+      platformCoach?.firstName?.trim() ||
+      fromToken.firstName ||
+      null;
+    const lastName =
+      platformCoach?.lastName?.trim() ||
+      fromToken.lastName ||
+      null;
+    const picture =
+      platformCoach?.photoURL?.trim() ||
+      tokenPicture ||
+      undefined;
 
     let company = await prisma.go_fast_companies.findUnique({
       where: { id: GOFAST_COMPANY_ID },
@@ -72,16 +105,18 @@ export async function POST(request: Request) {
         where: { id: created.id },
         select: { id: true, firstName: true, lastName: true, email: true, photoURL: true },
       });
-    } else if (email || firstName || lastName || picture) {
-      await prisma.athlete.update({
-        where: { id: athlete.id },
-        data: {
-          ...(email ? { email } : {}),
-          ...(firstName ? { firstName } : {}),
-          ...(lastName ? { lastName } : {}),
-          ...(picture && !athlete.photoURL ? { photoURL: picture } : {}),
-        },
-      });
+    } else {
+      const shellPatch: Record<string, string> = {};
+      if (email) shellPatch.email = email;
+      if (firstName) shellPatch.firstName = firstName;
+      if (lastName) shellPatch.lastName = lastName;
+      if (picture) shellPatch.photoURL = picture;
+      if (Object.keys(shellPatch).length > 0) {
+        await prisma.athlete.update({
+          where: { id: athlete.id },
+          data: shellPatch,
+        });
+      }
     }
 
     if (!athlete) {

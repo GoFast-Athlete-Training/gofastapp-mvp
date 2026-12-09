@@ -68,7 +68,7 @@ function buildProfileCard(profile: ShareHubProfileStatus): ShareCreatorCardModel
     return {
       id: "profile",
       title: "Public profile",
-      description: "Set your handle, then manage GoFastWithMe so others can find and join you.",
+      description: "Set your handle so others can find your public profile and follow you.",
       state: "setup",
       statusLine: "Handle not set yet",
       primaryLabel: "Set up profile",
@@ -95,12 +95,12 @@ function buildProfileCard(profile: ShareHubProfileStatus): ShareCreatorCardModel
 
   return {
     id: "profile",
-    title: "GoFastWithMe",
-    description: "How others find and join you — landing, runs, plans, and community.",
+    title: "Public profile",
+    description: "How others find you — training, runs, follow, and chatter.",
     state: "manage",
     statusLine,
-    primaryLabel: "Content builder",
-    primaryHref: "/gofast-contentbuilder",
+    primaryLabel: "Profile & share",
+    primaryHref: "/profile/share",
     secondaryLabel: profile.publicPageUrl ? "View public page" : undefined,
     secondaryHref: profile.publicPageUrl ?? undefined,
   };

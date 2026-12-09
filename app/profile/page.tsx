@@ -9,9 +9,15 @@ import { LocalStorageAPI } from '@/lib/localstorage';
 import Link from 'next/link';
 import MissingPaceBanner from '@/components/profile/MissingPaceBanner';
 import PersonalCommunityCard from '@/components/profile/PersonalCommunityCard';
+import { AthleteRewardsPanel } from '@/components/profile/AthleteRewardsPanel';
 
 import { athletePublicLandingUrl } from '@/lib/gofast-with-me/athlete-community-routes';
-import { CONTENT_BUILDER_LABEL, CONTENT_BUILDER_PATH } from '@/lib/athlete/community-nav';
+import {
+  CONTENT_BUILDER_LABEL,
+  CONTENT_BUILDER_PATH,
+  GOFAST_LINKS_LABEL,
+  GOFAST_LINKS_PATH,
+} from '@/lib/athlete/community-nav';
 import { formatFiveKPacePerMile } from '@/utils/formatPace';
 
 type PublicGoalPayload = {
@@ -186,6 +192,10 @@ export default function ProfilePage() {
       </Link>
       <MissingPaceBanner fiveKPace={fiveKPace} />
 
+      <div className="mb-8">
+        <AthleteRewardsPanel compact />
+      </div>
+
       {/* Hero */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-6 mb-10 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
         <div className="flex-shrink-0">
@@ -319,9 +329,10 @@ export default function ProfilePage() {
       <div className="space-y-10">
         {/* Public profile summary */}
         <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-gray-900">Public profile</h2>
-          <p className="text-sm text-gray-600 mt-1">
-            Basic identity — what people see when they click your name in chatter, run RSVPs, and member lists.
+          <h2 className="text-lg font-bold text-gray-900">Your public profile</h2>
+          <p className="text-sm text-gray-600 mt-1 max-w-xl">
+            Built from how you train, host runs, and follow others — goal, plan, and upcoming runs show
+            automatically when you use GoFast. Followers get Chatter after they follow you.
           </p>
           <div className="flex flex-wrap gap-2 mt-4">
             {pill('Photo', !!photoURL)}
@@ -331,40 +342,56 @@ export default function ProfilePage() {
             {pill('Location', !!(city || state))}
             {pill('Sport', !!primarySport)}
           </div>
-          <button
-            type="button"
-            onClick={() => router.push('/athlete-edit-profile')}
-            className="mt-4 text-sm font-semibold text-orange-600 hover:text-orange-700"
-          >
-            Edit public profile →
-          </button>
-        </section>
-
-        <section className="rounded-2xl border border-orange-100 bg-orange-50/40 p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-gray-900">{CONTENT_BUILDER_LABEL}</h2>
-          <p className="text-sm text-gray-600 mt-1 max-w-xl">
-            Landing copy, story, tips, and routes for your public handle — plus links to your follower
-            community from the app nav.
-          </p>
-          <div className="flex flex-wrap gap-2 mt-4">
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
             <button
               type="button"
-              onClick={() => router.push(CONTENT_BUILDER_PATH)}
+              onClick={() => router.push('/athlete-edit-profile')}
               className="text-sm font-semibold text-orange-600 hover:text-orange-700"
             >
-              Open content builder →
+              Edit identity →
             </button>
             {liveGoFastUrl ? (
               <a
                 href={liveGoFastUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm font-semibold text-gray-600 hover:text-gray-800"
+                className="text-sm font-semibold text-gray-700 hover:text-gray-900"
               >
                 View public page →
               </a>
             ) : null}
+            {handle ? (
+              <Link
+                href={GOFAST_LINKS_PATH}
+                className="text-sm font-semibold text-gray-700 hover:text-gray-900"
+              >
+                {GOFAST_LINKS_LABEL} (bio link page) →
+              </Link>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => router.push('/profile/share')}
+              className="text-sm font-semibold text-gray-700 hover:text-gray-900"
+            >
+              Share hub →
+            </button>
           </div>
+          <details className="mt-5 rounded-lg border border-dashed border-gray-200 bg-gray-50/80 p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-gray-800">
+              Advanced: {CONTENT_BUILDER_LABEL}
+            </summary>
+            <p className="mt-2 text-sm text-gray-600">
+              Optional story, reflections, think pieces, and routes — not required for MVP1 public
+              profile.
+            </p>
+            <button
+              type="button"
+              onClick={() => router.push(CONTENT_BUILDER_PATH)}
+              className="mt-2 text-sm font-semibold text-orange-600 hover:text-orange-700"
+            >
+              Open {CONTENT_BUILDER_LABEL} →
+            </button>
+          </details>
         </section>
 
         {athleteId ? (

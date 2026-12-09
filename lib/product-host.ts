@@ -23,6 +23,10 @@ export function coachPlatformBaseUrl(): string {
   );
 }
 
+export function coachPlatformSignupUrl(): string {
+  return `${coachPlatformBaseUrl()}/signup`;
+}
+
 export function isLeaderHostname(hostname: string): boolean {
   return hostname.toLowerCase().startsWith('leader.');
 }

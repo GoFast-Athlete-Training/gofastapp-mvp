@@ -4,7 +4,7 @@
 
 - **GoFastWithMe** (`gofast_with_me`) is the public landing identity row, owned by `athleteId`.
 - **Follow** targets the **owner athlete**, not the GoFastWithMe row.
-- **Implementation today:** `gofast_container_memberships` (athlete-to-athlete junction).
+- **Implementation today:** `gfwm_athlete` (athlete-to-athlete junction; renamed from `gofast_container_memberships`).
 - **User-facing name:** Follow / followers — not container/community.
 
 ## Public hydration
@@ -20,9 +20,9 @@ Follow CTA is derived in [`lib/gofast-with-me/resolve-public-actions.ts`](../lib
 ## Membership model (current DB)
 
 ```prisma
-model gofast_container_memberships {
-  containerAthleteId String  // athlete being followed
-  memberAthleteId    String  // follower
+model gfwm_athlete {
+  athleteId       String  // host athlete being followed
+  memberAthleteId String  // follower
 }
 ```
 

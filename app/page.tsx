@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { LocalStorageAPI } from '@/lib/localstorage';
 import {
   coachPlatformBaseUrl,
+  coachPlatformSignupUrl,
   resolveRootEntryPath,
   resolveRootHostIntent,
   type RootHostIntent,
@@ -56,8 +57,10 @@ export default function RootPage() {
 
     const hostname = window.location.hostname;
     const intent = resolveRootHostIntent(hostname);
-    if (intent === 'coach' && isAuthenticated) {
-      window.location.replace(`${coachPlatformBaseUrl()}/dashboard`);
+    if (intent === 'coach') {
+      window.location.replace(
+        isAuthenticated ? `${coachPlatformBaseUrl()}/dashboard` : coachPlatformSignupUrl()
+      );
       return;
     }
     router.replace(
@@ -123,7 +126,7 @@ export default function RootPage() {
           )}
           <button
             onClick={() => {
-              if (isCoachIntent) router.replace('/coach-signup');
+              if (isCoachIntent) window.location.replace(coachPlatformSignupUrl());
               else if (isClubManagerIntent) router.replace('/welcome-clubmanager');
               else router.replace('/signup?intent=club-leader');
             }}

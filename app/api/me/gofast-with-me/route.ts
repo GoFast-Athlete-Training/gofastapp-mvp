@@ -72,8 +72,6 @@ const INTRO_FIELDS = [
   'gofastWithMePhotoFocusY',
   'gofastWithMePhotoZoom',
   'gofastWithMePhotoType',
-  'creatorType',
-  'coachSpecialty',
   'instagramDescription',
   'runnerStory',
   'runnerStoryTitle',
@@ -155,7 +153,7 @@ export async function PATCH(request: Request) {
         {
           success: false,
           error:
-            'Provide intro fields (welcome, gofastWithMeBio, whatYoullSeeHere, sportFocus, modelFocus, myAchievements, gofastWithMePhotoUrl, gofastWithMePhotoFocusX, gofastWithMePhotoFocusY, gofastWithMePhotoZoom, gofastWithMePhotoType, creatorType, coachSpecialty), customSlug, or useGofastHandle',
+            'Provide intro fields (welcome, gofastWithMeBio, whatYoullSeeHere, sportFocus, modelFocus, myAchievements, gofastWithMePhotoUrl, gofastWithMePhotoFocusX, gofastWithMePhotoFocusY, gofastWithMePhotoZoom, gofastWithMePhotoType), customSlug, or useGofastHandle',
         },
         { status: 400 }
       );

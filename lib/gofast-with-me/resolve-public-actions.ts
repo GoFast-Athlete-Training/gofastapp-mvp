@@ -22,6 +22,14 @@ export function resolvePublicActions(input: ResolvePublicActionsInput): PublicAc
   const appBase = getGoFastAppPublicUrl().replace(/\/$/, '');
   const actions: PublicAction[] = [];
 
+  const coachingUrl = input.coachingPageUrl?.trim();
+  if (coachingUrl) {
+    actions.push({
+      label: 'See my coaching page',
+      href: coachingUrl,
+    });
+  }
+
   if (input.upcomingRuns.length > 0) {
     const run = input.upcomingRuns[0];
     actions.push({
@@ -42,14 +50,6 @@ export function resolvePublicActions(input: ResolvePublicActionsInput): PublicAc
     actions.push({
       label: 'Join group training',
       href: `${appBase}/join/training/${encodeURIComponent(input.joinableGroupTraining.handle)}`,
-    });
-  }
-
-  const coachingUrl = input.coachingPageUrl?.trim();
-  if (coachingUrl) {
-    actions.push({
-      label: 'Coach with me',
-      href: coachingUrl,
     });
   }
 

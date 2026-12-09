@@ -590,10 +590,10 @@ function AthleteEditProfileInner() {
           {activeTab === 'about-you' && (
             <div className="space-y-5">
               <p className="text-sm text-gray-600 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
-                These are your in-app profile fields — who you are inside GoFast. For your public
-                GoFastWithMe landing (runs, plans, community), use{' '}
-                <Link href="/gofast-contentbuilder" className="font-semibold text-orange-600 hover:text-orange-700">
-                  Content builder
+                These fields feed your public athlete profile (bio, Instagram, location). Training,
+                hosted runs, and followers fill in the rest automatically. Optional extras:{' '}
+                <Link href="/profile" className="font-semibold text-orange-600 hover:text-orange-700">
+                  Profile
                 </Link>
                 .
               </p>
@@ -624,10 +624,10 @@ function AthleteEditProfileInner() {
 
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href="/gofast-contentbuilder"
+                  href="/profile"
                   className="inline-flex items-center px-4 py-2 rounded-lg border border-orange-200 text-sm font-semibold text-orange-800 hover:bg-orange-50"
                 >
-                  Manage GoFastWithMe →
+                  Public profile & share →
                 </Link>
                 {liveGoFastUrl ? (
                   <a

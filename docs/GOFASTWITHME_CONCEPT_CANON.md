@@ -1,5 +1,7 @@
 # GoFastWithMe Concept Canon
 
+> **MVP1 (2026-12):** Day-to-day product priority is the **unified athlete public profile** and coaching distribution — see [MVP1_PROFILE_CANON.md](./MVP1_PROFILE_CANON.md) and [MVP1_ATHLETE_PROFILE_AND_COACHING_DISTRIBUTION.md](./MVP1_ATHLETE_PROFILE_AND_COACHING_DISTRIBUTION.md). Studio/CMS flows below are **deferred** unless explicitly revived; infrastructure remains in code.
+
 ## Core Mental Model
 
 GoFastWithMe is the public-facing concept layer. It is how someone discovers an athlete, understands what they offer, and decides whether to follow or join something.

@@ -271,16 +271,25 @@ export default function SettingsPage() {
 
           {athlete?.gofastHandle?.trim() ? (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h2 className="text-xl font-semibold text-gray-900 mb-1">GoFast With Me</h2>
+              <h2 className="text-xl font-semibold text-gray-900 mb-1">Public profile</h2>
               <p className="text-gray-600 text-sm mb-4">
-                Edit your public community landing, story, and content in the studio.
+                Your runner page updates from training and runs. Manage followers from Community in the
+                app nav.
               </p>
-              <Link
-                href="/gofast-contentbuilder"
-                className="inline-block text-sm font-semibold text-orange-600 hover:text-orange-700"
-              >
-                Open My Community →
-              </Link>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/profile"
+                  className="inline-block text-sm font-semibold text-orange-600 hover:text-orange-700"
+                >
+                  Profile & share →
+                </Link>
+                <Link
+                  href="/community/hub"
+                  className="inline-block text-sm font-semibold text-sky-700 hover:text-sky-900"
+                >
+                  Manage Community →
+                </Link>
+              </div>
             </div>
           ) : null}
 

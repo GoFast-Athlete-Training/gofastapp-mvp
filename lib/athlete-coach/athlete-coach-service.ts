@@ -164,7 +164,6 @@ export async function loadPublicCoachPage(rawHandle: string): Promise<CoachPubli
   const athlete = await prisma.athlete.findUnique({
     where: { id: resolved.athleteId },
     select: {
-      isCoach: true,
       firstName: true,
       lastName: true,
       photoURL: true,
@@ -216,13 +215,8 @@ export async function loadPublicCoachPage(rawHandle: string): Promise<CoachPubli
 }
 
 export async function athleteHasPublishedCoachPage(athleteId: string): Promise<boolean> {
-  const designated = await athleteHasCoachDesignation(athleteId);
-  if (!designated) return false;
-  const row = await prisma.athlete.findUnique({
-    where: { id: athleteId },
-    select: {
-      athlete_coach_profile: { select: { isPublished: true } },
-    },
-  });
-  return Boolean(row?.athlete_coach_profile?.isPublished);
+  const { athleteHasPublishedCoachStorefront } = await import(
+    '@/lib/athlete-coach/coach-storefront-available'
+  );
+  return athleteHasPublishedCoachStorefront(athleteId);
 }
