@@ -23,6 +23,7 @@ import {
 } from "@/lib/training/preset-distance-match";
 import { metersToMiles } from "@/lib/pace-utils";
 import AthleteAppShell from "@/components/athlete/AthleteAppShell";
+import TrainingCoachDiscoverCard from "@/components/training/TrainingCoachDiscoverCard";
 import { DateField } from "@/components/athlete/DateField";
 import { AthletePresetBuilder } from "@/components/training/AthletePresetBuilder";
 import {
@@ -2437,6 +2438,8 @@ export default function TrainingSetupClient() {
           {orientationError && (
             <p className="mb-4 text-sm text-red-600">{orientationError}</p>
           )}
+
+          <TrainingCoachDiscoverCard className="mb-6" />
 
           {!loadingOrientation && activePlans.length > 0 && (
             <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">

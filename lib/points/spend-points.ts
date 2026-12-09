@@ -1,59 +1,80 @@
-import {
-  PointsLedgerEntryStatus,
-  PointsLedgerEntryType,
-  Prisma,
-} from "@prisma/client";
+import { PointsTransactionStatus, PointsTransactionType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ensurePointsWalletForAthlete } from "@/lib/points/ensure-points-wallet";
-import { getPointsWalletBalance } from "@/lib/points/points-balance";
+import { getWalletBalancePoints } from "@/lib/points/points-balance";
+import { newPointsTransactionId } from "@/lib/points/points-transaction-id";
 
-export type SpendPointsInput = {
+export type RedeemPointsInput = {
   athleteId: string;
   amountPoints: number;
   reference: string;
   source?: string;
 };
 
-export type SpendPointsResult =
-  | { ok: true; spent: true; ledgerEntryId: string; balanceAfter: number }
+export type RedeemPointsResult =
+  | { ok: true; redeemed: true; transactionId: string; balanceAfter: number }
   | { ok: false; error: string; code: "invalid_amount" | "insufficient_balance" | "duplicate" };
 
-function newLedgerId(): string {
-  const timestamp = Date.now().toString(36);
-  const random = Math.random().toString(36).substring(2, 15);
-  return `pl${timestamp}${random}`;
-}
-
-/** MVP spend — ledger DEBIT with balance check (no redemption catalog yet). */
-export async function spendPoints(input: SpendPointsInput): Promise<SpendPointsResult> {
+/** Redeem points — negative transaction + wallet decrement. */
+export async function redeemPoints(input: RedeemPointsInput): Promise<RedeemPointsResult> {
   if (!Number.isFinite(input.amountPoints) || input.amountPoints <= 0) {
     return { ok: false, error: "amountPoints must be positive", code: "invalid_amount" };
   }
 
   const pointsWalletId = await ensurePointsWalletForAthlete(input.athleteId);
-  const { total } = await getPointsWalletBalance(pointsWalletId);
-  if (total < input.amountPoints) {
-    return { ok: false, error: "Insufficient points balance", code: "insufficient_balance" };
-  }
+  const debitAmount = -input.amountPoints;
 
   try {
-    const entry = await prisma.points_ledger_entries.create({
-      data: {
-        id: newLedgerId(),
-        pointsWalletId,
-        amountPoints: input.amountPoints,
-        entryType: PointsLedgerEntryType.SPEND,
-        reference: input.reference,
-        source: input.source ?? "spend:stub",
-        status: PointsLedgerEntryStatus.COMPLETED,
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      const wallet = await tx.athlete_points_wallets.findUnique({
+        where: { id: pointsWalletId },
+        select: { balancePoints: true },
+      });
+      const balance = wallet?.balancePoints ?? 0;
+      if (balance < input.amountPoints) {
+        throw new Error("INSUFFICIENT_BALANCE");
+      }
+
+      const txn = await tx.athlete_points_transactions.create({
+        data: {
+          id: newPointsTransactionId(),
+          pointsWalletId,
+          amountPoints: debitAmount,
+          transactionType: PointsTransactionType.REDEEMED_POINTS,
+          reference: input.reference,
+          source: input.source ?? "redeem:stub",
+          status: PointsTransactionStatus.COMPLETED,
+        },
+      });
+      const updated = await tx.athlete_points_wallets.update({
+        where: { id: pointsWalletId },
+        data: { balancePoints: { increment: debitAmount } },
+        select: { balancePoints: true },
+      });
+      return { transactionId: txn.id, balanceAfter: updated.balancePoints };
     });
-    const balanceAfter = total - input.amountPoints;
-    return { ok: true, spent: true, ledgerEntryId: entry.id, balanceAfter };
+    return {
+      ok: true,
+      redeemed: true,
+      transactionId: result.transactionId,
+      balanceAfter: result.balanceAfter,
+    };
   } catch (err) {
+    if (err instanceof Error && err.message === "INSUFFICIENT_BALANCE") {
+      return { ok: false, error: "Insufficient points balance", code: "insufficient_balance" };
+    }
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return { ok: false, error: "Duplicate spend reference", code: "duplicate" };
+      return { ok: false, error: "Duplicate redeem reference", code: "duplicate" };
     }
     throw err;
   }
+}
+
+/** @deprecated use redeemPoints */
+export const spendPoints = redeemPoints;
+
+/** Balance before redeem (read stored wallet). */
+export async function getRedeemableBalance(athleteId: string): Promise<number> {
+  const pointsWalletId = await ensurePointsWalletForAthlete(athleteId);
+  return getWalletBalancePoints(pointsWalletId);
 }

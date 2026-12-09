@@ -870,47 +870,48 @@ model gofast_container_messages {
   @@index([cityRunId])
 }
 
-/// GoFast Rewards — one points wallet per athlete (balance = sum of ledger entries).
+/// GoFast Rewards — one points wallet per athlete; balance reads persisted transactions.
 model athlete_points_wallets {
-  id                    String                  @id @default(cuid())
-  athleteId             String                  @unique
-  createdAt             DateTime                @default(now())
-  athlete               Athlete                 @relation("AthletePointsWalletOwner", fields: [athleteId], references: [id], onDelete: Cascade)
-  athlete_pointer       Athlete?                @relation("AthletePointsWalletPointer")
-  points_ledger_entries points_ledger_entries[]
+  id                         String                       @id @default(cuid())
+  athleteId                  String                       @unique
+  /// Running balance after award/redeem transactions (no opening balance).
+  balancePoints              Int                          @default(0)
+  createdAt                  DateTime                     @default(now())
+  athlete                    Athlete                      @relation("AthletePointsWalletOwner", fields: [athleteId], references: [id], onDelete: Cascade)
+  athlete_pointer            Athlete?                     @relation("AthletePointsWalletPointer")
+  athlete_points_transactions athlete_points_transactions[]
 
   @@map("athlete_points_wallets")
 }
 
-enum PointsLedgerEntryType {
-  EARN
-  SPEND
-  ADJUSTMENT
-  REVERSAL
+enum PointsTransactionType {
+  AWARD_POINTS
+  REDEEMED_POINTS
 }
 
-enum PointsLedgerEntryStatus {
+enum PointsTransactionStatus {
   COMPLETED
   FAILED
   REVERSED
 }
 
-model points_ledger_entries {
-  id             String                  @id @default(cuid())
-  pointsWalletId String
-  amountPoints   Int
-  entryType      PointsLedgerEntryType
+model athlete_points_transactions {
+  id              String                 @id @default(cuid())
+  pointsWalletId  String
+  /// Signed points: positive award, negative redeem.
+  amountPoints    Int
+  transactionType PointsTransactionType
   /// Stable idempotency key per wallet (e.g. athlete.created:{athleteId}).
-  reference      String
-  source         String
-  eventSlug      String?
-  status         PointsLedgerEntryStatus @default(COMPLETED)
-  createdAt      DateTime                @default(now())
-  points_wallet  athlete_points_wallets  @relation(fields: [pointsWalletId], references: [id], onDelete: Cascade)
+  reference       String
+  source          String
+  eventSlug       String?
+  status          PointsTransactionStatus @default(COMPLETED)
+  createdAt       DateTime               @default(now())
+  points_wallet   athlete_points_wallets @relation(fields: [pointsWalletId], references: [id], onDelete: Cascade)
 
   @@unique([pointsWalletId, reference])
   @@index([pointsWalletId, createdAt])
-  @@map("points_ledger_entries")
+  @@map("athlete_points_transactions")
 }
 
 model ambassador_credits {

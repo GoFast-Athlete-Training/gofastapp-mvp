@@ -6,7 +6,7 @@ Working name: **gofastrewards** — wallet = points, not crypto.
 
 | Layer | Repo | Owns |
 |-------|------|------|
-| **Ledger** | `gofastapp-mvp` (prod) | `athlete_points_wallets`, `points_ledger_entries`, balance, earn/spend execution |
+| **Wallet + transactions** | `gofastapp-mvp` (prod) | `athlete_points_wallets`, `athlete_points_transactions`, `balancePoints`, award/redeem execution |
 | **Config** | `appmanagement` | `product_events.pointsAmount`, `points_program_config.usdCentsPerPoint` |
 
 Prod **never** derives balance from `COUNT(rsvps)` on read. Earn = **ledger CREDIT** at action time with idempotent `reference`.
@@ -21,7 +21,7 @@ Prod **never** derives balance from `COUNT(rsvps)` on read. Earn = **ledger CRED
 1. Operator sets `pointsAmount` on `product_events` in App Management (slug e.g. `athlete.created`).
 2. Prod handler runs user action → `awardPointsForEvent({ companyId, athleteId, eventSlug, reference })`.
 3. Resolver loads amount from App Management internal API (or env fallback map).
-4. Ledger inserts `EARN` row; duplicate `reference` is no-op.
+4. Inserts `AWARD_POINTS` transaction (positive `amountPoints`); increments `balancePoints`; duplicate `reference` is no-op.
 
 ## Product event slugs (starter)
 
@@ -37,9 +37,9 @@ Prod **never** derives balance from `COUNT(rsvps)` on read. Earn = **ledger CRED
 
 `GET /api/me/points` — ledger total, breakdown by `eventSlug`, `estimatedUsdCentsEquiv` from config.
 
-## Spend (stub)
+## Redeem (stub)
 
-`POST /api/me/points/spend` — DEBIT ledger when catalog exists; MVP documents shape only.
+`POST /api/me/points/spend` — `REDEEMED_POINTS` transaction (negative `amountPoints`) when catalog exists; MVP documents shape only.
 
 ## Legacy
 

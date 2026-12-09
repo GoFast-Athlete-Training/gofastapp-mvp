@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { ATHLETE_POINTS_REDEEM_HINT } from "@/lib/athlete-points-config";
-import { spendPoints } from "@/lib/points/spend-points";
+import { redeemPoints } from "@/lib/points/spend-points";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 
 type SpendBody = {
@@ -11,7 +11,7 @@ type SpendBody = {
 };
 
 /**
- * POST /api/me/points/spend — MVP stub (no catalog). Debits ledger when balance allows.
+ * POST /api/me/points/spend — redeem points (negative transaction). No catalog yet.
  */
 export async function POST(request: Request) {
   const auth = await requireAthleteFromBearer(request);
@@ -28,12 +28,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "amountPoints must be a positive number" }, { status: 400 });
   }
 
-  const reference = `spend:stub:${athlete.id}:${Date.now()}`;
-  const result = await spendPoints({
+  const reference = `redeem:stub:${athlete.id}:${Date.now()}`;
+  const result = await redeemPoints({
     athleteId: athlete.id,
     amountPoints,
     reference,
-    source: reason ? `spend:stub:${reason}` : "spend:stub",
+    source: reason ? `redeem:stub:${reason}` : "redeem:stub",
   });
 
   if (!result.ok) {
@@ -56,10 +56,11 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     success: true,
-    spent: result.spent,
+    redeemed: result.redeemed,
     amountPoints,
+    balancePoints: result.balanceAfter,
     balanceAfter: result.balanceAfter,
-    ledgerEntryId: result.ledgerEntryId,
+    transactionId: result.transactionId,
     redeemHint: ATHLETE_POINTS_REDEEM_HINT,
     catalogAvailable: false,
   });

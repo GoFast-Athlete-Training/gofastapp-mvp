@@ -1,58 +1,116 @@
-import { PointsLedgerEntryStatus, PointsLedgerEntryType } from "@prisma/client";
+import { PointsTransactionStatus, PointsTransactionType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-export type PointsLedgerBreakdown = Record<string, number>;
+export type PointsAwardBreakdown = Record<string, number>;
 
-export async function getPointsWalletBalance(pointsWalletId: string): Promise<{
-  total: number;
-  breakdown: PointsLedgerBreakdown;
-}> {
-  const rows = await prisma.points_ledger_entries.groupBy({
-    by: ["entryType", "eventSlug"],
+const RECENT_TRANSACTION_LIMIT = 20;
+
+export type PointsWalletTransactionRow = {
+  id: string;
+  transactionType: PointsTransactionType;
+  amountPoints: number;
+  eventSlug: string | null;
+  source: string;
+  createdAt: Date;
+};
+
+export async function getWalletBalancePoints(pointsWalletId: string): Promise<number> {
+  const wallet = await prisma.athlete_points_wallets.findUnique({
+    where: { id: pointsWalletId },
+    select: { balancePoints: true },
+  });
+  return wallet?.balancePoints ?? 0;
+}
+
+export async function listRecentWalletTransactions(
+  pointsWalletId: string,
+  limit = RECENT_TRANSACTION_LIMIT,
+): Promise<PointsWalletTransactionRow[]> {
+  return prisma.athlete_points_transactions.findMany({
     where: {
       pointsWalletId,
-      status: PointsLedgerEntryStatus.COMPLETED,
+      status: PointsTransactionStatus.COMPLETED,
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: {
+      id: true,
+      transactionType: true,
+      amountPoints: true,
+      eventSlug: true,
+      source: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function sumAwardBreakdownByEventSlug(
+  pointsWalletId: string,
+): Promise<PointsAwardBreakdown> {
+  const rows = await prisma.athlete_points_transactions.groupBy({
+    by: ["eventSlug"],
+    where: {
+      pointsWalletId,
+      status: PointsTransactionStatus.COMPLETED,
+      transactionType: PointsTransactionType.AWARD_POINTS,
     },
     _sum: { amountPoints: true },
   });
-
-  let earnTotal = 0;
-  let spendTotal = 0;
-  const breakdown: PointsLedgerBreakdown = {};
-
+  const breakdown: PointsAwardBreakdown = {};
   for (const row of rows) {
-    const sum = row._sum.amountPoints ?? 0;
-    if (row.entryType === PointsLedgerEntryType.EARN) {
-      earnTotal += sum;
-      const key = row.eventSlug ?? "earn:other";
-      breakdown[key] = (breakdown[key] ?? 0) + sum;
-    } else if (row.entryType === PointsLedgerEntryType.SPEND) {
-      spendTotal += sum;
-      breakdown["spend"] = (breakdown["spend"] ?? 0) + sum;
-    } else if (row.entryType === PointsLedgerEntryType.ADJUSTMENT) {
-      earnTotal += sum;
-      breakdown["adjustment"] = (breakdown["adjustment"] ?? 0) + sum;
-    } else if (row.entryType === PointsLedgerEntryType.REVERSAL) {
-      spendTotal += sum;
-      breakdown["reversal"] = (breakdown["reversal"] ?? 0) + sum;
-    }
+    const key = row.eventSlug ?? "award:other";
+    breakdown[key] = (breakdown[key] ?? 0) + (row._sum.amountPoints ?? 0);
   }
-
-  return { total: earnTotal - spendTotal, breakdown };
+  return breakdown;
 }
 
-export async function getAthletePointsBalance(athleteId: string): Promise<{
-  total: number;
-  breakdown: PointsLedgerBreakdown;
+/** Dev/diagnostic: reconcile stored balance vs sum of completed transactions. */
+export async function reconcileWalletBalance(pointsWalletId: string): Promise<{
+  stored: number;
+  computed: number;
+  inSync: boolean;
+}> {
+  const [wallet, agg] = await Promise.all([
+    prisma.athlete_points_wallets.findUnique({
+      where: { id: pointsWalletId },
+      select: { balancePoints: true },
+    }),
+    prisma.athlete_points_transactions.aggregate({
+      where: {
+        pointsWalletId,
+        status: PointsTransactionStatus.COMPLETED,
+      },
+      _sum: { amountPoints: true },
+    }),
+  ]);
+  const stored = wallet?.balancePoints ?? 0;
+  const computed = agg._sum.amountPoints ?? 0;
+  return { stored, computed, inSync: stored === computed };
+}
+
+export async function getAthletePointsWalletView(athleteId: string): Promise<{
+  balancePoints: number;
+  breakdownByEventSlug: PointsAwardBreakdown;
   pointsWalletId: string | null;
+  transactions: PointsWalletTransactionRow[];
 }> {
   const athlete = await prisma.athlete.findUnique({
     where: { id: athleteId },
     select: { pointsWalletId: true },
   });
   if (!athlete?.pointsWalletId) {
-    return { total: 0, breakdown: {}, pointsWalletId: null };
+    return {
+      balancePoints: 0,
+      breakdownByEventSlug: {},
+      pointsWalletId: null,
+      transactions: [],
+    };
   }
-  const { total, breakdown } = await getPointsWalletBalance(athlete.pointsWalletId);
-  return { total, breakdown, pointsWalletId: athlete.pointsWalletId };
+  const pointsWalletId = athlete.pointsWalletId;
+  const [balancePoints, breakdownByEventSlug, transactions] = await Promise.all([
+    getWalletBalancePoints(pointsWalletId),
+    sumAwardBreakdownByEventSlug(pointsWalletId),
+    listRecentWalletTransactions(pointsWalletId),
+  ]);
+  return { balancePoints, breakdownByEventSlug, pointsWalletId, transactions };
 }

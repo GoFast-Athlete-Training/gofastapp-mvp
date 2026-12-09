@@ -46,6 +46,7 @@ import { isPlanPublic, publicPlanPagePath } from "@/lib/gofast-with-me/plan-shar
 import { athleteMyPlanPath } from "@/lib/gofast-with-me/athlete-community-routes";
 import { TrainingHubEditPlanGear } from "@/components/training/hub/TrainingHubEditPlanGear";
 import { TrainingHubWeekGear } from "@/components/training/hub/TrainingHubWeekGear";
+import TrainingCoachDiscoverCard from "@/components/training/TrainingCoachDiscoverCard";
 
 type PlanDetailHub = {
   id: string;
@@ -799,6 +800,8 @@ export default function TrainingHubPage() {
             {hubError}
           </p>
         )}
+
+        <TrainingCoachDiscoverCard className="mb-6" />
 
         {showTrainingHub &&
         planDetail?.race_registry &&
