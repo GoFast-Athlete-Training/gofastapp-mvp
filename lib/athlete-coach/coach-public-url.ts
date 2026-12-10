@@ -1,16 +1,24 @@
 import { normalizeGoFastWithMeSlug } from '@/lib/gofast-with-me/gofast-with-me-url-service';
+import { getGoFastAppPublicUrl } from '@/lib/gofast-app-public-url';
 
-/** Contentpublic coaching page base (same host as runner or dedicated content URL). */
+/** Share-link base for coaching (coaches.* door or prod athlete host). */
 export function getCoachPublicBaseUrl(): string {
-  const fromEnv =
-    process.env.NEXT_PUBLIC_CONTENT_PUBLIC_URL?.replace(/\/$/, '') ||
-    process.env.NEXT_PUBLIC_RUNNER_PHOTO_URL?.replace(/\/$/, '');
-  if (fromEnv) return fromEnv;
-  return 'https://runner.gofastcrushgoals.com';
+  const coaches =
+    process.env.NEXT_PUBLIC_COACHES_PUBLIC_URL?.replace(/\/$/, '') ||
+    process.env.NEXT_PUBLIC_GOFAST_APP_URL?.replace(/\/$/, '');
+  if (coaches) return coaches;
+  return getGoFastAppPublicUrl();
+}
+
+/** In-app and coaches-host relative path (coach handle). */
+export function coachStorefrontPath(handle: string): string {
+  const slug = normalizeGoFastWithMeSlug(handle);
+  if (!slug) return '/find-coaches';
+  return `/coaching/${encodeURIComponent(slug)}`;
 }
 
 export function coachPublicLandingUrl(handle: string, baseUrl?: string): string {
   const slug = normalizeGoFastWithMeSlug(handle);
   const base = (baseUrl ?? getCoachPublicBaseUrl()).replace(/\/$/, '');
-  return `${base}/coach/${encodeURIComponent(slug)}`;
+  return `${base}${coachStorefrontPath(slug)}`;
 }

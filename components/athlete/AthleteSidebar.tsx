@@ -4,7 +4,15 @@ import { Suspense } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, BarChart3, LayoutDashboard, MapPin, Trophy, Users } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  GraduationCap,
+  LayoutDashboard,
+  MapPin,
+  Trophy,
+  Users,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import AthleteMobileNav from "@/components/athlete/AthleteMobileNav";
 import {
@@ -57,6 +65,11 @@ function performanceHubMatch(p: string | null, _backParam: string | null): boole
   return p === "/performance" || p.startsWith("/performance/");
 }
 
+function findCoachesMatch(p: string | null, _backParam: string | null): boolean {
+  if (!p) return false;
+  return p === "/find-coaches" || p.startsWith("/coaching/");
+}
+
 function gorunMatch(p: string | null, backParam: string | null): boolean {
   if (!p) return false;
   if (isRunScopedWorkoutPath(p, backParam)) return true;
@@ -94,6 +107,12 @@ const primaryNavItems: NavItem[] = [
     match: (path) =>
       !!path &&
       (path === "/races" || path.startsWith("/races/") || path.startsWith("/myrace/")),
+  },
+  {
+    label: "Find Coaches",
+    href: "/find-coaches",
+    icon: GraduationCap,
+    match: findCoachesMatch,
   },
   {
     label: "Performance",

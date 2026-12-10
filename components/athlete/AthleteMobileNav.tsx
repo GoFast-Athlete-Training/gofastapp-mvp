@@ -2,7 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Activity, BarChart3, LayoutDashboard, MapPin, PenLine, Trophy, Users, X } from 'lucide-react';
+import {
+  Activity,
+  BarChart3,
+  GraduationCap,
+  LayoutDashboard,
+  MapPin,
+  PenLine,
+  Trophy,
+  Users,
+  X,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   BUILD_CONTENT_LABEL,
@@ -67,6 +77,11 @@ function performanceHubMatch(p: string | null, _backParam: string | null): boole
   return p === '/performance' || p.startsWith('/performance/');
 }
 
+function findCoachesMatch(p: string | null, _backParam: string | null): boolean {
+  if (!p) return false;
+  return p === '/find-coaches' || p.startsWith('/coaching/');
+}
+
 function activityHubMatch(p: string | null, backParam: string | null): boolean {
   if (!p) return false;
   if (p === '/workouts/create' || p.startsWith('/workouts/create/')) return false;
@@ -93,6 +108,13 @@ const moreItems: NavItem[] = [
     href: '/performance',
     icon: BarChart3,
     match: performanceHubMatch,
+  },
+  {
+    id: 'find-coaches',
+    label: 'Coaches',
+    href: '/find-coaches',
+    icon: GraduationCap,
+    match: findCoachesMatch,
   },
   {
     id: 'build-content',

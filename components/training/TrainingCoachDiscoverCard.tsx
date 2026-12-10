@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import api from '@/lib/api';
-
 type DiscoverCoach = {
   handle: string;
   firstName: string | null;
   lastName: string | null;
   photoURL: string | null;
   trainingFocus: string | null;
-  coachPageUrl: string;
+  companyLine: string | null;
+  landingPath: string;
+  specialties: string[];
   primaryProgramName: string | null;
   primaryOfferingLabel: string | null;
 };
@@ -33,9 +33,10 @@ export default function TrainingCoachDiscoverCard({ className = '' }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await api.get('/athlete/coach/discover', { params: { limit: 6 } });
-        if (!cancelled && res.data?.success && Array.isArray(res.data.coaches)) {
-          setCoaches(res.data.coaches as DiscoverCoach[]);
+        const res = await fetch('/api/athlete/coach/discover?limit=6');
+        const json = (await res.json()) as { success?: boolean; coaches?: DiscoverCoach[] };
+        if (!cancelled && json.success && Array.isArray(json.coaches)) {
+          setCoaches(json.coaches);
         }
       } catch {
         if (!cancelled) setCoaches([]);
@@ -76,9 +77,7 @@ export default function TrainingCoachDiscoverCard({ className = '' }: Props) {
         {coaches.slice(0, 3).map((c) => (
           <li key={c.handle}>
             <Link
-              href={c.coachPageUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={c.landingPath}
               className="flex items-center gap-3 rounded-lg border border-white bg-white p-3 shadow-sm hover:border-slate-300 transition"
             >
               {c.photoURL ? (
@@ -93,8 +92,12 @@ export default function TrainingCoachDiscoverCard({ className = '' }: Props) {
                 <span className="block text-sm font-semibold text-gray-900 truncate">
                   {coachDisplayName(c)}
                 </span>
+                {c.companyLine ? (
+                  <span className="block text-xs text-slate-600 truncate">{c.companyLine}</span>
+                ) : null}
                 <span className="block text-xs text-gray-600 truncate">
-                  {[c.primaryProgramName, c.trainingFocus].filter(Boolean).join(' · ') ||
+                  {c.specialties?.join(' · ') ||
+                    [c.primaryProgramName, c.trainingFocus].filter(Boolean).join(' · ') ||
                     'Coaching offerings'}
                 </span>
               </span>

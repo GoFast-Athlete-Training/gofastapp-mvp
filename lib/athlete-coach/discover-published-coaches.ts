@@ -1,6 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { coachPublicLandingUrl } from '@/lib/athlete-coach/coach-public-url';
+import {
+  coachPublicLandingUrl,
+  coachStorefrontPath,
+} from '@/lib/athlete-coach/coach-public-url';
 
 export type DiscoverableCoach = {
   athleteId: string;
@@ -11,6 +14,11 @@ export type DiscoverableCoach = {
   city: string | null;
   state: string | null;
   trainingFocus: string | null;
+  trainingMethod: string | null;
+  specialties: string[];
+  companyLine: string | null;
+  company: { name: string; logoUrl: string | null; slug: string | null } | null;
+  landingPath: string;
   coachPageUrl: string;
   primaryProgramName: string | null;
   primaryOfferingLabel: string | null;
@@ -65,7 +73,16 @@ export async function listPublishedCoachesForDiscovery(
       city: true,
       state: true,
       athlete_coach_profile: {
-        select: { trainingFocus: true, city: true, state: true },
+        select: {
+          trainingFocus: true,
+          trainingMethod: true,
+          companyName: true,
+          city: true,
+          state: true,
+        },
+      },
+      athlete_company: {
+        select: { name: true, slug: true, logoUrl: true },
       },
       athlete_coach_programs: {
         where: { isActive: true },
@@ -93,6 +110,14 @@ export async function listPublishedCoachesForDiscovery(
     if (!prog) continue;
     const offering = prog.offerings[0];
     const profile = a.athlete_coach_profile;
+    const ac = a.athlete_company;
+    const companyName =
+      ac?.name?.trim() || profile?.companyName?.trim() || null;
+    const trainingFocus = profile?.trainingFocus?.trim() || null;
+    const trainingMethod = profile?.trainingMethod?.trim() || null;
+    const specialties = [trainingFocus, trainingMethod].filter(
+      (s): s is string => Boolean(s)
+    );
     out.push({
       athleteId: a.id,
       handle,
@@ -101,7 +126,18 @@ export async function listPublishedCoachesForDiscovery(
       photoURL: a.photoURL?.trim() || a.myBestRunPhotoURL?.trim() || null,
       city: profile?.city ?? a.city,
       state: profile?.state ?? a.state,
-      trainingFocus: profile?.trainingFocus?.trim() || null,
+      trainingFocus,
+      trainingMethod,
+      specialties,
+      companyLine: companyName,
+      company: companyName
+        ? {
+            name: companyName,
+            logoUrl: ac?.logoUrl?.trim() || null,
+            slug: ac?.slug?.trim() || null,
+          }
+        : null,
+      landingPath: coachStorefrontPath(handle),
       coachPageUrl: coachPublicLandingUrl(handle),
       primaryProgramName: prog.name?.trim() || null,
       primaryOfferingLabel:

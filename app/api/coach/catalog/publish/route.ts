@@ -10,6 +10,7 @@ import { normalizeGoFastWithMeSlug } from '@/lib/gofast-with-me/gofast-with-me-u
 import { athleteHasCoachDesignation } from '@/lib/coach-athlete-designation';
 import { ensureAthleteCoachProfile } from '@/lib/athlete-coach/athlete-coach-service';
 import { coachPublicLandingUrl } from '@/lib/athlete-coach/coach-public-url';
+import { upsertAthleteCompanyForAthlete } from '@/lib/athlete-company/athlete-company-service';
 
 const PROGRAM_TYPES = new Set<string>(Object.values(AthleteCoachProgramType));
 
@@ -41,6 +42,11 @@ type PublishBody = {
     handle?: string | null;
   };
   programs?: PublishProgram[];
+  company?: {
+    name?: string | null;
+    logoUrl?: string | null;
+    websiteUrl?: string | null;
+  };
   isPublished?: boolean;
 };
 
@@ -199,6 +205,19 @@ export async function POST(request: Request) {
 
     const p = body.profile ?? {};
     const isPublished = body.isPublished !== false;
+    const companyNameFromProfile = p.companyName?.trim() || null;
+    const companyInput = body.company;
+    const companyNameToUpsert =
+      companyInput?.name?.trim() || companyNameFromProfile || null;
+
+    if (companyNameToUpsert) {
+      await upsertAthleteCompanyForAthlete(athleteId, {
+        name: companyNameToUpsert,
+        logoUrl: companyInput?.logoUrl,
+        websiteUrl: companyInput?.websiteUrl,
+      });
+    }
+
     await prisma.athlete_coach_profiles.update({
       where: { athleteId },
       data: {

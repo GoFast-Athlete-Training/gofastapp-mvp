@@ -3,6 +3,11 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { normalizeGoFastWithMeSlug } from '@/lib/gofast-with-me/gofast-with-me-url-service';
 import { getGoFastWithMeBySlug } from '@/lib/gofast-with-me/gofast-with-me-service';
+import {
+  getAthleteCompanyForAthlete,
+  toPublicAthleteCompany,
+  type PublicAthleteCompany,
+} from '@/lib/athlete-company/athlete-company-service';
 
 const programInclude = {
   offerings: {
@@ -114,7 +119,9 @@ export type CoachPublicPagePayload = {
     state: string | null;
   };
   programs: CoachPublicProgram[];
+  company: PublicAthleteCompany | null;
   runnerPageUrl: string | null;
+  landingPath: string;
 };
 
 function serializeProgram(row: ProgramWithOfferings): CoachPublicProgram {
@@ -187,10 +194,14 @@ export async function loadPublicCoachPage(rawHandle: string): Promise<CoachPubli
   if (!athlete.athlete_coach_profile.isPublished) return null;
 
   const { runnerPublicLandingUrl } = await import('@/lib/gofast-with-me/runner-public-url');
+  const { coachStorefrontPath } = await import('@/lib/athlete-coach/coach-public-url');
   const runnerSlug = resolved.handle;
+  const companyRow = await getAthleteCompanyForAthlete(resolved.athleteId);
+  const company = toPublicAthleteCompany(companyRow);
 
   return {
     handle: resolved.handle,
+    landingPath: coachStorefrontPath(resolved.handle),
     athlete: {
       firstName: athlete.firstName,
       lastName: athlete.lastName,
@@ -210,6 +221,7 @@ export async function loadPublicCoachPage(rawHandle: string): Promise<CoachPubli
       state: athlete.athlete_coach_profile.state ?? athlete.state,
     },
     programs: athlete.athlete_coach_programs.map(serializeProgram),
+    company,
     runnerPageUrl: runnerSlug ? runnerPublicLandingUrl(runnerSlug) : null,
   };
 }

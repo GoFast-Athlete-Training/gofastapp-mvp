@@ -19,7 +19,7 @@
 | Visitor | Owner |
 |---------|-------|
 | Runner host `/runner/{handle}` | `/profile`, `/profile/share` |
-| `/coach/{handle}` when storefront published | Coach Platform → Prod `athlete_coach_*` |
+| `/coaching/{handle}` (app + coaches host); contentpublic `/coaching/{handle}` | Coach Platform → Prod `athlete_coach_*` — see [COACHING_DISTRIBUTION_CANON.md](./COACHING_DISTRIBUTION_CANON.md) |
 | `/u/{handle}/community` (app) | Manage Community nav |
 | athletelinks host | `/links` |
 
@@ -46,7 +46,7 @@ Implementation: `coachStorefrontAvailable` in `lib/athlete-coach/`.
 Proposition: build plan with GoFast; optionally find a human coach for guidance.
 
 - Discovery reads **only** canonical `athlete_coach_*` via `GET /api/athlete/coach/discover`.
-- Engagement: `discoveryCallUrl` or `/coach/{handle}` — no checkout in MVP1.
+- Engagement: `discoveryCallUrl` or `/coaching/{handle}` (in-app **Find Coaches** at `/find-coaches`) — no checkout in MVP1.
 - **Catalog presets** in training-setup are GoFast levels — label distinctly from human coaches.
 
 Transition to coach-managed training: coach adds athlete via `coach_client_athletes` (coach platform roster) — documented, not self-serve checkout in MVP1.
