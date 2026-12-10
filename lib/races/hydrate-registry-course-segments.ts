@@ -28,14 +28,45 @@ function raceManageBaseUrl(): string | null {
 }
 
 /**
- * When prod mirror is empty, copy published course guide segments from Race Manage
- * (same source as the public course page). Uses full replace for the registry row.
+ * Fill empty registry compat segments from prod race_courses first,
+ * then Race Manage public course (backfill only).
  */
 export async function hydrateRegistryCourseSegmentsFromRaceManage(params: {
   raceRegistryId: string;
   courseSlug: string | null | undefined;
   raceSlug: string | null | undefined;
 }): Promise<HydrateRegistryCourseResult> {
+  const localCourse = await prisma.race_registry.findUnique({
+    where: { id: params.raceRegistryId },
+    select: {
+      courseId: true,
+      course: {
+        select: {
+          segments: { orderBy: { order: "asc" } },
+        },
+      },
+    },
+  });
+  const localSegments = localCourse?.course?.segments ?? [];
+  if (localSegments.length > 0) {
+    const count = await replaceRegistryCourseSegments(params.raceRegistryId, {
+      courseSegments: localSegments.map((seg) => ({
+        sourceSegmentId: seg.id,
+        order: seg.order,
+        name: seg.name,
+        mileMarker: seg.mileMarker,
+        description: seg.description ?? seg.guideExperience,
+        runTip: seg.runTip,
+        guideLandmarks: seg.guideLandmarks,
+        guideWater: seg.guideWater,
+        guideElevation: seg.guideElevation,
+        guideExperience: seg.guideExperience,
+        guideFuel: seg.guideFuel,
+      })),
+    });
+    return { count: count < 0 ? 0 : count };
+  }
+
   const slug =
     params.courseSlug?.trim() ||
     params.raceSlug?.trim() ||

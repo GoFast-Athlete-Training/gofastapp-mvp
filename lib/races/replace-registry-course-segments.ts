@@ -10,6 +10,8 @@ export type ParsedRegistryCourseSegment = {
   guideLandmarks: string | null;
   guideWater: string | null;
   guideElevation: string | null;
+  guideExperience: string | null;
+  guideFuel: string | null;
   sourceSegmentId: string | null;
 };
 
@@ -42,6 +44,12 @@ export function parseRegistryCourseSegmentsFromWire(
         typeof o.guideElevation === "string"
           ? o.guideElevation.trim() || null
           : null,
+      guideExperience:
+        typeof o.guideExperience === "string"
+          ? o.guideExperience.trim() || null
+          : null,
+      guideFuel:
+        typeof o.guideFuel === "string" ? o.guideFuel.trim() || null : null,
       sourceSegmentId: optionalSourceSegmentId(o),
     });
   }
@@ -94,6 +102,8 @@ export async function replaceRegistryCourseSegments(
           guideLandmarks: row.guideLandmarks,
           guideWater: row.guideWater,
           guideElevation: row.guideElevation,
+          guideExperience: row.guideExperience,
+          guideFuel: row.guideFuel,
           sourceSegmentId: row.sourceSegmentId,
         },
       });

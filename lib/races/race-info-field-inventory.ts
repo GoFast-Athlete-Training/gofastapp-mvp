@@ -1,15 +1,16 @@
 /**
- * Field inventory: which Company/MVP source fields feed each race info packet.
+ * Field inventory: prod registry / course FKs that feed each race info packet.
  *
- * Company (canonical ingest) → MVP sync → packet builder
+ * Race Manage hub GET/WRITE → prod (`race_registry`, `race_courses`) → packet builder.
+ * See docs/PROD_SOT_HUB_CANON.md.
  *
- * | Packet           | Company source                                      | MVP registry field(s)                    |
+ * | Packet           | Prod source                                         | MVP registry field(s)                    |
  * |------------------|-----------------------------------------------------|------------------------------------------|
- * | registration     | race_registrations.*                                | registrationUrl, registrationOpen*, fee  |
- * | course           | Race Manage push → registry replace                 | courseSlug, courseMapUrl, course_segments|
- * | trainingTips     | registry course_segments.runTip + training plan     | course_segments.runTip + training_plans  |
- * | packetPickup     | race_expo (primary) → legacy flat sync              | packetPickup*                            |
- * | arrival          | race_arrival_items (public only today) + flat paste | logisticsInfo, gearDrop, spectatorInfo   |
+ * | registration     | race_registry registration*                         | registrationUrl, registrationOpen*, fee  |
+ * | course           | race_courses + race_registry.courseId               | courseSlug, courseMapUrl, course_segments|
+ * | trainingTips     | race_course_segments.runTip + training plan         | course_segments.runTip + training_plans  |
+ * | packetPickup     | race_expo (hub) → registry packetPickup*            | packetPickup*                            |
+ * | arrival          | race_arrival_items (public) + flat paste            | logisticsInfo, gearDrop, spectatorInfo   |
  * | raceDayGuide     | composite of pickup + arrival + start               | same flat fields + startTime             |
  *
  * Not yet synced to MVP (future structured arrival without new top-level schema):
@@ -43,13 +44,13 @@ export const RACE_INFO_FIELD_INVENTORY: RaceInfoFieldSource[] = [
   },
   {
     packet: "course",
-    companyTables: ["Race Manage course push (see gf-racemanage RACE_COURSE_LANES.md)"],
-    mvpFields: ["courseSlug", "courseMapUrl", "course_segments", "description", "summaryPhrase"],
+    companyTables: ["race_courses (prod SOT; hub proxy from Race Manage)"],
+    mvpFields: ["courseId", "courseSlug", "courseMapUrl", "course_segments", "description", "summaryPhrase"],
     notes: "Scoped to the athlete's registry row (primary distance).",
   },
   {
     packet: "trainingTips",
-    companyTables: ["race_registry_course_segments"],
+    companyTables: ["race_course_segments"],
     mvpFields: ["course_segments.runTip", "training_plans", "athlete_races.goalTime"],
     notes: "Structured tips from segments; plan progress from active training_plans.",
   },

@@ -273,6 +273,18 @@ export async function upsertRaceRegistryFromPayload(
       racePayload,
       "courseSlug"
     );
+    const courseIdFromPayload = readOptionalTrimmedString(
+      racePayload,
+      "courseId"
+    );
+    let courseIdForWrite: string | undefined;
+    if (courseIdFromPayload) {
+      const courseExists = await prisma.race_courses.findUnique({
+        where: { id: courseIdFromPayload },
+        select: { id: true },
+      });
+      if (courseExists) courseIdForWrite = courseIdFromPayload;
+    }
     const startLineLabel = readOptionalTrimmedString(
       racePayload,
       "startLineLabel"
@@ -407,6 +419,7 @@ export async function upsertRaceRegistryFromPayload(
       ...(courseSlugFromPayload !== undefined
         ? { courseSlug: courseSlugFromPayload }
         : {}),
+      ...(courseIdForWrite ? { courseId: courseIdForWrite } : {}),
       ...(startLineLabel !== undefined ? { startLineLabel } : {}),
       ...(finishLineLabel !== undefined ? { finishLineLabel } : {}),
       ...(isLoop !== undefined ? { isLoop } : {}),

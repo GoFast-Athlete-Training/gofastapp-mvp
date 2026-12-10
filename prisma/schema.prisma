@@ -1072,10 +1072,6 @@ model join_codes {
   run_crews run_crews @relation(fields: [runCrewId], references: [id], onDelete: Cascade)
 }
 
-// TODO(race-prep): Athlete-facing course preview / training-plan tie-in may need a
-// race_registry_courses junction or companyRaceId reference to structured course data.
-// Company remains canonical for course geometry; do not duplicate until feature is scoped.
-
 model race_registry {
   id                      String                    @id
   name                    String
@@ -1095,12 +1091,12 @@ model race_registry {
   finishLineLabel         String?
   /// true = loop, false = point-to-point, null = not set.
   isLoop                  Boolean?
-  /// Public content site /course/[slug] — from Company race_courses.slug (prodpush).
+  /// Public /course/[slug] — snap of prod race_courses.slug (live pointer is courseId).
   courseSlug              String?
   description             String?
-  /// Short tagline / card summary (from Company sync).
+  /// Short tagline / card summary (Race Manage hub push).
   summaryPhrase           String?
-  /// Canonical race distance in meters (aligned with GoFastCompany race_registrations).
+  /// Canonical race distance in meters (aligned with Race Manage registrations).
   distanceMeters          Int?
   isActive                Boolean                   @default(true)
   isCancelled             Boolean                   @default(false)
@@ -1125,9 +1121,9 @@ model race_registry {
   /// Wall-clock label from GoFastCompany (e.g. "10:00 AM"); not a timezone-aware instant.
   startTime               String?
   tags                    String[]                  @default([])
-  /// When set, matches GoFastCompany races.id (multiple registry rows per race = multiple distances).
+  /// Race Manage racem_races.id (same-id on the primary row; family distances share this pointer).
   companyRaceId           String?
-  /// GoFastCompany race_registrations.id — stable upsert key per distance.
+  /// Race Manage racem_race_registrations.id — stable upsert key per distance.
   companyRegistrationId   String?                   @unique
   /// Companion distances (5K, 10 Mile…) point to the primary/marathon row.
   parentRaceId            String?
@@ -1135,7 +1131,7 @@ model race_registry {
   childRaces              race_registry[]           @relation("RaceFamily")
   /// External image URL for browse cards (editorial asset or CDN).
   logoUrl                 String?
-  /// Distance label from registration or pipe-joined snapshot from company sync.
+  /// Distance label from registration or pipe-joined snapshot from hub push.
   distanceLabel           String?
   /// Source-accuracy readiness from Race Manage publish push.
   sourceDiscoveryReady     Boolean                   @default(false)
@@ -1143,7 +1139,7 @@ model race_registry {
   sourceTrainingReady      Boolean                   @default(false)
   sourceRaceWeekReady      Boolean                   @default(false)
   lifecycleHorizonOverrides Json?
-  /// Racer-facing snapshot from Company; set by sync only.
+  /// Racer-facing snapshot from Race Manage hub push.
   packetPickupLocation     String?
   packetPickupDate         DateTime?
   packetPickupTime         String?
@@ -1167,6 +1163,10 @@ model race_registry {
   city_runs_tagged         city_runs[]               @relation("CityRunRaceRegistry")
   activation_opportunities activation_opportunities[]
   course_segments          race_registry_course_segments[]
+  /// Live course FK (prod SOT). courseSlug / courseMapUrl remain display snaps.
+  courseId                 String?
+  course                   race_courses?                 @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  course_legs              race_course_legs[]
   race_triggers            race_triggers?
   planned_workout_stamps   planned_workouts[]          @relation("PlannedWorkoutRaceRegistry")
 
@@ -1179,13 +1179,115 @@ model race_registry {
   @@index([companyRaceId])
   @@index([parentRaceId])
   @@index([companyRegistrationId])
+  @@index([courseId])
 }
 
-/// Course segments mirrored from Race Manage race_course_segments (prodpush).
+enum RaceCourseLegSport {
+  RUN
+  SWIM
+  BIKE
+}
+
+/// Prod SOT for race course geometry (same-id with Race Manage racem_race_courses.id).
+model race_courses {
+  id                  String   @id
+  name                String
+  distanceLabel       String?
+  distanceMeters      Int?
+  startPlaceId        String?
+  startName           String?
+  startAddress        String?
+  startStreetAddress  String?
+  startCity           String?
+  startState          String?
+  startRegion         String?
+  startPostalCode     String?
+  startCountryCode    String?
+  startCountryName    String?
+  startLat            Float?
+  startLng            Float?
+  finishPlaceId       String?
+  finishName          String?
+  finishAddress       String?
+  finishStreetAddress String?
+  finishCity          String?
+  finishState         String?
+  finishRegion        String?
+  finishPostalCode    String?
+  finishCountryCode   String?
+  finishCountryName   String?
+  finishLat           Float?
+  finishLng           Float?
+  isLoop              Boolean?
+  stravaMapImageUrl   String?
+  elevationGainFt     Int?
+  elevationLossFt     Int?
+  waterStations       Json?
+  spectatorZones      Json?
+  description         String?
+  mapUrl              String?
+  courseMapUrl        String?
+  courseUrl           String?
+  stravaUrl           String?
+  videoUrl            String?
+  slug                String?  @unique
+  courseSegments      String?
+  gpxUrl              String?
+  rawPasteFromCourse  String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  registries race_registry[]
+  segments   race_course_segments[]
+  legs       race_course_legs[]
+}
+
+model race_course_legs {
+  id              String             @id @default(cuid())
+  raceRegistryId  String
+  courseId        String
+  sport           RaceCourseLegSport
+  legOrder        Int                @default(0)
+  transitionLabel String?
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  race   race_registry @relation(fields: [raceRegistryId], references: [id], onDelete: Cascade)
+  course race_courses  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([raceRegistryId, sport])
+  @@index([raceRegistryId])
+  @@index([courseId])
+}
+
+model race_course_segments {
+  id              String   @id @default(cuid())
+  courseId        String
+  order           Int
+  name            String
+  mileMarker      String?
+  description     String?
+  guideLandmarks  String?
+  guideExperience String?
+  guideWater      String?
+  guideFuel       String?
+  guideElevation  String?
+  runTip          String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  course race_courses @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, order])
+  @@index([courseId])
+}
+
+/// Compat athlete packet rows — filled from race_course_segments on the same hub write.
 model race_registry_course_segments {
   id               String        @id @default(cuid())
   raceRegistryId   String
-  /// Optional Race Manage segment id stamp (not used for upsert key — full replace per registry).
+  /// Optional source segment id stamp (not used for upsert key — full replace per registry).
   sourceSegmentId  String?
   order            Int
   name             String
@@ -1195,6 +1297,8 @@ model race_registry_course_segments {
   guideLandmarks   String?
   guideWater       String?
   guideElevation   String?
+  guideExperience  String?
+  guideFuel        String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 

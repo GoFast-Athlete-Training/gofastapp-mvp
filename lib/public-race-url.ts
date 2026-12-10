@@ -33,7 +33,7 @@ export function registryRowHasPublicCharity(row: {
 
 /**
  * Standalone public course page (gofast-contentpublic) — /course/[slug].
- * Uses same base URL as race pages; courseSlug comes from Company race_courses.slug via prodpush.
+ * Uses same base URL as race pages; courseSlug is a snap of prod race_courses.slug.
  */
 /** Race prep card on the content site — /race/{slug}/prep */
 export function getPublicRacePrepUrl(raceSlug: string | null | undefined): string | null {

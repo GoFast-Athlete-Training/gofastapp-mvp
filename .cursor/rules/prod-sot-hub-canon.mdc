@@ -1,0 +1,13 @@
+---
+description: Prod is SOT; hubs proxy FKs; contentpublic renders only
+alwaysApply: true
+---
+
+# Prod SOT + hub FK law
+
+See [`docs/PROD_SOT_HUB_CANON.md`](docs/PROD_SOT_HUB_CANON.md).
+
+- **gofastapp-mvp** owns product rows and FKs (`race_courses`, `city_runs`, `race_registry`, `run_clubs`, `run_series`, hub events).
+- Race Manage / Club Manage are **hubs for meta**. They GET/WRITE child FKs here via `/api/race-hub/internal/…` (shakeout pattern). Do not accept a second course/run graph that later “syncs.”
+- Public pages hydrate from **this** database (contentpublic GET). Do not send callers to Content Studio or HQ ACQ for entity truth.
+- Do not add entity catalogs to GoFastcontent. Do not resurrect HQ `race_courses` / Company-as-course-SOT comments.
