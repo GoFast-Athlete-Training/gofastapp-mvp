@@ -3,11 +3,13 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebaseAdmin';
 import { prisma } from '@/lib/prisma';
-import { GOFAST_COMPANY_ID } from '@/lib/goFastCompanyConfig';
 import { createAthlete } from '@/lib/domain-athlete';
 import { coachDisplayNameFromToken } from '@/lib/coachDisplayNameFromToken';
-import { upsertAthleteProductRole } from '@/lib/athlete-product-roles';
-import { ensureAthleteCoachProfile } from '@/lib/athlete-coach/athlete-coach-service';
+import {
+  provisionCoachLanesForAthlete,
+  resolveGofastCompanyForCoachLanes,
+  verifyPlatformBearer,
+} from '@/lib/coach/platform-coach-lanes';
 
 /**
  * POST /api/coach/platform/onboard
@@ -17,17 +19,13 @@ import { ensureAthleteCoachProfile } from '@/lib/athlete-coach/athlete-coach-ser
  */
 export async function POST(request: Request) {
   try {
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    const auth = await verifyPlatformBearer(request);
+    if (!auth.ok) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
     }
 
-    let decoded;
-    try {
-      decoded = await adminAuth.verifyIdToken(authHeader.slice(7));
-    } catch {
-      return NextResponse.json({ success: false, error: 'Invalid token' }, { status: 401 });
-    }
+    const authHeader = request.headers.get('authorization')!;
+    const decoded = await adminAuth.verifyIdToken(authHeader.slice(7));
 
     type CoachSnapshot = {
       email?: string | null;
@@ -71,16 +69,7 @@ export async function POST(request: Request) {
       tokenPicture ||
       undefined;
 
-    let company = await prisma.go_fast_companies.findUnique({
-      where: { id: GOFAST_COMPANY_ID },
-      select: { id: true },
-    });
-    if (!company) {
-      company = await prisma.go_fast_companies.findFirst({
-        orderBy: { createdAt: 'asc' },
-        select: { id: true },
-      });
-    }
+    const company = await resolveGofastCompanyForCoachLanes();
     if (!company) {
       return NextResponse.json(
         { success: false, error: 'No GoFast company configured' },
@@ -123,40 +112,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Could not resolve athlete' }, { status: 500 });
     }
 
-    await upsertAthleteProductRole(athlete.id, 'COACH');
-    await ensureAthleteCoachProfile(athlete.id);
-
-    const existingProdCoach = await prisma.coach.findUnique({
-      where: { firebaseId },
-      select: { id: true },
-    });
-
-    const coachUpdate: Record<string, unknown> = { companyId: company.id };
-    const coachCreate: Record<string, unknown> = {
+    const { prodCoachId } = await provisionCoachLanesForAthlete({
+      athleteId: athlete.id,
       firebaseId,
-      companyId: company.id,
       email,
       firstName,
       lastName,
       photoURL: picture ?? null,
-    };
-
-    if (email) coachUpdate.email = email;
-    if (firstName) coachUpdate.firstName = firstName;
-    if (lastName) coachUpdate.lastName = lastName;
-    if (picture && !existingProdCoach) coachUpdate.photoURL = picture;
-
-    const prodCoach = await prisma.coach.upsert({
-      where: { firebaseId },
-      create: coachCreate as Parameters<typeof prisma.coach.create>[0]['data'],
-      update: coachUpdate,
-      select: { id: true },
     });
 
     return NextResponse.json({
       success: true,
       athleteId: athlete.id,
-      prodCoachId: prodCoach.id,
+      prodCoachId,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
