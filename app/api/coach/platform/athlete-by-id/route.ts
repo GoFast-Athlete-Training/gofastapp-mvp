@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { athleteDisplayName } from '@/lib/coach/athlete-link-display';
 import { verifyPlatformBearer } from '@/lib/coach/platform-coach-lanes';
 
 /**
@@ -21,12 +22,24 @@ export async function GET(request: NextRequest) {
 
   const athlete = await prisma.athlete.findUnique({
     where: { id },
-    select: { id: true, firebaseId: true },
+    select: {
+      id: true,
+      firebaseId: true,
+      firstName: true,
+      lastName: true,
+      gofastHandle: true,
+    },
   });
 
   if (!athlete) {
     return NextResponse.json({ success: false, error: 'not_found' }, { status: 404 });
   }
 
-  return NextResponse.json({ success: true, athlete });
+  return NextResponse.json({
+    success: true,
+    athlete: {
+      ...athlete,
+      displayName: athleteDisplayName(athlete),
+    },
+  });
 }

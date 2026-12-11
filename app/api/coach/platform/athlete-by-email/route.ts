@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { athleteDisplayName } from '@/lib/coach/athlete-link-display';
 import { verifyPlatformBearer } from '@/lib/coach/platform-coach-lanes';
 
 /**
@@ -22,7 +23,13 @@ export async function GET(request: NextRequest) {
 
   const matches = await prisma.athlete.findMany({
     where: { email: { equals: email, mode: 'insensitive' } },
-    select: { id: true, firebaseId: true },
+    select: {
+      id: true,
+      firebaseId: true,
+      firstName: true,
+      lastName: true,
+      gofastHandle: true,
+    },
     take: 2,
   });
 
@@ -38,6 +45,10 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    athlete: { id: matches[0].id, firebaseId: matches[0].firebaseId },
+    athlete: {
+      id: matches[0].id,
+      firebaseId: matches[0].firebaseId,
+      displayName: athleteDisplayName(matches[0]),
+    },
   });
 }

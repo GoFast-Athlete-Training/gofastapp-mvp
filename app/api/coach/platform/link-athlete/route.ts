@@ -2,13 +2,17 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { coachDisplayNameFromToken } from '@/lib/coachDisplayNameFromToken';
-import { provisionCoachLanesForAthlete, verifyPlatformBearer } from '@/lib/coach/platform-coach-lanes';
+import { verifyPlatformBearer } from '@/lib/coach/platform-coach-lanes';
 import { consumeConfirmedLinkChallenge } from '@/lib/coach/platform-link-challenge';
+import {
+  finishPlatformAthleteLink,
+  normalizeEmailForMatch,
+} from '@/lib/coach/platform-link-athlete-finish';
 
 /**
  * POST /api/coach/platform/link-athlete
- * Requires confirmed linkToken from OTP + confirm flow (or fast-path preview + confirm).
+ * MVP1: { athleteId } when Bearer email matches athlete (platform pre-matched at create).
+ * Legacy: { linkToken } after OTP + confirm.
  */
 export async function POST(request: Request) {
   try {
@@ -30,6 +34,7 @@ export async function POST(request: Request) {
     };
     let platformCoach: CoachSnapshot | null = null;
     let linkToken: string | undefined;
+    let mvpAthleteId: string | undefined;
     try {
       const body = await request.json();
       if (body?.coach && typeof body.coach === 'object') {
@@ -38,12 +43,70 @@ export async function POST(request: Request) {
       if (typeof body?.linkToken === 'string' && body.linkToken.trim()) {
         linkToken = body.linkToken.trim();
       }
+      if (typeof body?.athleteId === 'string' && body.athleteId.trim()) {
+        mvpAthleteId = body.athleteId.trim();
+      }
     } catch {
-      return NextResponse.json({ success: false, error: 'linkToken required' }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: 'linkToken or athleteId required' },
+        { status: 400 }
+      );
+    }
+
+    const firebaseId = auth.uid;
+    const tokenEmail = decoded.email?.trim() || null;
+
+    if (mvpAthleteId && !linkToken) {
+      if (!tokenEmail) {
+        return NextResponse.json(
+          { success: false, error: 'Sign-in email required to link athlete account' },
+          { status: 400 }
+        );
+      }
+      const athlete = await prisma.athlete.findUnique({
+        where: { id: mvpAthleteId },
+        select: { id: true, email: true },
+      });
+      if (!athlete?.email) {
+        return NextResponse.json({ success: false, error: 'Athlete not found' }, { status: 404 });
+      }
+      if (normalizeEmailForMatch(athlete.email) !== normalizeEmailForMatch(tokenEmail)) {
+        return NextResponse.json(
+          { success: false, error: 'Email does not match this athlete account' },
+          { status: 403 }
+        );
+      }
+      const finished = await finishPlatformAthleteLink({
+        athleteId: athlete.id,
+        firebaseId,
+        decoded: decoded as {
+          uid: string;
+          email?: string | null;
+          name?: string;
+          displayName?: string;
+          picture?: string;
+        },
+        platformCoach,
+        bindFirebase: true,
+      });
+      if (!finished.ok) {
+        return NextResponse.json(
+          { success: false, error: finished.error },
+          { status: finished.status }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        athleteId: finished.athleteId,
+        prodCoachId: finished.prodCoachId,
+      });
     }
 
     if (!linkToken) {
-      return NextResponse.json({ success: false, error: 'linkToken required' }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: 'linkToken or athleteId required' },
+        { status: 400 }
+      );
     }
 
     const consumed = await consumeConfirmedLinkChallenge({
@@ -54,83 +117,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: consumed.error }, { status: consumed.status });
     }
 
-    const firebaseId = auth.uid;
-    const tokenEmail = decoded.email?.trim() || null;
-    const displayName =
-      (decoded as { name?: string }).name ||
-      (decoded as { displayName?: string }).displayName ||
-      undefined;
-    const tokenPicture = (decoded as { picture?: string }).picture || undefined;
-    const fromToken = coachDisplayNameFromToken(displayName);
-
-    if (consumed.bindFirebase) {
-      const owner = await prisma.athlete.findUnique({
-        where: { firebaseId },
-        select: { id: true },
-      });
-      if (owner && owner.id !== consumed.athleteId) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'This login is already tied to a different athlete account',
-          },
-          { status: 409 }
-        );
-      }
-      await prisma.athlete.update({
-        where: { id: consumed.athleteId },
-        data: { firebaseId },
-      });
-    }
-
-    const athlete = await prisma.athlete.findUnique({
-      where: { id: consumed.athleteId },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        photoURL: true,
-      },
-    });
-    if (!athlete) {
-      return NextResponse.json({ success: false, error: 'Athlete not found' }, { status: 404 });
-    }
-
-    const email =
-      platformCoach?.email?.trim() || tokenEmail || athlete.email;
-    const firstName =
-      platformCoach?.firstName?.trim() || fromToken.firstName || athlete.firstName;
-    const lastName =
-      platformCoach?.lastName?.trim() || fromToken.lastName || athlete.lastName;
-    const picture =
-      platformCoach?.photoURL?.trim() || tokenPicture || athlete.photoURL || undefined;
-
-    const shellPatch: Record<string, string> = {};
-    if (email) shellPatch.email = email;
-    if (firstName) shellPatch.firstName = firstName;
-    if (lastName) shellPatch.lastName = lastName;
-    if (picture) shellPatch.photoURL = picture;
-    if (Object.keys(shellPatch).length > 0) {
-      await prisma.athlete.update({
-        where: { id: athlete.id },
-        data: shellPatch,
-      });
-    }
-
-    const { prodCoachId } = await provisionCoachLanesForAthlete({
-      athleteId: athlete.id,
+    const finished = await finishPlatformAthleteLink({
+      athleteId: consumed.athleteId,
       firebaseId,
-      email,
-      firstName,
-      lastName,
-      photoURL: picture ?? null,
+      decoded: decoded as {
+        uid: string;
+        email?: string | null;
+        name?: string;
+        displayName?: string;
+        picture?: string;
+      },
+      platformCoach,
+      bindFirebase: consumed.bindFirebase,
     });
+    if (!finished.ok) {
+      return NextResponse.json(
+        { success: false, error: finished.error },
+        { status: finished.status }
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      athleteId: athlete.id,
-      prodCoachId,
+      athleteId: finished.athleteId,
+      prodCoachId: finished.prodCoachId,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
