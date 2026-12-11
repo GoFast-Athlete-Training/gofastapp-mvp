@@ -31,7 +31,7 @@ export function describeAthleteConnectReadiness(athlete: AthleteConnectSnapshot)
       state: "setup_required",
       label: "Set up payouts",
       detail:
-        "Add your bank account and identity details so GoFast can route sponsorship payments to your Stripe balance.",
+        "Add your bank account and identity details so GoFast can route payments to your Stripe balance.",
     };
   }
 
@@ -46,7 +46,7 @@ export function describeAthleteConnectReadiness(athlete: AthleteConnectSnapshot)
       state: "payouts_ready",
       label: "Payouts ready",
       detail:
-        "Your payout account is verified. Paid sponsorships credit your Stripe balance at checkout; Stripe pays your bank on its payout schedule.",
+        "Your payout account is verified. Paid checkout credits your Stripe balance; Stripe pays your bank on its payout schedule.",
     };
   }
 
@@ -61,8 +61,8 @@ export function describeAthleteConnectReadiness(athlete: AthleteConnectSnapshot)
   return {
     state: "verification_pending",
     label: "Verification pending",
-    detail:
-      "Stripe is reviewing your payout details. Paid sponsorship checkout stays blocked until verification completes.",
+      detail:
+        "Stripe is reviewing your payout details. Paid checkout stays blocked until verification completes.",
   };
 }
 

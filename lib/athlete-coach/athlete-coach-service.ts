@@ -1,6 +1,7 @@
 import { athleteHasCoachDesignation } from '@/lib/coach-athlete-designation';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { listOpenCoachRegistrationsForCoach } from '@/lib/athlete-coach/coach-training-registration-read';
 import { normalizeGoFastWithMeSlug } from '@/lib/gofast-with-me/gofast-with-me-url-service';
 import { getGoFastWithMeBySlug } from '@/lib/gofast-with-me/gofast-with-me-service';
 import {
@@ -98,6 +99,17 @@ export type CoachPublicProgram = {
   offerings: CoachPublicOffering[];
 };
 
+export type CoachPublicRegistration = {
+  id: string;
+  name: string;
+  whatYouGet: string | null;
+  priceCents: number | null;
+  priceDisplay: string | null;
+  durationWeeks: number | null;
+  forkKind: string;
+  slug: string | null;
+};
+
 export type CoachPublicPagePayload = {
   handle: string;
   athlete: {
@@ -119,6 +131,7 @@ export type CoachPublicPagePayload = {
     state: string | null;
   };
   programs: CoachPublicProgram[];
+  registrations: CoachPublicRegistration[];
   company: PublicAthleteCompany | null;
   runnerPageUrl: string | null;
   landingPath: string;
@@ -196,7 +209,10 @@ export async function loadPublicCoachPage(rawHandle: string): Promise<CoachPubli
   const { runnerPublicLandingUrl } = await import('@/lib/gofast-with-me/runner-public-url');
   const { coachStorefrontPath } = await import('@/lib/athlete-coach/coach-public-url');
   const runnerSlug = resolved.handle;
-  const companyRow = await getAthleteCompanyForAthlete(resolved.athleteId);
+  const [companyRow, registrations] = await Promise.all([
+    getAthleteCompanyForAthlete(resolved.athleteId),
+    listOpenCoachRegistrationsForCoach(resolved.athleteId),
+  ]);
   const company = toPublicAthleteCompany(companyRow);
 
   return {
@@ -221,6 +237,7 @@ export async function loadPublicCoachPage(rawHandle: string): Promise<CoachPubli
       state: athlete.athlete_coach_profile.state ?? athlete.state,
     },
     programs: athlete.athlete_coach_programs.map(serializeProgram),
+    registrations,
     company,
     runnerPageUrl: runnerSlug ? runnerPublicLandingUrl(runnerSlug) : null,
   };

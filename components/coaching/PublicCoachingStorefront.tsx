@@ -101,6 +101,49 @@ function PublicCoachingStorefrontInner({ data }: { data: CoachPublicPagePayload 
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-10 space-y-8">
+        {(data.registrations ?? []).length > 0 ? (
+          <section className="space-y-4">
+            <h2 className="text-2xl font-bold text-slate-900">Join a program</h2>
+            <ul className="space-y-3">
+              {(data.registrations ?? []).map((row) => {
+                const price =
+                  row.priceDisplay?.trim() ||
+                  (row.priceCents != null
+                    ? new Intl.NumberFormat('en-US', {
+                        style: 'currency',
+                        currency: 'USD',
+                      }).format(row.priceCents / 100)
+                    : null);
+                const canPay = row.priceCents != null && row.priceCents > 0;
+                return (
+                  <li
+                    key={row.id}
+                    className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900">{row.name}</p>
+                      {row.whatYouGet ? (
+                        <p className="text-sm text-slate-600 mt-1">{row.whatYouGet}</p>
+                      ) : null}
+                      {price ? (
+                        <p className="text-sm font-semibold text-slate-900 mt-2">{price}</p>
+                      ) : null}
+                    </div>
+                    {canPay ? (
+                      <Link
+                        href={`/coach-checkout/${encodeURIComponent(row.id)}`}
+                        className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 shrink-0"
+                      >
+                        Join &amp; pay
+                      </Link>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+
         {data.programs.length > 0 ? (
           <section className="space-y-6">
             <h2 className="text-2xl font-bold text-slate-900">Programs & offerings</h2>

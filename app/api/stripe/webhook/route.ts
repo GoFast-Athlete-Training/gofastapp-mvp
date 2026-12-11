@@ -8,6 +8,11 @@ import {
   handleBrandPartnershipCheckoutCompleted,
   StripeWebhookValidationError,
 } from "@/lib/sponsorship/stripe-webhook-service";
+import {
+  handleAthleteCoachTrainingChargeRefunded,
+  handleAthleteCoachTrainingCheckoutCompleted,
+  CoachTrainingWebhookValidationError,
+} from "@/lib/athlete-coach/coach-training-webhook";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
@@ -46,24 +51,43 @@ export async function POST(request: Request) {
   try {
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
-      const result = await handleBrandPartnershipCheckoutCompleted(event, session);
+      const brand = await handleBrandPartnershipCheckoutCompleted(event, session);
+      if (brand.handled) {
+        return NextResponse.json({
+          received: true,
+          handled: true,
+          newlyActivated: brand.newlyActivated,
+        });
+      }
 
+      const coach = await handleAthleteCoachTrainingCheckoutCompleted(session);
       return NextResponse.json({
         received: true,
-        handled: result.handled,
-        newlyActivated: result.newlyActivated,
+        handled: coach.handled,
+        newlyActivated: coach.newlyActivated,
       });
     }
 
     if (event.type === "charge.refunded") {
       const charge = event.data.object as Stripe.Charge;
-      const result = await handleBrandPartnershipChargeRefunded(event, charge);
-      return NextResponse.json({ received: true, handled: result.handled, eventType: event.type });
+      const brandRefund = await handleBrandPartnershipChargeRefunded(event, charge);
+      if (brandRefund.handled) {
+        return NextResponse.json({ received: true, handled: true, eventType: event.type });
+      }
+      const coachRefund = await handleAthleteCoachTrainingChargeRefunded(charge);
+      return NextResponse.json({
+        received: true,
+        handled: coachRefund.handled,
+        eventType: event.type,
+      });
     }
 
     return NextResponse.json({ received: true, ignored: true, eventType: event.type });
   } catch (error: unknown) {
-    if (error instanceof StripeWebhookValidationError) {
+    if (
+      error instanceof StripeWebhookValidationError ||
+      error instanceof CoachTrainingWebhookValidationError
+    ) {
       console.warn("STRIPE WEBHOOK: validation failed:", error.message);
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
