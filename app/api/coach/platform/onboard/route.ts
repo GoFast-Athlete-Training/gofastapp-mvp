@@ -34,10 +34,14 @@ export async function POST(request: Request) {
       photoURL?: string | null;
     };
     let platformCoach: CoachSnapshot | null = null;
+    let platformCoachId: string | undefined;
     try {
       const body = await request.json();
       if (body?.coach && typeof body.coach === 'object') {
         platformCoach = body.coach as CoachSnapshot;
+      }
+      if (typeof body?.platformCoachId === 'string' && body.platformCoachId.trim()) {
+        platformCoachId = body.platformCoachId.trim();
       }
     } catch {
       // body optional
@@ -77,13 +81,64 @@ export async function POST(request: Request) {
       );
     }
 
+    if (email) {
+      const emailMatches = await prisma.athlete.findMany({
+        where: { email: { equals: email, mode: 'insensitive' } },
+        select: { id: true },
+        take: 2,
+      });
+      if (emailMatches.length > 1) {
+        return NextResponse.json(
+          { success: false, error: 'ambiguous_email' },
+          { status: 409 }
+        );
+      }
+      if (emailMatches.length === 1) {
+        const existingId = emailMatches[0].id;
+        if (!platformCoachId || existingId !== platformCoachId) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'athlete_exists_for_email',
+              athleteId: existingId,
+            },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
     let athlete = await prisma.athlete.findUnique({
       where: { firebaseId },
       select: { id: true, firstName: true, lastName: true, email: true, photoURL: true },
     });
 
+    if (!athlete && platformCoachId) {
+      athlete = await prisma.athlete.findUnique({
+        where: { id: platformCoachId },
+        select: { id: true, firstName: true, lastName: true, email: true, photoURL: true },
+      });
+    }
+
     if (!athlete) {
+      if (!platformCoachId) {
+        return NextResponse.json(
+          { success: false, error: 'platformCoachId required to seed athlete' },
+          { status: 400 }
+        );
+      }
+      const idTaken = await prisma.athlete.findUnique({
+        where: { id: platformCoachId },
+        select: { id: true },
+      });
+      if (idTaken) {
+        return NextResponse.json(
+          { success: false, error: 'platformCoachId already used on prod' },
+          { status: 409 }
+        );
+      }
       const created = await createAthlete({
+        id: platformCoachId,
         firebaseId,
         email: email ?? undefined,
         firstName: firstName ?? undefined,

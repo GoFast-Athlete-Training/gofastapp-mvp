@@ -160,6 +160,24 @@ export async function POST(request: Request) {
         },
       });
     } else {
+      const lookupEmail = email;
+      if (lookupEmail) {
+        const emailHits = await prisma.athlete.findMany({
+          where: { email: { equals: lookupEmail, mode: 'insensitive' } },
+          select: { id: true },
+          take: 2,
+        });
+        if (emailHits.length > 0) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'athlete_exists_for_email',
+              athleteId: emailHits[0].id,
+            },
+            { status: 409 }
+          );
+        }
+      }
       const created = await createAthlete({
         firebaseId,
         email: email ?? undefined,

@@ -31,16 +31,18 @@ export async function getAthleteByFirebaseId(firebaseId: string) {
 }
 
 export async function createAthlete(data: {
+  id?: string;
   firebaseId?: string | null;
   email?: string;
   firstName?: string;
   lastName?: string;
   companyId: string;
 }) {
+  const { id: explicitId, ...rest } = data;
   return prisma.athlete.create({
     data: {
-      ...data,
-      id: generateId(),
+      ...rest,
+      id: explicitId?.trim() || generateId(),
       updatedAt: new Date(),
     },
   });
