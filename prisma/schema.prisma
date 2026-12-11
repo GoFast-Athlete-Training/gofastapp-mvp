@@ -208,6 +208,7 @@ model Athlete {
   gofast_with_me              gofast_with_me?
   athlete_link_tree           athlete_link_trees?
   athlete_company             athlete_companies?
+  coach_platform_link_challenges coach_platform_link_challenges[]
   athlete_tips                athlete_tips[]
   athlete_run_routes          athlete_run_routes[]
   athlete_activity_posts      athlete_activity_posts[]
@@ -216,6 +217,10 @@ model Athlete {
   sponsorships                sponsorships[]
   athlete_coach_profile         athlete_coach_profiles?
   athlete_coach_programs        athlete_coach_programs[]
+  athlete_coach_registrations_seller athlete_coach_registrations[] @relation("CoachRegistrationSeller")
+  athlete_coach_registration_memberships_buyer athlete_coach_registration_memberships[] @relation("CoachRegistrationMember")
+  athlete_coach_registration_memberships_coach athlete_coach_registration_memberships[] @relation("CoachRegistrationMemberCoach")
+  athlete_training_payments_payer athlete_training_payments[]
   coach_client_links          coach_client_athletes[]
   athlete_causes                athlete_causes[]
   athlete_charities             athlete_charities[]
@@ -282,6 +287,119 @@ model athlete_coach_offerings {
 
   @@index([coachProgramId])
   @@map("athlete_coach_offerings")
+}
+
+enum AthleteCoachRegistrationFork {
+  ENDURING
+  RACE_SPECIFIC
+}
+
+enum AthleteCoachRegistrationStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum AthleteCoachRegistrationMembershipStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AthleteCoachRegistrationPaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  LAPSED
+}
+
+enum AthleteTrainingPaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+/// Adult coach sell surface — assembler row athletes sign up on (RunTogether registration parity).
+model athlete_coach_registrations {
+  id                     String                         @id @default(cuid())
+  coachAthleteId         String
+  forkKind               AthleteCoachRegistrationFork
+  name                   String
+  whatYouGet             String?
+  priceCents             Int?
+  priceDisplay           String?
+  durationWeeks          Int?
+  suggestedPlanStartDay  String?
+  confirmedPlanStartDay  String?
+  slug                   String?                        @unique
+  status                 AthleteCoachRegistrationStatus @default(DRAFT)
+  registrationOpensDay   String?
+  registrationClosesDay  String?
+  sourceOfferingId       String?
+  sourceProgramId        String?
+  raceRegistryId         String?
+  publishedAt            DateTime?
+  createdAt              DateTime                       @default(now())
+  updatedAt              DateTime                       @updatedAt
+
+  coachAthlete Athlete @relation("CoachRegistrationSeller", fields: [coachAthleteId], references: [id], onDelete: Cascade)
+  race_registry race_registry? @relation(fields: [raceRegistryId], references: [id], onDelete: SetNull)
+  memberships  athlete_coach_registration_memberships[]
+  payments     athlete_training_payments[]
+
+  @@index([coachAthleteId])
+  @@index([raceRegistryId])
+  @@index([status])
+  @@map("athlete_coach_registrations")
+}
+
+/// Junction seat — athlete × registration (post join / pay). No separate success table.
+model athlete_coach_registration_memberships {
+  id               String                                  @id @default(cuid())
+  registrationId   String
+  athleteId        String
+  coachAthleteId   String
+  status           AthleteCoachRegistrationMembershipStatus @default(ACTIVE)
+  paymentStatus    AthleteCoachRegistrationPaymentStatus   @default(UNPAID)
+  joinedAt         DateTime                                @default(now())
+  endedAt          DateTime?
+
+  registration athlete_coach_registrations @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  athlete      Athlete                     @relation("CoachRegistrationMember", fields: [athleteId], references: [id], onDelete: Cascade)
+  coachAthlete Athlete                     @relation("CoachRegistrationMemberCoach", fields: [coachAthleteId], references: [id], onDelete: Cascade)
+  payments     athlete_training_payments[]
+
+  @@unique([registrationId, athleteId])
+  @@index([athleteId])
+  @@index([coachAthleteId])
+  @@index([registrationId])
+  @@map("athlete_coach_registration_memberships")
+}
+
+/// Stripe / checkout truth — many rows may point at one membership (partial, installments).
+model athlete_training_payments {
+  id                       String                     @id @default(cuid())
+  registrationId           String
+  registrationMembershipId String?
+  athleteId                String
+  coachAthleteId           String
+  amountCents              Int
+  currency                 String                     @default("usd")
+  stripeCheckoutSessionId  String?
+  stripePaymentIntentId    String?
+  status                   AthleteTrainingPaymentStatus @default(PENDING)
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+
+  registration athlete_coach_registrations @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  membership   athlete_coach_registration_memberships? @relation(fields: [registrationMembershipId], references: [id], onDelete: SetNull)
+  athlete      Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId])
+  @@index([registrationMembershipId])
+  @@index([athleteId])
+  @@index([coachAthleteId])
+  @@map("athlete_training_payments")
 }
 
 enum SponsorshipCandidateType {
@@ -638,6 +756,31 @@ model athlete_companies {
   athlete     Athlete  @relation(fields: [athleteId], references: [id], onDelete: Cascade)
 
   @@map("athlete_companies")
+}
+
+/// OTP + confirm flow for Coach Platform → Prod athlete identity link (no athlete create).
+model coach_platform_link_challenges {
+  id                String    @id @default(cuid())
+  athleteId         String
+  coachFirebaseUid  String
+  /// email | phone_lookup | firebase_fast_path
+  channel           String
+  /// SHA-256 of normalized lookup key (email or phone digits) for verify binding
+  lookupKeyHash     String?
+  codeHash          String?
+  linkTokenHash     String?
+  maskedDestination String?
+  expiresAt         DateTime
+  verifyAttempts    Int       @default(0)
+  verifiedAt        DateTime?
+  confirmedAt       DateTime?
+  consumedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  athlete           Athlete   @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@index([coachFirebaseUid, createdAt])
+  @@index([athleteId])
+  @@map("coach_platform_link_challenges")
 }
 
 /// Athlete-scoped durable public tips (CMS content — not container feed posts).
@@ -1154,6 +1297,7 @@ model race_registry {
   training_plans           training_plans[]
   training_cohorts         training_cohorts[]
   training_cohort_memberships training_cohort_memberships[]
+  athlete_coach_registrations athlete_coach_registrations[]
   athlete_races            athlete_races[]
   athlete_race_results     athlete_race_results[]
   race_memberships         race_memberships[]
