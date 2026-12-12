@@ -65,14 +65,22 @@ export async function POST(request: Request) {
       }
       const athlete = await prisma.athlete.findUnique({
         where: { id: mvpAthleteId },
-        select: { id: true, email: true },
+        select: { id: true, email: true, firebaseId: true },
       });
-      if (!athlete?.email) {
+      if (!athlete) {
         return NextResponse.json({ success: false, error: 'Athlete not found' }, { status: 404 });
       }
-      if (normalizeEmailForMatch(athlete.email) !== normalizeEmailForMatch(tokenEmail)) {
+      const uidMatch = athlete.firebaseId === firebaseId;
+      const emailMatch =
+        Boolean(tokenEmail && athlete.email) &&
+        normalizeEmailForMatch(athlete.email) === normalizeEmailForMatch(tokenEmail);
+      if (!uidMatch && !emailMatch) {
         return NextResponse.json(
-          { success: false, error: 'Email does not match this athlete account' },
+          {
+            success: false,
+            error:
+              'This athlete account does not match your sign-in — use the same login or connect manually',
+          },
           { status: 403 }
         );
       }
