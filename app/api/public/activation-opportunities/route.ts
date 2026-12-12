@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 
-import { serializeOpportunity } from "@/lib/activations/serialize";
+import { serializePublicOpportunity } from "@/lib/activations/serialize";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
@@ -12,6 +12,6 @@ export async function GET() {
   });
   return NextResponse.json({
     success: true,
-    opportunities: rows.map(serializeOpportunity),
+    opportunities: rows.map(serializePublicOpportunity),
   });
 }

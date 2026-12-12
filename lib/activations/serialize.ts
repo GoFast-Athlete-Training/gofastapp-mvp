@@ -73,6 +73,21 @@ export type BrandActivationDto = {
   createdAt: string;
 };
 
+/** Brand browse + public share — never includes staff-only `concept`. */
+export type PublicOpportunityDto = Omit<OpportunityDto, "concept">;
+
+export function serializePublicOpportunity(row: activation_opportunities): PublicOpportunityDto {
+  const full = serializeOpportunity(row);
+  const publicCopy =
+    full.publicDescription?.trim() || full.description?.trim() || full.name.trim();
+  const { concept: _concept, ...rest } = full;
+  return {
+    ...rest,
+    description: publicCopy,
+    publicDescription: full.publicDescription?.trim() || publicCopy,
+  };
+}
+
 export function serializeOpportunity(row: activation_opportunities): OpportunityDto {
   return {
     id: row.id,

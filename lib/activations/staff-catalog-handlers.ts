@@ -71,7 +71,34 @@ export async function createActivationForStaff(request: NextRequest) {
     return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
   }
 
+  const gsmActivationId = asString(body.gsmActivationId);
+  if (gsmActivationId) {
+    const byGsm = await prisma.activation_opportunities.findUnique({
+      where: { gsmActivationId },
+    });
+    if (byGsm) {
+      return NextResponse.json({
+        success: true,
+        created: false,
+        opportunity: serializeOpportunity(byGsm),
+      });
+    }
+  }
+
   const requestedSlug = asString(body.slug);
+  if (requestedSlug) {
+    const bySlug = await prisma.activation_opportunities.findFirst({
+      where: { slug: requestedSlug },
+    });
+    if (bySlug) {
+      return NextResponse.json({
+        success: true,
+        created: false,
+        opportunity: serializeOpportunity(bySlug),
+      });
+    }
+  }
+
   const slug = await uniqueActivationSlug(requestedSlug || parsed.data.name, activationSlugTaken);
   const phaseRaw = asString(body.phase)?.toUpperCase();
   const phase: RunHuddlePhase =
@@ -106,11 +133,20 @@ export async function createActivationForStaff(request: NextRequest) {
       participatingClubs: parsed.data.invitedClubs as unknown as Prisma.InputJsonValue,
       raceRegistryId: parsed.data.raceRegistryId,
       createdByKind: "STAFF",
+      ...(gsmActivationId ? { gsmActivationId } : {}),
     },
   });
 
   row = await seedCityRunFromOpportunity(row);
   return NextResponse.json({ success: true, created: true, opportunity: serializeOpportunity(row) });
+}
+
+export async function getActivationOpportunityForStaff(id: string) {
+  const row = await prisma.activation_opportunities.findUnique({ where: { id } });
+  if (!row) {
+    return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  }
+  return NextResponse.json({ success: true, opportunity: serializeOpportunity(row) });
 }
 
 export async function patchActivationOpportunityForStaff(id: string, request: NextRequest) {
@@ -183,6 +219,14 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
       ...(invitedClubs
         ? { participatingClubs: invitedClubs as unknown as Prisma.InputJsonValue }
         : {}),
+      ...(body.participatingBrands !== undefined
+        ? {
+            participatingBrands: parseParticipatingBrands(body.participatingBrands) as unknown as Prisma.InputJsonValue,
+          }
+        : {}),
+      ...(body.linkedClubs !== undefined
+        ? { linkedClubs: parseLinkedClubs(body.linkedClubs) as unknown as Prisma.InputJsonValue }
+        : {}),
       ...(raceRegistryId !== undefined ? { raceRegistryId } : {}),
     },
   });
@@ -224,6 +268,10 @@ function staffBrandActivationView(row: Awaited<ReturnType<typeof prisma.activati
     shareUrl: snap.shareUrl,
     companyName: snap.leadSponsorName ?? leadBrand?.name ?? null,
     linkedClubs: snap.linkedClubs,
+    participatingBrands: snap.participatingBrands,
+    participatingClubs: snap.participatingClubs,
+    leadSponsorName: snap.leadSponsorName,
+    coordinatorName: snap.coordinatorName,
     slug: snap.slug,
     phase: snap.phase,
   };
