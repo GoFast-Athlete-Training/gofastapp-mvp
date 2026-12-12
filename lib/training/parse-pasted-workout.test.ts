@@ -32,8 +32,16 @@ test("tryParsePastedWorkoutText parses Yorktown tempo + 400m note", () => {
   assert.equal(intervals.paceOffsetSecPerMile, 0);
 });
 
+test("tryParsePastedWorkoutText parses easy N miles prose without AI", () => {
+  const parsed = tryParsePastedWorkoutText("easy 6 miles around the park", "Easy");
+  assert.ok(parsed);
+  assert.equal(parsed!.segments.length, 1);
+  assert.equal(parsed!.segments[0]!.durationValue, 6);
+  assert.equal(parsed!.segments[0]!.repeatCount, undefined);
+});
+
 test("tryParsePastedWorkoutText returns null when no repeat prescriptions", () => {
-  assert.equal(tryParsePastedWorkoutText("easy 6 miles around the park"), null);
+  assert.equal(tryParsePastedWorkoutText("stretch and mobility only"), null);
 });
 
 test("materializeParsedPasteWorkoutSteps resolves pace from athlete 5K", () => {

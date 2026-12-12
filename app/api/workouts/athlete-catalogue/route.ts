@@ -2,14 +2,56 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
+import type { WorkoutType } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import {
   athleteCatalogueBrowseSelect,
-  createAthleteCatalogueWorkout,
+  parseAthleteCatalogueWorkoutType,
+  upsertAthleteCatalogueWorkout,
 } from "@/lib/training/athlete-catalogue-create";
 
 /**
+ * GET /api/workouts/athlete-catalogue
+ * List athlete-owned library rows only (My workouts).
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const auth = await requireAthleteFromBearer(request);
+    if ("error" in auth) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const wtRaw = searchParams.get("workoutType")?.trim();
+    const q = searchParams.get("q")?.trim();
+
+    const items = await prisma.workout_catalogue.findMany({
+      where: {
+        ownerAthleteId: auth.athlete.id,
+        ...(wtRaw && wtRaw.length > 0 ? { workoutType: wtRaw as WorkoutType } : {}),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { description: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
+      select: athleteCatalogueBrowseSelect,
+    });
+
+    return NextResponse.json({ items });
+  } catch (e: unknown) {
+    console.error("GET /api/workouts/athlete-catalogue", e);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
+  }
+}
+
+/**
  * POST /api/workouts/athlete-catalogue
- * Athlete-authored Tempo/Intervals catalogue row (private to owner; not staff catalogue).
+ * Athlete-authored catalogue row (private to owner; not staff catalogue).
  */
 export async function POST(request: NextRequest) {
   try {
@@ -26,10 +68,10 @@ export async function POST(request: NextRequest) {
         : typeof body.description === "string"
           ? body.description
           : null;
-    const wtRaw = typeof body.workoutType === "string" ? body.workoutType.trim() : "";
-    if (wtRaw !== "Tempo" && wtRaw !== "Intervals") {
+    const workoutType = parseAthleteCatalogueWorkoutType(body.workoutType);
+    if (!workoutType) {
       return NextResponse.json(
-        { error: "workoutType must be Tempo or Intervals" },
+        { error: "workoutType must be Easy, Tempo, Intervals, LongRun, or Race" },
         { status: 400 }
       );
     }
@@ -43,11 +85,11 @@ export async function POST(request: NextRequest) {
           ? extractParsedFieldsFromBody(body)
           : undefined;
 
-    const item = await createAthleteCatalogueWorkout({
+    const item = await upsertAthleteCatalogueWorkout({
       athleteId: auth.athlete.id,
       name,
       description,
-      workoutType: wtRaw,
+      workoutType,
       parsedFields,
     });
 

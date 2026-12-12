@@ -11,17 +11,11 @@ import {
   WORKOUT_SEGMENT_CSV_TEMPLATE,
   parseWorkoutSegmentsCsv,
 } from "@/lib/workout/parse-workout-segments-csv";
-import { workoutDetailPathWithBackHref } from "@/lib/training/workout-nav-query";
 import WorkoutCreateTypeField from "@/components/workouts/WorkoutCreateTypeField";
+import WorkoutStructurePreview from "@/components/training/WorkoutStructurePreview";
+import type { WorkoutPreviewSegment } from "@/lib/training/workout-segment-preview";
 
 export type CreateEntryPath = "ai" | "built" | "catalogue" | "paste" | null;
-
-type BuiltRow = {
-  id: string;
-  title: string;
-  workoutType: string;
-  date: string | null;
-};
 
 type Props = {
   path: CreateEntryPath;
@@ -54,7 +48,9 @@ type Props = {
   catalogueGeneratingId: string | null;
   onCataloguePreset: (item: CatalogueBrowseItem) => void;
   catalogueCardSubtitle: (item: CatalogueBrowseItem) => string;
-  onUseBuiltWorkoutOnPlanDay?: (workoutId: string) => void;
+  onAthleteCatalogueUseAgain: (item: CatalogueBrowseItem) => void;
+  onAssignCatalogueToPlanDay?: (item: CatalogueBrowseItem) => void;
+  athleteCatalogueLoadingId: string | null;
 };
 
 const TYPE_CHIPS = ["Easy", "Tempo", "Intervals", "LongRun", "Race"] as const;
@@ -84,8 +80,8 @@ export function WorkoutCreateFork({ onPick }: { onPick: (path: Exclude<CreateEnt
     },
     {
       id: "built",
-      title: "What you’ve built",
-      body: "Reuse, edit, or delete standalone workouts you already saved.",
+      title: "My workouts",
+      body: "Your saved workout shapes — use again without editing past runs.",
       Icon: Wrench,
     },
     {
@@ -155,53 +151,82 @@ export default function WorkoutCreateEntry(props: Props) {
     catalogueGeneratingId,
     onCataloguePreset,
     catalogueCardSubtitle,
-    onUseBuiltWorkoutOnPlanDay,
+    onAthleteCatalogueUseAgain,
+    onAssignCatalogueToPlanDay,
+    athleteCatalogueLoadingId,
   } = props;
 
-  const [builtRows, setBuiltRows] = useState<BuiltRow[]>([]);
+  const [myLibraryRows, setMyLibraryRows] = useState<CatalogueBrowseItem[]>([]);
   const [builtLoading, setBuiltLoading] = useState(false);
   const [builtError, setBuiltError] = useState<string | null>(null);
   const [builtTypeFilter, setBuiltTypeFilter] = useState("");
   const [builtSearch, setBuiltSearch] = useState("");
-  const [builtOffset, setBuiltOffset] = useState(0);
-  const [builtHasMore, setBuiltHasMore] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [structureOpenId, setStructureOpenId] = useState<string | null>(null);
+  const [structureSegmentsById, setStructureSegmentsById] = useState<
+    Record<string, WorkoutPreviewSegment[]>
+  >({});
+  const [structureLoadingId, setStructureLoadingId] = useState<string | null>(null);
 
-  const loadBuilt = useCallback(
-    async (offset: number, append: boolean) => {
-      setBuiltLoading(true);
-      setBuiltError(null);
-      try {
-        const params = new URLSearchParams({
-          standalone: "1",
-          paged: "1",
-          limit: "20",
-          offset: String(offset),
-        });
-        if (builtTypeFilter) params.set("workoutType", builtTypeFilter);
-        if (builtSearch.trim()) params.set("q", builtSearch.trim());
-        const { data } = await api.get<{
-          workouts?: BuiltRow[];
-          hasMore?: boolean;
-        }>(`workouts?${params.toString()}`);
-        const rows = data.workouts ?? [];
-        setBuiltRows((prev) => (append ? [...prev, ...rows] : rows));
-        setBuiltHasMore(Boolean(data.hasMore));
-        setBuiltOffset(offset);
-      } catch {
-        setBuiltError("Could not load your workouts.");
-        if (!append) setBuiltRows([]);
-      } finally {
-        setBuiltLoading(false);
-      }
-    },
-    [builtTypeFilter, builtSearch]
-  );
+  const loadMyLibrary = useCallback(async () => {
+    setBuiltLoading(true);
+    setBuiltError(null);
+    try {
+      const params = new URLSearchParams();
+      if (builtTypeFilter) params.set("workoutType", builtTypeFilter);
+      if (builtSearch.trim()) params.set("q", builtSearch.trim());
+      const qs = params.toString();
+      const { data } = await api.get<{ items?: CatalogueBrowseItem[] }>(
+        `workouts/athlete-catalogue${qs ? `?${qs}` : ""}`
+      );
+      setMyLibraryRows(data.items ?? []);
+    } catch {
+      setBuiltError("Could not load your workout library.");
+      setMyLibraryRows([]);
+    } finally {
+      setBuiltLoading(false);
+    }
+  }, [builtTypeFilter, builtSearch]);
 
   useEffect(() => {
     if (path !== "built") return;
-    void loadBuilt(0, false);
-  }, [path, loadBuilt]);
+    void loadMyLibrary();
+  }, [path, loadMyLibrary]);
+
+  const defaultMilesForItem = (item: CatalogueBrowseItem): number | undefined => {
+    const base = item.workBaseMiles ?? undefined;
+    if (base != null && base > 0) return base;
+    const wu = item.warmupMiles ?? 0;
+    const cd = item.cooldownMiles ?? 0;
+    if (wu + cd > 0) return wu + cd + 6;
+    return undefined;
+  };
+
+  const toggleStructure = async (item: CatalogueBrowseItem) => {
+    if (structureOpenId === item.id) {
+      setStructureOpenId(null);
+      return;
+    }
+    setStructureOpenId(item.id);
+    if (structureSegmentsById[item.id]?.length) return;
+    setStructureLoadingId(item.id);
+    try {
+      const payload: { catalogueId: string; totalMiles?: number } = { catalogueId: item.id };
+      const miles = defaultMilesForItem(item);
+      if (miles != null && miles > 0 && miles <= 500) payload.totalMiles = miles;
+      const { data } = await api.post<{
+        needsPace?: boolean;
+        segments?: WorkoutPreviewSegment[];
+      }>("workouts/gofast-generate", payload);
+      if (data && !("needsPace" in data && data.needsPace) && Array.isArray(data.segments)) {
+        setStructureSegmentsById((prev) => ({ ...prev, [item.id]: data.segments! }));
+      }
+    } catch {
+      setStructureSegmentsById((prev) => ({ ...prev, [item.id]: [] }));
+    } finally {
+      setStructureLoadingId(null);
+    }
+  };
 
   const groupedCatalogue = useMemo(() => catalogueByType(catalogueItems), [catalogueItems]);
 
@@ -256,7 +281,10 @@ export default function WorkoutCreateEntry(props: Props) {
     return (
       <div className="mb-8">
         {backToFork}
-        <h2 className="text-lg font-semibold text-gray-900 mb-2">What you&apos;ve built</h2>
+        <h2 className="text-lg font-semibold text-gray-900 mb-2">My workouts</h2>
+        <p className="text-sm text-gray-600 mb-3">
+          Saved shapes from your library. Use again loads the builder; it does not open a past run.
+        </p>
         <div className="flex flex-wrap gap-2 mb-3">
           <button
             type="button"
@@ -287,87 +315,103 @@ export default function WorkoutCreateEntry(props: Props) {
           value={builtSearch}
           onChange={(e) => setBuiltSearch(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void loadBuilt(0, false);
+            if (e.key === "Enter") void loadMyLibrary();
           }}
-          placeholder="Search by title"
+          placeholder="Search by name"
           className="w-full max-w-md px-3 py-2 border border-gray-300 rounded-lg mb-2"
         />
         <button
           type="button"
-          onClick={() => void loadBuilt(0, false)}
+          onClick={() => void loadMyLibrary()}
           className="text-sm text-sky-800 hover:underline mb-3"
         >
           Apply filter
         </button>
         {builtError ? <p className="text-sm text-red-600">{builtError}</p> : null}
-        {builtLoading && builtRows.length === 0 ? (
+        {builtLoading && myLibraryRows.length === 0 ? (
           <p className="text-sm text-gray-500">Loading…</p>
-        ) : builtRows.length === 0 ? (
-          <p className="text-sm text-gray-600">No standalone workouts match.</p>
+        ) : myLibraryRows.length === 0 ? (
+          <p className="text-sm text-gray-600">
+            Nothing saved yet. Build a run and tap Save — it is stored here for reuse.
+          </p>
         ) : (
           <ul className="space-y-3 list-none pl-0 m-0">
-            {builtRows.map((w) => (
+            {myLibraryRows.map((item) => (
               <li
-                key={w.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2"
+                key={item.id}
+                className="rounded-lg border border-gray-200 px-3 py-3 space-y-2"
               >
-                <div>
-                  <span className="text-sm font-medium text-gray-900">{w.title}</span>
-                  <span className="text-xs text-gray-500 ml-2">
-                    {w.workoutType}
-                    {w.date ? ` · ${String(w.date).slice(0, 10)}` : ""}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2 text-sm">
-                  <Link
-                    href={workoutDetailPathWithBackHref(w.id, builderBackHref)}
-                    className="text-sky-800 hover:underline"
-                  >
-                    Edit
-                  </Link>
-                  {planDayAssignMode && onUseBuiltWorkoutOnPlanDay ? (
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900">{item.name}</span>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {item.workoutType} · {catalogueCardSubtitle(item)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-sm">
                     <button
                       type="button"
-                      className="text-orange-700 hover:underline"
-                      onClick={() => void onUseBuiltWorkoutOnPlanDay(w.id)}
+                      className="text-sky-800 hover:underline"
+                      onClick={() => void toggleStructure(item)}
                     >
-                      Use on this day
+                      {structureOpenId === item.id ? "Hide structure" : "Show structure"}
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    disabled={deletingId === w.id}
-                    className="text-red-700 hover:underline disabled:opacity-50"
-                    onClick={async () => {
-                      if (!confirm(`Delete "${w.title}"?`)) return;
-                      setDeletingId(w.id);
-                      try {
-                        await api.delete("workouts", { data: { ids: [w.id] } });
-                        setBuiltRows((prev) => prev.filter((r) => r.id !== w.id));
-                      } catch {
-                        alert("Could not delete workout.");
-                      } finally {
-                        setDeletingId(null);
-                      }
-                    }}
-                  >
-                    Delete
-                  </button>
+                    <button
+                      type="button"
+                      className="font-medium text-orange-700 hover:underline disabled:opacity-50"
+                      disabled={athleteCatalogueLoadingId === item.id}
+                      onClick={() => onAthleteCatalogueUseAgain(item)}
+                    >
+                      {athleteCatalogueLoadingId === item.id ? "Loading…" : "Use again"}
+                    </button>
+                    {planDayAssignMode && onAssignCatalogueToPlanDay ? (
+                      <button
+                        type="button"
+                        className="text-orange-700 hover:underline disabled:opacity-50"
+                        disabled={athleteCatalogueLoadingId === item.id}
+                        onClick={() => onAssignCatalogueToPlanDay(item)}
+                      >
+                        Use on this day
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={deletingId === item.id}
+                      className="text-red-700 hover:underline disabled:opacity-50"
+                      onClick={async () => {
+                        if (!confirm(`Delete "${item.name}" from your library?`)) return;
+                        setDeletingId(item.id);
+                        try {
+                          await api.delete(`workouts/athlete-catalogue/${item.id}`);
+                          setMyLibraryRows((prev) => prev.filter((r) => r.id !== item.id));
+                        } catch {
+                          alert("Could not delete library workout.");
+                        } finally {
+                          setDeletingId(null);
+                        }
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
+                {structureOpenId === item.id ? (
+                  <div className="border-t border-gray-100 pt-2">
+                    {structureLoadingId === item.id ? (
+                      <p className="text-xs text-gray-500">Loading structure…</p>
+                    ) : (
+                      <WorkoutStructurePreview
+                        segments={structureSegmentsById[item.id] ?? []}
+                        workoutType={item.workoutType}
+                        compact
+                      />
+                    )}
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
         )}
-        {builtHasMore ? (
-          <button
-            type="button"
-            className="mt-3 text-sm text-sky-800 hover:underline"
-            disabled={builtLoading}
-            onClick={() => void loadBuilt(builtOffset + 20, true)}
-          >
-            Load more
-          </button>
-        ) : null}
       </div>
     );
   }

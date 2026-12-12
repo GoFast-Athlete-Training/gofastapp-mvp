@@ -49,6 +49,8 @@ import {
   assembleWorkoutStepsFromPacedShape,
   normalizeAiSegmentsForAssembler,
 } from "@/lib/training/workout-assembler";
+import { parsedFieldsFromBuilderSegments } from "@/lib/training/builder-segments-to-catalogue";
+import { parseWorkoutType } from "@/lib/training/catalogue-row";
 import {
   suggestRaceBlocksFromGoal,
   type PacingStrategy,
@@ -263,6 +265,19 @@ type EditingTarget =
   | { kind: "interval-leg"; index: number; legIndex: number };
 
 function catalogueCardSubtitle(item: CatalogueBrowseItem): string {
+  if (
+    (item.workoutType === "Easy" ||
+      item.workoutType === "LongRun" ||
+      item.workoutType === "Race" ||
+      item.workoutType === "Tempo") &&
+    item.workBaseMiles != null &&
+    item.workBaseMiles > 0
+  ) {
+    const bits = [`${item.workBaseMiles} mi`];
+    if (item.warmupMiles != null && item.warmupMiles > 0) bits.push(`${item.warmupMiles} WU`);
+    if (item.cooldownMiles != null && item.cooldownMiles > 0) bits.push(`${item.cooldownMiles} CD`);
+    return bits.join(" · ");
+  }
   if (item.workoutType === "Intervals") {
     const reps = item.workBaseReps ?? "?";
     const meters = item.workBaseRepMeters ?? "?";
@@ -341,6 +356,7 @@ function CreateWorkoutPageInner() {
   const [catalogueItems, setCatalogueItems] = useState<CatalogueBrowseItem[]>([]);
   const [catalogueBrowseError, setCatalogueBrowseError] = useState<string | null>(null);
   const [catalogueGeneratingId, setCatalogueGeneratingId] = useState<string | null>(null);
+  const [athleteCatalogueLoadingId, setAthleteCatalogueLoadingId] = useState<string | null>(null);
   /** When set, POST /api/workouts includes catalogueWorkoutId for lazy re-materialize / attribution. */
   const [selectedCatalogueId, setSelectedCatalogueId] = useState<string | null>(null);
   const [editingTarget, setEditingTarget] = useState<EditingTarget | null>(null);
@@ -671,14 +687,55 @@ function CreateWorkoutPageInner() {
     setCreateEntryPath(null);
   };
 
-  const handleUseBuiltWorkoutOnPlanDay = async (workoutId: string) => {
-    if (!planDayAssignMode || !racePlanId || !raceDateKey) return;
+  const materializeCatalogueItem = async (
+    item: CatalogueBrowseItem,
+    totalMiles?: number
+  ): Promise<GoFastGenResponse | null> => {
+    const payload: { catalogueId: string; totalMiles?: number } = { catalogueId: item.id };
+    if (totalMiles != null && totalMiles > 0 && totalMiles <= 500) {
+      payload.totalMiles = totalMiles;
+    } else {
+      const parsedMi = parseFloat(templateDistanceMi.trim());
+      if (Number.isFinite(parsedMi) && parsedMi > 0 && parsedMi <= 500) {
+        payload.totalMiles = parsedMi;
+      } else if (item.workBaseMiles != null && item.workBaseMiles > 0) {
+        payload.totalMiles = item.workBaseMiles;
+      }
+    }
+    const { data } = await api.post<GoFastGenResponse>("workouts/gofast-generate", payload);
+    return data;
+  };
+
+  const handleAthleteCatalogueUseAgain = async (item: CatalogueBrowseItem) => {
+    setDeriveError(null);
+    setAthleteCatalogueLoadingId(item.id);
     try {
-      const { data } = await api.get<{
-        workout?: { title?: string; workoutType?: string; segments?: ApiSegment[] };
-      }>(`workouts/${encodeURIComponent(workoutId)}/segments`);
-      const w = data.workout;
-      const segments = w?.segments ?? [];
+      const gen = await materializeCatalogueItem(item);
+      const built = gen ? parseGoFastGenerateResponse(gen) : null;
+      if (!built) return;
+      setWorkoutType(item.workoutType);
+      setSelectedCatalogueId(item.id);
+      applyDerivedSegmentsToCreateForm({
+        segments: normalizeAiSegmentsForAssembler(built.segments),
+        suggestedTitle: built.suggestedTitle || item.name,
+        suggestedDescription: built.suggestedDescription || item.description || "",
+      });
+      setCreateEntryPath(null);
+    } catch {
+      setDeriveError("Could not load that library workout.");
+    } finally {
+      setAthleteCatalogueLoadingId(null);
+    }
+  };
+
+  const handleAssignCatalogueToPlanDay = async (item: CatalogueBrowseItem) => {
+    if (!planDayAssignMode || !racePlanId || !raceDateKey) return;
+    setAthleteCatalogueLoadingId(item.id);
+    try {
+      const gen = await materializeCatalogueItem(item);
+      const built = gen ? parseGoFastGenerateResponse(gen) : null;
+      if (!built) return;
+      const segments = built.segments;
       if (segments.length === 0) {
         alert("That workout has no segments.");
         return;
@@ -686,13 +743,15 @@ function CreateWorkoutPageInner() {
       await api.post("training/plan-day/assign", {
         planId: racePlanId,
         date: raceDateKey,
-        title: w?.title?.trim() || "Workout",
-        workoutType: w?.workoutType || "Easy",
+        title: built.suggestedTitle?.trim() || item.name,
+        workoutType: item.workoutType || "Easy",
         segments,
       });
       router.push(builderBackHref);
     } catch {
       alert("Could not assign workout to this plan day.");
+    } finally {
+      setAthleteCatalogueLoadingId(null);
     }
   };
 
@@ -947,7 +1006,7 @@ function CreateWorkoutPageInner() {
         generatePrompt: aiGeneratePrompt.trim(),
       });
       applyDerivedSegmentsToCreateForm({
-        segments: data.segments,
+        segments: normalizeAiSegmentsForAssembler(data.segments),
         suggestedTitle: data.suggestedTitle,
         suggestedDescription: data.suggestedDescription,
       });
@@ -1245,10 +1304,22 @@ function CreateWorkoutPageInner() {
         return;
       }
 
+      const wt = parseWorkoutType(workoutType || "Easy") ?? "Easy";
+      try {
+        await api.post("workouts/athlete-catalogue", {
+          name: name.trim() || "Workout",
+          description: description.trim() || null,
+          workoutType: wt,
+          parsedFields: parsedFieldsFromBuilderSegments(wt, segments),
+        });
+      } catch (catalogueErr) {
+        console.warn("Athlete catalogue upsert (non-blocking):", catalogueErr);
+      }
+
       const workoutData = {
         title: name,
         description,
-        workoutType: workoutType || "Easy",
+        workoutType: wt,
         segments,
         ...(scheduledDate.trim() ? { date: scheduledDate.trim() } : {}),
         ...(selectedCatalogueId ? { catalogueWorkoutId: selectedCatalogueId } : {}),
@@ -1337,9 +1408,11 @@ function CreateWorkoutPageInner() {
               catalogueGeneratingId={catalogueGeneratingId}
               onCataloguePreset={handleCataloguePreset}
               catalogueCardSubtitle={catalogueCardSubtitle}
-              onUseBuiltWorkoutOnPlanDay={
-                planDayAssignMode ? handleUseBuiltWorkoutOnPlanDay : undefined
+              onAthleteCatalogueUseAgain={(item) => void handleAthleteCatalogueUseAgain(item)}
+              onAssignCatalogueToPlanDay={
+                planDayAssignMode ? (item) => void handleAssignCatalogueToPlanDay(item) : undefined
               }
+              athleteCatalogueLoadingId={athleteCatalogueLoadingId}
             />
           ) : null}
 

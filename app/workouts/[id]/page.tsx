@@ -377,8 +377,10 @@ function garminBannerStatusCopy(params: {
   workoutPushed: boolean;
   workoutEditedAfterPush: boolean;
   scheduleLabel: string | null;
+  planScheduled: boolean;
 }): string {
-  const { garminConnected, workoutPushed, workoutEditedAfterPush, scheduleLabel } = params;
+  const { garminConnected, workoutPushed, workoutEditedAfterPush, scheduleLabel, planScheduled } =
+    params;
 
   if (garminConnected === null) return "Checking Garmin…";
   if (!garminConnected) return "Connect Garmin to send this workout to your watch.";
@@ -390,9 +392,12 @@ function garminBannerStatusCopy(params: {
       ? `You edited this workout — tap Send to Garmin to update your watch for ${scheduleLabel}.`
       : "You edited this workout — tap Send to Garmin to update your watch.";
   }
+  const planMorningNote = planScheduled
+    ? " Today's plan workout also sends around 5 AM Eastern if you skip this."
+    : "";
   return scheduleLabel
-    ? `Review your workout for ${scheduleLabel}, then tap Send to Garmin when you want it on your watch. Today's workout also sends around 5 AM Eastern if you skip this.`
-    : "Review your workout, then tap Send to Garmin when you want it on your watch. Today's workout also sends around 5 AM Eastern if you skip this.";
+    ? `Review your workout for ${scheduleLabel}, then tap Send to Garmin when you want it on your watch.${planMorningNote}`
+    : `Review your workout, then tap Send to Garmin when you want it on your watch.${planMorningNote}`;
 }
 
 /** Left accent for segment cards (readability, not step numbers). */
@@ -1747,8 +1752,8 @@ export default function WorkoutDetailPage() {
       setPushStatus({
         success: false,
         message:
-          err.response?.data?.error ||
           err.response?.data?.details ||
+          err.response?.data?.error ||
           "Failed to push workout to Garmin",
       });
     } finally {
@@ -2441,6 +2446,7 @@ export default function WorkoutDetailPage() {
                   workoutPushed,
                   workoutEditedAfterPush,
                   scheduleLabel,
+                  planScheduled: Boolean(workout.planId),
                 })}
               </span>
             </div>

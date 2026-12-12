@@ -1019,6 +1019,55 @@ function tryParseLabeledCoachSections(text: string): ParsedPasteWorkout | null {
   };
 }
 
+/** Tier-1: "22 miles easy", "easy 6 miles around the park" — single main distance, no repeats. */
+function tryParseEasyLongProseMiles(
+  sourceText: string,
+  workoutTypeHint: string
+): ParsedPasteWorkout | null {
+  const text = sourceText.trim();
+  if (!text) return null;
+  if (/\d+\s*[-–—]\s*\d+\s*[x×]/i.test(text)) return null;
+  if (/(?:^|\s)\d+\s*[x×]\s*\(/i.test(text)) return null;
+  if (/(?:^|\s)\d+\s*[x×]\s*\d/i.test(text)) return null;
+  if (/(?:^|\s)\d+\s*[x×]\s*(?:\d+\s*m\b|400|800)/i.test(text)) return null;
+  const milesMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(?:mi|mile|miles)\b/i);
+  if (!milesMatch) return null;
+  const miles = parseFloat(milesMatch[1]!);
+  if (!Number.isFinite(miles) || miles <= 0 || miles > 80) return null;
+
+  const hint = workoutTypeHint.trim();
+  const easyLong =
+    hint === "Easy" ||
+    hint === "LongRun" ||
+    hint === "Race" ||
+    /\beasy\b|\blong\s+run\b|\blong\b/i.test(text);
+  if (!easyLong) return null;
+
+  if (/\b(?:\d+\s*mi(?:le)?s?\s+)?(?:wu|warm\s*-?\s*up|cool\s*-?\s*down)\b/i.test(text)) {
+    return null;
+  }
+
+  const title =
+    hint === "LongRun" || /\blong\s+run\b|\blong\b/i.test(text) ? "Long" : "Main";
+  const segment: ParsedPasteSegment = {
+    title,
+    durationType: "DISTANCE",
+    durationValue: miles,
+    effortContext: text,
+  };
+  const compact = text.replace(/\s+/g, " ").trim();
+  const suggestedTitle =
+    compact.length <= 72
+      ? compact
+      : `${hint === "LongRun" ? "Long run" : "Easy run"} — ${miles} mi`;
+
+  return {
+    segments: [segment],
+    suggestedTitle,
+    suggestedDescription: compact.slice(0, 160),
+  };
+}
+
 /**
  * Returns structured segments when prose contains at least one N×duration prescription.
  */
@@ -1028,6 +1077,9 @@ export function tryParsePastedWorkoutText(
 ): ParsedPasteWorkout | null {
   const text = sourceText.trim();
   if (!text) return null;
+
+  const easyLong = tryParseEasyLongProseMiles(text, workoutTypeHint);
+  if (easyLong) return easyLong;
 
   const alternating = tryParseAlternatingMarathonBlock(text);
   if (alternating) return alternating;

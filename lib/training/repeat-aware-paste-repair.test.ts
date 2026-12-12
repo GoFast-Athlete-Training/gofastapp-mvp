@@ -23,3 +23,20 @@ test("repairs 12 mi intervals + orphan 100m recovery when source says 10-14 x 40
   assert.ok((main!.recoveryDurationValue ?? 0) > 0);
   assert.equal(fixed.filter((s) => s.title === "Recovery").length, 0);
 });
+
+test("does not turn 22-mile easy main into track repeats when source has no repeat syntax", () => {
+  const source = "easy run - 22 miles at 8:30–9:00 pace";
+  const segments: WorkoutStep[] = [
+    {
+      stepOrder: 1,
+      title: "Main",
+      durationType: "DISTANCE",
+      durationValue: 22,
+      targets: [{ type: "PACE", valueLow: 320, valueHigh: 340 }],
+    },
+  ];
+  const fixed = repairRepeatsFromSourceText(segments, source);
+  assert.equal(fixed.length, 1);
+  assert.equal(fixed[0]!.durationValue, 22);
+  assert.equal(fixed[0]!.repeatCount, undefined);
+});
