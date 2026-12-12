@@ -1,3 +1,8 @@
+import {
+  composePublicDescriptionFallback,
+  parseActivationBriefFromBody,
+  type ActivationBriefFields,
+} from "@/lib/activations/activation-brief";
 import { parseCivilDay, dayFromIsoOrCivil } from "@/lib/activations/civil-day";
 import type { ClubParticipantSnap } from "@/lib/activations/participation";
 import type { ActivationHostMode } from "@prisma/client";
@@ -7,6 +12,7 @@ export type ParsedActivationCreate = {
   concept: string | null;
   publicDescription: string | null;
   description: string;
+  brief: ActivationBriefFields;
   posterUrl: string | null;
   proposedDay: string | null;
   localStartTime: string | null;
@@ -87,13 +93,19 @@ export function parseActivationCreateBody(
     return { ok: false, error: "name is required" };
   }
 
-  const concept = asString(body.concept);
-  const publicDescription = asString(body.publicDescription);
+  const brief = parseActivationBriefFromBody(body);
+  const concept = asString(body.concept) ?? brief.positioning;
+  const publicDescription =
+    asString(body.publicDescription) ??
+    composePublicDescriptionFallback({
+      tagline: brief.tagline,
+      positioning: brief.positioning,
+      participantExperience: brief.participantExperience,
+      description: asString(body.description),
+    });
   const legacyDescription = asString(body.description);
-  const description = publicDescription || concept || legacyDescription;
-  if (!description) {
-    return { ok: false, error: "concept or public description is required" };
-  }
+  const description =
+    legacyDescription || publicDescription || concept || brief.tagline || name;
 
   const hostMode = parseHostMode(body.hostMode);
   let hostStoreName = asString(body.hostStoreName);
@@ -108,6 +120,7 @@ export function parseActivationCreateBody(
       concept,
       publicDescription,
       description,
+      brief,
       posterUrl: parseHttpUrl(body.posterUrl),
       proposedDay: parseCivilDay(body.proposedDay) ?? dayFromIsoOrCivil(body.proposedDate),
       localStartTime: parseLocalStartTime(body.localStartTime),

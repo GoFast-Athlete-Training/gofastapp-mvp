@@ -1980,6 +1980,13 @@ model activation_opportunities {
   coordinatorName       String?
   coordinatorRunClubId  String?
   estimatedRunMileage   Float?
+  tagline                String?
+  positioning            String?                  @db.Text
+  participantExperience  String?                  @db.Text
+  targetAudience         String?                  @db.Text
+  estimatedParticipants  Int?
+  brandOpportunity       String?                  @db.Text
+  participationAsk       String?                  @db.Text
   leadSponsorName       String?
   leadSponsorBrandId    String?
   participatingBrands   Json                     @default("[]")

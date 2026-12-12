@@ -26,6 +26,13 @@ export type OpportunityDto = {
   concept: string | null;
   publicDescription: string | null;
   posterUrl: string | null;
+  tagline: string | null;
+  positioning: string | null;
+  participantExperience: string | null;
+  targetAudience: string | null;
+  estimatedParticipants: number | null;
+  brandOpportunity: string | null;
+  participationAsk: string | null;
   proposedDay: string | null;
   localStartTime: string | null;
   venueAddress: string | null;
@@ -97,6 +104,13 @@ export function serializeOpportunity(row: activation_opportunities): Opportunity
     concept: row.concept,
     publicDescription: row.publicDescription,
     posterUrl: row.posterUrl,
+    tagline: row.tagline,
+    positioning: row.positioning,
+    participantExperience: row.participantExperience,
+    targetAudience: row.targetAudience,
+    estimatedParticipants: row.estimatedParticipants,
+    brandOpportunity: row.brandOpportunity,
+    participationAsk: row.participationAsk,
     proposedDay: row.proposedDay,
     localStartTime: row.localStartTime,
     venueAddress: row.venueAddress,

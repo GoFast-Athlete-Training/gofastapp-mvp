@@ -1,3 +1,4 @@
+import { briefFieldsToPrismaData } from "@/lib/activations/activation-brief";
 import { parseCivilDay, dayFromIsoOrCivil } from "@/lib/activations/civil-day";
 import { uniqueActivationSlug } from "@/lib/activations/activation-slug";
 import {
@@ -5,6 +6,7 @@ import {
   parseHostMode,
   parseInvitedClubs,
   parseLocalStartTime,
+  type ParsedActivationCreate,
 } from "@/lib/activations/create-payload";
 import { parseLinkedClubs } from "@/lib/activations/linked-clubs";
 import { parseParticipatingBrands, parseParticipatingClubs } from "@/lib/activations/participation";
@@ -28,6 +30,44 @@ function asNumber(value: unknown): number | null {
     return Number.isFinite(n) ? n : null;
   }
   return null;
+}
+
+type StaffCatalogScalars = Omit<
+  Prisma.activation_opportunitiesUncheckedCreateInput,
+  "id" | "slug" | "createdByKind" | "imprintedAt" | "createdAt" | "updatedAt" | "seededCityRunId" | "seededAt"
+>;
+
+function staffCatalogScalars(
+  parsed: ParsedActivationCreate,
+  body: Record<string, unknown>,
+  phase: RunHuddlePhase,
+): StaffCatalogScalars {
+  return {
+    name: parsed.name,
+    description: parsed.description,
+    concept: parsed.concept,
+    publicDescription: parsed.publicDescription,
+    posterUrl: parsed.posterUrl,
+    proposedDay: parsed.proposedDay,
+    localStartTime: parsed.localStartTime,
+    venueAddress: parsed.venueAddress,
+    city: parsed.city,
+    state: parsed.state,
+    regionSlug: parsed.regionSlug,
+    hostMode: parsed.hostMode,
+    hostStoreName: parsed.hostStoreName,
+    phase,
+    status: asString(body.status)?.toUpperCase() ?? "PROPOSED",
+    snapRaceName: parsed.snapRaceName,
+    coordinatorName: asString(body.coordinatorName),
+    coordinatorRunClubId: asString(body.coordinatorRunClubId),
+    estimatedRunMileage: asNumber(body.estimatedRunMileage),
+    leadSponsorName: parsed.leadSponsorName,
+    leadSponsorBrandId: parsed.leadSponsorBrandId,
+    participatingClubs: parsed.invitedClubs as unknown as Prisma.InputJsonValue,
+    raceRegistryId: parsed.raceRegistryId,
+    ...briefFieldsToPrismaData(parsed.brief),
+  };
 }
 
 export async function listActivationOpportunities(request?: NextRequest) {
@@ -72,15 +112,27 @@ export async function createActivationForStaff(request: NextRequest) {
   }
 
   const gsmActivationId = asString(body.gsmActivationId);
+  const phaseRaw = asString(body.phase)?.toUpperCase();
+  const phase: RunHuddlePhase =
+    phaseRaw === "LIVE" || phaseRaw === "CANCELLED" || phaseRaw === "COMPLETED"
+      ? phaseRaw
+      : "OPPORTUNITY";
+  const scalars = staffCatalogScalars(parsed.data, body, phase);
+
   if (gsmActivationId) {
     const byGsm = await prisma.activation_opportunities.findUnique({
       where: { gsmActivationId },
     });
     if (byGsm) {
+      let row = await prisma.activation_opportunities.update({
+        where: { id: byGsm.id },
+        data: scalars,
+      });
+      row = await seedCityRunFromOpportunity(row);
       return NextResponse.json({
         success: true,
         created: false,
-        opportunity: serializeOpportunity(byGsm),
+        opportunity: serializeOpportunity(row),
       });
     }
   }
@@ -91,6 +143,18 @@ export async function createActivationForStaff(request: NextRequest) {
       where: { slug: requestedSlug },
     });
     if (bySlug) {
+      if (gsmActivationId && !bySlug.gsmActivationId) {
+        let row = await prisma.activation_opportunities.update({
+          where: { id: bySlug.id },
+          data: { ...scalars, gsmActivationId },
+        });
+        row = await seedCityRunFromOpportunity(row);
+        return NextResponse.json({
+          success: true,
+          created: false,
+          opportunity: serializeOpportunity(row),
+        });
+      }
       return NextResponse.json({
         success: true,
         created: false,
@@ -100,38 +164,11 @@ export async function createActivationForStaff(request: NextRequest) {
   }
 
   const slug = await uniqueActivationSlug(requestedSlug || parsed.data.name, activationSlugTaken);
-  const phaseRaw = asString(body.phase)?.toUpperCase();
-  const phase: RunHuddlePhase =
-    phaseRaw === "LIVE" || phaseRaw === "CANCELLED" || phaseRaw === "COMPLETED"
-      ? phaseRaw
-      : "OPPORTUNITY";
 
   let row = await prisma.activation_opportunities.create({
     data: {
       slug,
-      name: parsed.data.name,
-      description: parsed.data.description,
-      concept: parsed.data.concept,
-      publicDescription: parsed.data.publicDescription,
-      posterUrl: parsed.data.posterUrl,
-      proposedDay: parsed.data.proposedDay,
-      localStartTime: parsed.data.localStartTime,
-      venueAddress: parsed.data.venueAddress,
-      city: parsed.data.city,
-      state: parsed.data.state,
-      regionSlug: parsed.data.regionSlug,
-      hostMode: parsed.data.hostMode,
-      hostStoreName: parsed.data.hostStoreName,
-      phase,
-      status: asString(body.status)?.toUpperCase() ?? "PROPOSED",
-      snapRaceName: parsed.data.snapRaceName,
-      coordinatorName: asString(body.coordinatorName),
-      coordinatorRunClubId: asString(body.coordinatorRunClubId),
-      estimatedRunMileage: asNumber(body.estimatedRunMileage),
-      leadSponsorName: parsed.data.leadSponsorName,
-      leadSponsorBrandId: parsed.data.leadSponsorBrandId,
-      participatingClubs: parsed.data.invitedClubs as unknown as Prisma.InputJsonValue,
-      raceRegistryId: parsed.data.raceRegistryId,
+      ...scalars,
       createdByKind: "STAFF",
       ...(gsmActivationId ? { gsmActivationId } : {}),
     },
@@ -192,6 +229,24 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
           }
         : {}),
       ...(body.posterUrl !== undefined ? { posterUrl: asString(body.posterUrl) } : {}),
+      ...(body.tagline !== undefined ? { tagline: asString(body.tagline) } : {}),
+      ...(body.positioning !== undefined ? { positioning: asString(body.positioning) } : {}),
+      ...(body.participantExperience !== undefined
+        ? { participantExperience: asString(body.participantExperience) }
+        : {}),
+      ...(body.targetAudience !== undefined ? { targetAudience: asString(body.targetAudience) } : {}),
+      ...(body.estimatedParticipants !== undefined
+        ? {
+            estimatedParticipants:
+              body.estimatedParticipants === null ? null : asNumber(body.estimatedParticipants),
+          }
+        : {}),
+      ...(body.brandOpportunity !== undefined
+        ? { brandOpportunity: asString(body.brandOpportunity) }
+        : {}),
+      ...(body.participationAsk !== undefined
+        ? { participationAsk: asString(body.participationAsk) }
+        : {}),
       ...(body.proposedDay !== undefined
         ? { proposedDay: parseCivilDay(body.proposedDay) ?? dayFromIsoOrCivil(body.proposedDay) }
         : {}),

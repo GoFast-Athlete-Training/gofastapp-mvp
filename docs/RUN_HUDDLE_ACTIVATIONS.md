@@ -2,23 +2,29 @@
 
 ## Source of truth
 
-**Prod `activation_opportunities`** is the single Run Huddle activation table (one slug, one public story). GSM yearly planning (`sponsorm_activations`) is **paused** — do not imprint GSM drafts into Prod.
+**Prod `activation_opportunities`** is the brand/participant catalog and runtime row (one slug, one shared story).
+
+**GSM `sponsorm_activations`** is **yearly planning**: month/region slots with logistics + activation brief (tagline, positioning, participant experience, brand pitch, `posterUrl` banner). Brands do not see planning rows until staff **seeds an opportunity**.
+
+Bridge: `gsmActivationId` on Prod points at the GSM plan row. Re-seed upserts by `gsmActivationId`.
+
+## Planning vs opportunity
+
+| Layer | Where | Ingest |
+|-------|--------|--------|
+| Planning | GSM | Load desk: manual (one form), CSV, paste → import GSM only |
+| Opportunity | Prod | **Seed opportunity** from plan editor or bulk on yearly board |
+
+Planning `proposedDate` is an **estimated date**. Prod `proposedDay` is set/refined at seed ([`SCHEDULING_TIME_CANON.md`](SCHEDULING_TIME_CANON.md) when LIVE).
+
+Brief fields (nullable on both DBs after migrate): `tagline`, `positioning`, `participantExperience`, `targetAudience`, `estimatedParticipants`, `brandOpportunity`, `participationAsk`, `posterUrl`.
+
+Legacy: `concept` (staff) and `publicDescription` (public cards). Seed maps `positioning` → `concept` and composes `publicDescription` when empty.
 
 ## Workflow
 
-- `phase`: `OPPORTUNITY` | `LIVE` | `CANCELLED` | `COMPLETED` (city-run style lifecycle on one row).
-- Legacy `status` string may still be set for tooling; prefer `phase` for filters.
-- `seededCityRunId`: draft `city_runs` seeds when `phase` is `LIVE` and `proposedDay` is set.
-
-## Participation (no fork rows)
-
-Brands, clubs, and stores **claim on the parent row**:
-
-- Scalars: `leadSponsorName` + optional `leadSponsorBrandId`; `coordinatorName` + optional `coordinatorRunClubId`.
-- Arrays: `participatingBrands`, `participatingClubs` (name string + optional FK per entry).
-- Staff club snaps: `linkedClubs` JSON on the activation (god view editor).
-
-Do **not** create `brand_activations` / `club_activations` rows for new claims. Those tables are legacy.
+- `phase`: `OPPORTUNITY` | `LIVE` | `CANCELLED` | `COMPLETED`.
+- Participation: brands/clubs **claim on the parent row** (`participatingBrands`, `participatingClubs`, lead/coordinator scalars). Do not fork rows for new claims.
 
 ## Retired paths
 
@@ -26,27 +32,21 @@ Do **not** create `brand_activations` / `club_activations` rows for new claims. 
 |------|--------|
 | GSM `POST .../activations/[id]/imprint` | **410** |
 | Prod `POST .../staff/activation-opportunities/imprint` | **410** |
+| GSM staff 5-step Live create wizard | **Retired** → `/dashboard/activations/load?tab=manual` |
 | Brand Engage local imprint | **410** |
 | `POST .../join` (fork copy) | **410** — use `POST .../claim` |
-
-## Create wizard (brand + staff)
-
-Same payload, one Prod row: `name`, `concept`, `publicDescription`, `posterUrl`, `proposedDay`, `localStartTime`, `venueAddress`, `city`, `state`, `hostMode`, `hostStoreName`, `raceRegistryId?`, `invitedClubs[]`.
-
-`description` is stored as `publicDescription || concept` for older readers. Concept is never public.
 
 ## Write lanes
 
 | Actor | API |
 |-------|-----|
+| Staff seed from GSM | Sponsor Manage `POST .../activations/[id]/publish-to-catalog` → Prod `POST /api/staff/activation-opportunities` |
 | Staff | `POST/PATCH /api/staff/activation-opportunities` |
-| Brand create | `POST /api/brand/activations/mine` (parent row; stamps lead + optional store) |
 | Brand | `POST /api/brand/activations/opportunities/[slug]/claim` |
-| Club leader | `POST /api/runclub/[slug]/leader/activations/claim` |
 | Public read | `GET /api/public/activations/[slug]`, `GET /api/public/activation-opportunities` |
 
-Auth: Firebase Bearer; staff adds `x-gofast-staff-id`; brand adds brand headers. No internal API key on human flows.
+Auth: Firebase Bearer; staff adds `x-gofast-staff-id`; brand adds brand headers.
 
-## Brand Engage
+## Backlog
 
-Proxy reads and claims to **Prod only**. Do not write `activation_opportunities` on the Brand Engage database.
+- **Race Manage picker** on GSM plan editor: hydrate major metro races (e.g. DC Cherry Blossom) → `raceRegistryId` on seed. Until then use CSV `raceName` → `snapRaceName`.
