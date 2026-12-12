@@ -4,10 +4,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyPlatformBearer } from '@/lib/coach/platform-coach-lanes';
 import { consumeConfirmedLinkChallenge } from '@/lib/coach/platform-link-challenge';
-import {
-  finishPlatformAthleteLink,
-  normalizeEmailForMatch,
-} from '@/lib/coach/platform-link-athlete-finish';
+import { finishPlatformAthleteLink } from '@/lib/coach/platform-link-athlete-finish';
 
 /**
  * POST /api/coach/platform/link-athlete
@@ -54,15 +51,8 @@ export async function POST(request: Request) {
     }
 
     const firebaseId = auth.uid;
-    const tokenEmail = decoded.email?.trim() || null;
 
     if (mvpAthleteId && !linkToken) {
-      if (!tokenEmail) {
-        return NextResponse.json(
-          { success: false, error: 'Sign-in email required to link athlete account' },
-          { status: 400 }
-        );
-      }
       const athlete = await prisma.athlete.findUnique({
         where: { id: mvpAthleteId },
         select: { id: true, email: true, firebaseId: true },
@@ -70,21 +60,7 @@ export async function POST(request: Request) {
       if (!athlete) {
         return NextResponse.json({ success: false, error: 'Athlete not found' }, { status: 404 });
       }
-      const uidMatch = athlete.firebaseId === firebaseId;
-      const athleteEmail = athlete.email?.trim() ?? '';
-      const emailMatch =
-        Boolean(tokenEmail && athleteEmail) &&
-        normalizeEmailForMatch(athleteEmail) === normalizeEmailForMatch(tokenEmail);
-      if (!uidMatch && !emailMatch) {
-        return NextResponse.json(
-          {
-            success: false,
-            error:
-              'This athlete account does not match your sign-in — use the same login or connect manually',
-          },
-          { status: 403 }
-        );
-      }
+      // TODO: remove MVP1 god pick — restore uid/email match before GA
       const finished = await finishPlatformAthleteLink({
         athleteId: athlete.id,
         firebaseId,
