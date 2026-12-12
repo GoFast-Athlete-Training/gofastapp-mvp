@@ -71,9 +71,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Athlete not found' }, { status: 404 });
       }
       const uidMatch = athlete.firebaseId === firebaseId;
+      const athleteEmail = athlete.email?.trim() ?? '';
       const emailMatch =
-        Boolean(tokenEmail && athlete.email) &&
-        normalizeEmailForMatch(athlete.email) === normalizeEmailForMatch(tokenEmail);
+        Boolean(tokenEmail && athleteEmail) &&
+        normalizeEmailForMatch(athleteEmail) === normalizeEmailForMatch(tokenEmail);
       if (!uidMatch && !emailMatch) {
         return NextResponse.json(
           {
