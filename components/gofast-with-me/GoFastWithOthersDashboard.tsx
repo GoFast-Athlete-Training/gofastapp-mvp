@@ -334,6 +334,9 @@ export default function GoFastWithOthersDashboard() {
   }
 
   const renderStudioContent = () => {
+    if (!gofastHandle || !athleteId) return null;
+    const publicSlug = gofastHandle;
+
     switch (activeView) {
       case "page":
         return (
