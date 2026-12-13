@@ -18,7 +18,7 @@ export const STUDIO_TUTORIAL_FALLBACK: StudioTutorialPayload = {
   slug: GOFAST_WITH_ME_STUDIO_TUTORIAL_SLUG,
   name: 'GoFast With Me Studio',
   summary:
-    'Content builder is where you pick Public Welcome, My run story, routes, reflections, and think pieces. Manage Community opens your follower hub. Plan sharing lives on Training. Host runs from Run; logged work under Activity.',
+    'Creator Landing is where you pick Public Welcome, My run story, routes, reflections, and think pieces. GoFast With Me opens your follower hub. Plan sharing lives on Training. Host runs from Run; logged work under Activity.',
   steps: [
     {
       id: 'page',

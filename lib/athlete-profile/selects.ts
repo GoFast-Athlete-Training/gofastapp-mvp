@@ -1,0 +1,85 @@
+/** Explicit Athlete selects — athlete-schema-stack */
+
+export const athletePublicSlimSelect = {
+  id: true,
+  gofastHandle: true,
+  publicSlug: true,
+  firstName: true,
+  lastName: true,
+  photoURL: true,
+  city: true,
+  state: true,
+  bio: true,
+  aboutMe: true,
+  isGoFastWithMe: true,
+} as const;
+
+export const athletePublicIdentitySelect = {
+  tagline: true,
+  whyIRun: true,
+  coverPhotoUrl: true,
+  instagramUsername: true,
+  instagram: true,
+} as const;
+
+export const athletePublicKitSelect = {
+  dailyTrainingShoes: true,
+  speedTrainingShoes: true,
+  racingShoes: true,
+  runningWatch: true,
+  runningApparel: true,
+  gels: true,
+  hydration: true,
+  nutrition: true,
+  recoveryGear: true,
+  favoritePreRaceMeal: true,
+  favoritePostRunFood: true,
+  favoritePlaceToRun: true,
+  dreamRace: true,
+} as const;
+
+export const athletePublicStatsSelect = {
+  halfMarathonsCompleted: true,
+  marathonsCompleted: true,
+  ultrasCompleted: true,
+  bostonMarathonsCompleted: true,
+  longestRaceCompleted: true,
+  yearsRunning: true,
+  milePR: true,
+  fiveKPR: true,
+  tenKPR: true,
+  halfMarathonPR: true,
+  marathonPR: true,
+  athleticAccomplishments: true,
+  weeklyMileage: true,
+  avgWeeklyMilesSnapshot: true,
+  fiveKPace: true,
+  thresholdPace: true,
+  longRunCapabilityMiles: true,
+  longRunCapabilityPaceSecPerMile: true,
+} as const;
+
+export const athleteOwnerCommercialSelect = {
+  ageRange: true,
+  geographicMarket: true,
+  occupation: true,
+  gender: true,
+  birthday: true,
+  instagramFollowers: true,
+  instagramEngagementRate: true,
+  instagramAverageReach: true,
+  audienceAgeDistribution: true,
+  audienceGenderDistribution: true,
+  audienceGeography: true,
+  audienceInterests: true,
+  audiencePositioning: true,
+  validatedPositioning: true,
+  expressedPositioning: true,
+  marketValuePositioning: true,
+  suggestedPositioning: true,
+  openToPartnerships: true,
+  managementCompany: true,
+  commercialContactName: true,
+  commercialContactEmail: true,
+  commercialProfilePublished: true,
+} as const;

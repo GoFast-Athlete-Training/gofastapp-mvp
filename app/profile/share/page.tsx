@@ -128,18 +128,31 @@ export default function ShareWithCommunityPage() {
         </Link>
       </section>
 
-      <section className="rounded-2xl border border-gray-200 bg-gradient-to-br from-gray-50 to-white p-5">
-        <h2 className="text-sm font-semibold text-gray-900">GoFastWithMe</h2>
-        <p className="text-sm text-gray-600 mt-1">
-          Where visitors see your landing copy, published plans, upcoming runs, group training, and
-          community links — after you turn each piece on below.
-        </p>
-        <Link
-          href="/gofast-contentbuilder"
-          className="mt-3 inline-flex text-sm font-semibold text-orange-700 hover:text-orange-800"
-        >
-          Open Content builder →
-        </Link>
+      <section className="rounded-2xl border border-gray-200 bg-gradient-to-br from-gray-50 to-white p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-900">GoFast With Me</h2>
+          <p className="text-sm text-gray-600 mt-1">
+            Opt in for full public hydrate — races, runs, training, and follow at your handle URL.
+          </p>
+          <Link
+            href="/profile/spine"
+            className="mt-3 inline-flex text-sm font-semibold text-orange-700 hover:text-orange-800"
+          >
+            Edit GoFast With Me profile →
+          </Link>
+        </div>
+        <div className="border-t border-gray-100 pt-3">
+          <h3 className="text-sm font-semibold text-gray-900">Creator Landing</h3>
+          <p className="text-sm text-gray-600 mt-1">
+            Optional studio copy — welcome, story, tips, and routes. Separate from your Athlete spine.
+          </p>
+          <Link
+            href="/gofast-contentbuilder"
+            className="mt-2 inline-flex text-sm font-semibold text-gray-700 hover:text-gray-900"
+          >
+            Open Creator Landing studio →
+          </Link>
+        </div>
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

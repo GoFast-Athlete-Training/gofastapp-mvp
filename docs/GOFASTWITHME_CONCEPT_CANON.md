@@ -1,6 +1,6 @@
 # GoFastWithMe Concept Canon
 
-> **MVP1 (2026-12):** Day-to-day product priority is the **unified athlete public profile** and coaching distribution — see [MVP1_PROFILE_CANON.md](./MVP1_PROFILE_CANON.md) and [MVP1_ATHLETE_PROFILE_AND_COACHING_DISTRIBUTION.md](./MVP1_ATHLETE_PROFILE_AND_COACHING_DISTRIBUTION.md). Studio/CMS flows below are **deferred** unless explicitly revived; infrastructure remains in code.
+> **MVP1 (2026-12):** Spine on **`Athlete`** + **`isGoFastWithMe`** slim/full public GET — see [GOFASTWITHME_INTENT.md](./GOFASTWITHME_INTENT.md), [ATHLETE_PROFILE_FIELD_MAP.md](./ATHLETE_PROFILE_FIELD_MAP.md), [MVP1_PROFILE_CANON.md](./MVP1_PROFILE_CANON.md). **`creator_landing`** (formerly `gofast_with_me`) is Creator Landing only. Studio/CMS flows below are **deferred** unless explicitly revived.
 
 ## Core Mental Model
 

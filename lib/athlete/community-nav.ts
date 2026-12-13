@@ -32,7 +32,9 @@ export function isGoFastCausesPath(pathname: string | null): boolean {
   return pathname === GOFAST_CAUSES_PATH || pathname.startsWith(`${GOFAST_CAUSES_PATH}/`);
 }
 
-export const MANAGE_COMMUNITY_LABEL = 'Manage Community';
+/** Owner hub for GWM profile + followers (not the visitor community URL label). */
+export const GOFAST_WITH_ME_WEB_LABEL = 'GoFast With Me';
+export const MANAGE_COMMUNITY_LABEL = GOFAST_WITH_ME_WEB_LABEL;
 
 export function isGoFastLinksPath(pathname: string | null): boolean {
   if (!pathname) return false;

@@ -214,7 +214,7 @@ export async function saveWorkoutReflection(
     throw new Error('Workout not found');
   }
 
-  const gwmHost = await prisma.gofast_with_me.findUnique({
+  const gwmHost = await prisma.creator_landing.findUnique({
     where: { athleteId },
     select: { id: true },
   });

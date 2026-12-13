@@ -39,13 +39,13 @@ export async function publicHandleForAthleteId(
     where: { id: athleteId },
     select: {
       gofastHandle: true,
-      gofast_with_me: { select: { gofastSlugSnapshot: true } },
+      creator_landing: { select: { gofastSlugSnapshot: true } },
     },
   });
   if (!athlete) return null;
   const raw =
     athlete.gofastHandle?.trim() ||
-    athlete.gofast_with_me?.gofastSlugSnapshot?.trim() ||
+    athlete.creator_landing?.gofastSlugSnapshot?.trim() ||
     null;
   return raw ? normalizeGoFastWithMeSlug(raw) : null;
 }

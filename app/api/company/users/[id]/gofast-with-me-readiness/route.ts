@@ -39,7 +39,7 @@ export async function GET(
         lastName: true,
         gofastHandle: true,
         photoURL: true,
-        gofast_with_me: {
+        creator_landing: {
           select: {
             id: true,
             gofastSlugSnapshot: true,
@@ -62,7 +62,7 @@ export async function GET(
       );
     }
 
-    const gwm = athlete.gofast_with_me;
+    const gwm = athlete.creator_landing;
     const hasProfileBasics = Boolean(
       gwm?.welcome?.trim() && gwm?.gofastWithMeBio?.trim() && gwm?.gofastWithMePhotoUrl?.trim(),
     );

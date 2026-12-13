@@ -3,12 +3,21 @@ import { prisma } from '@/lib/prisma';
 import { getJoinableCohortForHost } from '@/lib/training/cohort-service';
 import { listPublicPlansForAthlete, mapPublishedPlanCard } from '@/lib/training/public-plan-service';
 import {
-  ensureGoFastWithMeForAthlete,
-  getGoFastWithMeForAthlete,
   normalizeGoFastWithMeSlug,
-  resolveAthleteByPublicHandle,
+  resolveAthleteByPublicSlug,
 } from '@/lib/gofast-with-me/gofast-with-me-service';
-import { resolvePublicActions } from '@/lib/gofast-with-me/resolve-public-actions';
+import { athletePublicSlugSegment } from '@/lib/athlete-profile/public-slug';
+import {
+  athletePublicIdentitySelect,
+  athletePublicKitSelect,
+  athletePublicSlimSelect,
+  athletePublicStatsSelect,
+} from '@/lib/athlete-profile/selects';
+import {
+  followAthleteHeadline,
+  resolvePublicActions,
+} from '@/lib/gofast-with-me/resolve-public-actions';
+import { getGoFastAppPublicUrl } from '@/lib/gofast-app-public-url';
 import { listPublishedAthleteTips } from '@/lib/gofast-with-me/athlete-tips';
 import { listPublishedAthleteRunRoutes } from '@/lib/gofast-with-me/athlete-run-routes';
 import { listPublicInstagramMedia } from '@/lib/gofast-with-me/instagram-hydration';
@@ -44,8 +53,6 @@ const athleteRaceSnapshotSelect = {
   isPrimaryRace: true,
 } as const;
 
-export type PublicAthletePayload = Awaited<ReturnType<typeof loadPublicAthletePage>>;
-
 export function normalizeHandle(raw: string): string {
   return normalizeGoFastWithMeSlug(raw);
 }
@@ -66,52 +73,124 @@ function startOfWeekMonday(now: Date): Date {
  *
  * Returns null when the handle does not resolve to an athlete.
  */
-export async function loadPublicAthletePage(rawHandle: string) {
+function spineGofastWithMeProjection(
+  athlete: {
+    tagline: string | null;
+    aboutMe: string | null;
+    bio: string | null;
+    coverPhotoUrl: string | null;
+    myBestRunPhotoURL: string | null;
+    athleticAccomplishments: string | null;
+    gofastHandle: string | null;
+    publicSlug: string | null;
+  },
+  segment: string
+) {
+  return {
+    gofastSlugSnapshot: segment,
+    welcome: athlete.tagline,
+    gofastWithMeBio: athlete.aboutMe?.trim() || athlete.bio?.trim() || null,
+    myAchievements: athlete.athleticAccomplishments,
+    gofastWithMePhotoUrl:
+      athlete.coverPhotoUrl?.trim() ||
+      athlete.myBestRunPhotoURL?.trim() ||
+      null,
+    whatYoullSeeHere: null,
+    sportFocus: null,
+    modelFocus: null,
+    gofastWithMePhotoFocusX: null,
+    gofastWithMePhotoFocusY: null,
+    gofastWithMePhotoZoom: null,
+    gofastWithMePhotoType: null,
+    creatorType: null,
+    coachSpecialty: null,
+    instagramDescription: null,
+    runnerStory: null,
+    runnerStoryTitle: null,
+    runnerStoryPhotoUrl: null,
+  };
+}
+
+export async function loadAthletePublicProfile(rawHandle: string) {
   const handle = normalizeHandle(rawHandle || '');
   if (!handle) return null;
 
-  const athlete = await resolveAthleteByPublicHandle(handle);
-  if (!athlete?.gofastHandle?.trim()) return null;
+  const resolved = await resolveAthleteByPublicSlug(handle);
+  if (!resolved) return null;
 
-  let gwmRow = await getGoFastWithMeForAthlete(athlete.id);
-  if (!gwmRow) {
-    await ensureGoFastWithMeForAthlete(athlete.id, athlete.gofastHandle, {
-      seedBioFromAthlete: athlete.bio,
-      seedPhotoFromAthlete: athlete.myBestRunPhotoURL,
-    });
-    gwmRow = await getGoFastWithMeForAthlete(athlete.id);
-  }
-  if (!gwmRow) return null;
+  const athlete = await prisma.athlete.findUnique({
+    where: { id: resolved.id },
+    select: {
+      ...athletePublicSlimSelect,
+      ...athletePublicIdentitySelect,
+      ...athletePublicKitSelect,
+      ...athletePublicStatsSelect,
+      myBestRunPhotoURL: true,
+      primarySport: true,
+      instagramUserId: true,
+    },
+  });
 
-  const publicSlug =
-    gwmRow.slugUsesHandle !== false
-      ? normalizeGoFastWithMeSlug(athlete.gofastHandle)
-      : gwmRow.gofastSlugSnapshot;
+  if (!athlete) return null;
+  const segment = athletePublicSlugSegment(athlete);
+  if (!segment) return null;
 
-  const gofastWithMe = {
-    id: gwmRow.id,
-    gofastSlugSnapshot: publicSlug ?? gwmRow.gofastSlugSnapshot,
-    welcome: gwmRow.welcome,
-    gofastWithMeBio: gwmRow.gofastWithMeBio,
-    whatYoullSeeHere: gwmRow.whatYoullSeeHere,
-    sportFocus: gwmRow.sportFocus,
-    modelFocus: gwmRow.modelFocus,
-    myAchievements: gwmRow.myAchievements,
-    gofastWithMePhotoUrl:
-      gwmRow.gofastWithMePhotoUrl?.trim() ||
-      athlete.myBestRunPhotoURL?.trim() ||
-      null,
-    gofastWithMePhotoFocusX: gwmRow.gofastWithMePhotoFocusX,
-    gofastWithMePhotoFocusY: gwmRow.gofastWithMePhotoFocusY,
-    gofastWithMePhotoZoom: gwmRow.gofastWithMePhotoZoom,
-    gofastWithMePhotoType: gwmRow.gofastWithMePhotoType,
-    creatorType: gwmRow.creatorType,
-    coachSpecialty: gwmRow.coachSpecialty,
-    instagramDescription: gwmRow.instagramDescription,
-    runnerStory: gwmRow.runnerStory,
-    runnerStoryTitle: gwmRow.runnerStoryTitle,
-    runnerStoryPhotoUrl: gwmRow.runnerStoryPhotoUrl,
+  const athletePublic = {
+    id: athlete.id,
+    gofastHandle: athlete.gofastHandle,
+    firstName: athlete.firstName,
+    lastName: athlete.lastName,
+    photoURL: athlete.photoURL,
+    myBestRunPhotoURL: athlete.myBestRunPhotoURL,
+    bio: athlete.aboutMe?.trim() || athlete.bio,
+    city: athlete.city,
+    state: athlete.state,
+    primarySport: athlete.primarySport,
+    tagline: athlete.tagline,
+    whyIRun: athlete.whyIRun,
+    coverPhotoUrl: athlete.coverPhotoUrl,
+    fiveKPace: athlete.fiveKPace,
+    weeklyMileage: athlete.weeklyMileage,
+    instagram: athlete.instagram,
+    instagramUsername: athlete.instagramUsername,
+    instagramConnected: Boolean(athlete.instagramUserId),
   };
+
+  if (!athlete.isGoFastWithMe) {
+    return {
+      profileTier: 'slim' as const,
+      isGoFastWithMe: false,
+      isGoFastContainer: false,
+      hostAthleteId: athlete.id,
+      containerMemberCount: 0,
+      containerRecentMembers: [],
+      joinableGroupTraining: null,
+      publishedPlans: [],
+      gofastWithMe: null,
+      nextRace: null,
+      coachingPageUrl: null,
+      coachingTeaser: null,
+      publicActions: [],
+      athlete: athletePublic,
+      trainingFor: null,
+      athleteRaces: [],
+      trainingSummary: null,
+      primaryChasingGoal: null,
+      lastRun: null,
+      weeklyMilesThisWeek: 0,
+      signedUpRaces: [],
+      upcomingWorkouts: [],
+      upcomingRuns: [],
+      trainingReflections: [],
+      athleteTips: [],
+      athleteRunRoutes: [],
+      instagramMedia: [],
+      activeSponsorship: null,
+      athleteCompany: null,
+    };
+  }
+
+  const gofastWithMe = spineGofastWithMeProjection(athlete, segment);
 
   const now = new Date();
   const todayKey = localTodayKey();
@@ -140,7 +219,7 @@ export async function loadPublicAthletePage(rawHandle: string) {
       take: 24,
     }),
     prisma.training_plans.findFirst({
-      where: { athleteId: athlete.id },
+      where: { athleteId: athlete.id, lifecycleStatus: 'ACTIVE' },
       orderBy: { updatedAt: 'desc' },
       select: {
         name: true,
@@ -404,8 +483,27 @@ export async function loadPublicAthletePage(rawHandle: string) {
     return null;
   })();
 
+  const publicActions = resolvePublicActions({
+    gofastSlugSnapshot: segment,
+    gofastHandle: athlete.gofastHandle,
+    hostFirstName: athlete.firstName,
+    upcomingRuns,
+    publishedPlans,
+    joinableGroupTraining,
+    coachingPageUrl,
+  });
+
+  if (athlete.isGoFastWithMe) {
+    publicActions.unshift({
+      label: followAthleteHeadline(athlete.firstName, athlete.gofastHandle ?? 'Athlete'),
+      href: `${getGoFastAppPublicUrl().replace(/\/$/, '')}/follow/${encodeURIComponent(segment)}`,
+    });
+  }
+
   return {
-    isGoFastContainer: Boolean(athlete.gofastHandle?.trim()),
+    profileTier: 'full' as const,
+    isGoFastWithMe: true,
+    isGoFastContainer: true,
     hostAthleteId: athlete.id,
     containerMemberCount,
     containerRecentMembers,
@@ -415,32 +513,8 @@ export async function loadPublicAthletePage(rawHandle: string) {
     nextRace,
     coachingPageUrl,
     coachingTeaser,
-    publicActions: resolvePublicActions({
-      gofastSlugSnapshot: gofastWithMe?.gofastSlugSnapshot ?? null,
-      gofastHandle: athlete.gofastHandle,
-      hostFirstName: athlete.firstName,
-      upcomingRuns,
-      publishedPlans,
-      joinableGroupTraining,
-      coachingPageUrl,
-    }),
-    athlete: {
-      id: athlete.id,
-      gofastHandle: athlete.gofastHandle,
-      firstName: athlete.firstName,
-      lastName: athlete.lastName,
-      photoURL: athlete.photoURL,
-      myBestRunPhotoURL: athlete.myBestRunPhotoURL,
-      bio: athlete.bio,
-      city: athlete.city,
-      state: athlete.state,
-      primarySport: athlete.primarySport,
-      fiveKPace: athlete.fiveKPace,
-      weeklyMileage: athlete.weeklyMileage,
-      instagram: athlete.instagram,
-      instagramUsername: athlete.instagramUsername,
-      instagramConnected: Boolean(athlete.instagramUserId),
-    },
+    publicActions,
+    athlete: athletePublic,
     trainingFor,
     athleteRaces,
     trainingSummary,
@@ -458,3 +532,6 @@ export async function loadPublicAthletePage(rawHandle: string) {
     athleteCompany,
   };
 }
+
+export type PublicAthletePayload = Awaited<ReturnType<typeof loadAthletePublicProfile>>;
+export const loadPublicAthletePage = loadAthletePublicProfile;

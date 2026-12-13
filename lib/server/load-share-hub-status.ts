@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { listPublicPlansForAthlete } from "@/lib/training/public-plan-service";
 import type { ShareHubStatus } from "@/lib/profile/share-creator-card-logic";
 
-import { runnerPublicLandingUrl } from "@/lib/gofast-with-me/runner-public-url";
+import { athletePublicProfileUrl } from "@/lib/athlete-profile/public-slug";
 import { addCalendarDays, dateKeyFromDate } from "@/lib/calendar-date";
 import { isCityRunPast } from "@/lib/city-run-clock";
 
@@ -15,6 +15,8 @@ export async function loadShareHubStatus(athleteId: string): Promise<ShareHubSta
         where: { id: athleteId },
         select: {
           gofastHandle: true,
+          publicSlug: true,
+          isGoFastWithMe: true,
         },
       }),
       prisma.training_plans.findFirst({
@@ -89,8 +91,9 @@ export async function loadShareHubStatus(athleteId: string): Promise<ShareHubSta
     profile: {
       hasHandle: !!handle,
       gofastHandle: handle,
-      isGoFastContainer: !!handle,
-      publicPageUrl: handle ? runnerPublicLandingUrl(handle) : null,
+      isGoFastContainer: athlete?.isGoFastWithMe ?? false,
+      isGoFastWithMe: athlete?.isGoFastWithMe ?? false,
+      publicPageUrl: athlete ? athletePublicProfileUrl(athlete) : null,
       upcomingPublicRuns: upcomingHostedRunCount,
       publishedPlans: publishedPlans.length,
     },

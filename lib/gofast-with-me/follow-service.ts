@@ -2,8 +2,9 @@ import { prisma } from '@/lib/prisma';
 import { getAthleteById } from '@/lib/domain-athlete';
 import {
   normalizeGoFastWithMeSlug,
-  resolveAthleteByPublicHandle,
+  resolveAthleteByPublicSlug,
 } from '@/lib/gofast-with-me/gofast-with-me-service';
+import { athletePublicSlugSegment } from '@/lib/athlete-profile/public-slug';
 
 export type FollowTarget = {
   hostAthleteId: string;
@@ -17,12 +18,14 @@ export async function resolveFollowTargetBySlug(rawHandle: string): Promise<Foll
   const slug = normalizeGoFastWithMeSlug(rawHandle);
   if (!slug) return null;
 
-  const athlete = await resolveAthleteByPublicHandle(slug);
-  if (!athlete?.gofastHandle?.trim()) return null;
+  const athlete = await resolveAthleteByPublicSlug(slug);
+  if (!athlete?.isGoFastWithMe) return null;
+  const publicSegment = athletePublicSlugSegment(athlete);
+  if (!publicSegment) return null;
 
   return {
     hostAthleteId: athlete.id,
-    gofastSlugSnapshot: normalizeGoFastWithMeSlug(athlete.gofastHandle) ?? slug,
+    gofastSlugSnapshot: publicSegment,
     firstName: athlete.firstName,
     lastName: athlete.lastName,
     gofastHandle: athlete.gofastHandle,

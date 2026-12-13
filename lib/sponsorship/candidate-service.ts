@@ -6,6 +6,8 @@ import {
   type Athlete,
 } from "@prisma/client";
 import { randomBytes } from "crypto";
+import { athletePublicSlugSegment } from "@/lib/athlete-profile/public-slug";
+import { commercialProfileForAthlete } from "@/lib/athlete-profile/commercial-projection";
 
 const CODE_PREFIX = "GFA";
 const CODE_SEGMENT_LENGTH = 8;
@@ -35,11 +37,12 @@ function buildDisplayLabel(athlete: Pick<Athlete, "firstName" | "lastName" | "go
 }
 
 async function resolvePublicSlugSnapshot(athleteId: string): Promise<string | null> {
-  const profile = await prisma.gofast_with_me.findUnique({
-    where: { athleteId },
-    select: { gofastSlugSnapshot: true },
+  const athlete = await prisma.athlete.findUnique({
+    where: { id: athleteId },
+    select: { gofastHandle: true, publicSlug: true },
   });
-  return profile?.gofastSlugSnapshot ?? null;
+  if (!athlete) return null;
+  return athletePublicSlugSegment(athlete);
 }
 
 export type CandidatePublicFields = {
@@ -54,6 +57,7 @@ export type CandidatePublicFields = {
   gofastHandle: string | null;
   followerCount: number;
   runsOnPlatform: number;
+  commercialProfile?: Awaited<ReturnType<typeof commercialProfileForAthlete>>;
 };
 
 async function resolveCandidateStats(athleteId: string): Promise<{
@@ -250,7 +254,11 @@ export async function getEligibleCandidateByCode(
     },
   });
 
-  return candidate ? await toCandidatePublicFields(candidate) : null;
+  if (!candidate) return null;
+
+  const base = await toCandidatePublicFields(candidate);
+  const commercialProfile = await commercialProfileForAthlete(candidate.athleteId);
+  return commercialProfile ? { ...base, commercialProfile } : base;
 }
 
 export async function getCandidateForPurchase(

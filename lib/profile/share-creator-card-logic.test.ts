@@ -26,6 +26,7 @@ const emptyStatus: ShareHubStatus = {
     hasHandle: false,
     gofastHandle: null,
     isGoFastContainer: false,
+    isGoFastWithMe: false,
     publicPageUrl: null,
     upcomingPublicRuns: 0,
     publishedPlans: 0,

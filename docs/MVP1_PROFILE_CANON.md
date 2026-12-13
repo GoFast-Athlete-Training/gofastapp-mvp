@@ -8,7 +8,7 @@
 
 1. **`Athlete` + `gofastHandle`** is the canonical public human identity in Prod.
 2. **Public profile** hydrates from product usage: goal/training for, public plan, hosted runs, follow relationships, optional coaching storefront, GoFast Links (separate URL).
-3. **`gofast_with_me`** is optional copy/photo overlay — not a second product. Prefer `Athlete.bio`, `photoURL` when GWM fields empty.
+3. **`Athlete` spine** holds public identity, kit, stats; **`isGoFastWithMe`** gates full hydrate + follow. **`creator_landing`** is optional Studio copy — see [CREATOR_LANDING_FUTURE.md](./CREATOR_LANDING_FUTURE.md).
 4. **Follow** seeds `gfwm_athlete` and unlocks **Chatter** — first-class, free, not plan enrollment.
 5. **GoFast Links** (`athlete_link_trees`) stays external distribution (e.g. Instagram bio). Not merged into profile layout.
 
@@ -20,7 +20,8 @@
 |---------|-------|
 | Runner host `/runner/{handle}` | `/profile`, `/profile/share` |
 | `/coaching/{handle}` (app + coaches host); contentpublic `/coaching/{handle}` | Coach Platform → Prod `athlete_coach_*` — see [COACHING_DISTRIBUTION_CANON.md](./COACHING_DISTRIBUTION_CANON.md) |
-| `/u/{handle}/community` (app) | Manage Community nav |
+| Slim or full `/runner/{slug}` via `isGoFastWithMe` | `GET/PATCH /api/me/profile` |
+| `/u/{handle}/community` (app) when `isGoFastWithMe` | GoFast With Me (web) nav |
 | athletelinks host | `/links` |
 
 Primary CTAs on public profile: **Follow**, join run, view plan, **Get coached** (if storefront available).

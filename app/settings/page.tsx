@@ -287,7 +287,7 @@ export default function SettingsPage() {
                   href="/community/hub"
                   className="inline-block text-sm font-semibold text-sky-700 hover:text-sky-900"
                 >
-                  Manage Community →
+                  GoFast With Me →
                 </Link>
               </div>
             </div>

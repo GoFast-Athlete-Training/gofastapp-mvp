@@ -293,7 +293,7 @@ export default function GoFastWithOthersDashboard() {
     </AthleteAppShell>
   );
 
-  if (!gofastHandle || !publicSlug || !athleteId) {
+  if (!gofastHandle || !athleteId) {
     return (
       <AthleteAppShell>
         <main className="px-4 sm:px-6 py-6 max-w-lg">
@@ -318,7 +318,7 @@ export default function GoFastWithOthersDashboard() {
             <p className="text-sm text-gray-600">
               {followerCount} follower{followerCount === 1 ? "" : "s"} — open{" "}
               <Link href={communityHubUrl} className="font-semibold text-sky-700 hover:underline">
-                Manage Community
+                GoFast With Me
               </Link>
               .
             </p>
@@ -391,7 +391,7 @@ export default function GoFastWithOthersDashboard() {
         <p className="text-sm text-gray-600">
           {followerCount} follower{followerCount === 1 ? "" : "s"} — open{" "}
           <Link href={communityHubUrl} className="font-semibold text-sky-700 hover:underline">
-            Manage Community
+            GoFast With Me
           </Link>
           .
         </p>

@@ -16,6 +16,7 @@ export type ShareHubProfileStatus = {
   hasHandle: boolean;
   gofastHandle: string | null;
   isGoFastContainer: boolean;
+  isGoFastWithMe: boolean;
   publicPageUrl: string | null;
   upcomingPublicRuns: number;
   publishedPlans: number;
@@ -76,8 +77,23 @@ function buildProfileCard(profile: ShareHubProfileStatus): ShareCreatorCardModel
     };
   }
 
+  if (!profile.isGoFastWithMe) {
+    return {
+      id: "profile",
+      title: "GoFast With Me",
+      description:
+        "Turn on full public profile — races, runs, training, and follow at your handle URL.",
+      state: "share",
+      statusLine: `@${profile.gofastHandle} · slim public page only`,
+      primaryLabel: "Set up GoFast With Me",
+      primaryHref: "/profile/spine",
+      secondaryLabel: profile.publicPageUrl ? "View slim page" : undefined,
+      secondaryHref: profile.publicPageUrl ?? undefined,
+    };
+  }
+
   const modules: string[] = [];
-  if (profile.hasHandle) modules.push("public page live");
+  if (profile.hasHandle) modules.push("GoFast With Me on");
   if (profile.upcomingPublicRuns > 0) {
     modules.push(
       `${profile.upcomingPublicRuns} upcoming public run${profile.upcomingPublicRuns === 1 ? "" : "s"}`
@@ -99,10 +115,10 @@ function buildProfileCard(profile: ShareHubProfileStatus): ShareCreatorCardModel
     description: "How others find you — training, runs, follow, and chatter.",
     state: "manage",
     statusLine,
-    primaryLabel: "Profile & share",
-    primaryHref: "/profile/share",
-    secondaryLabel: profile.publicPageUrl ? "View public page" : undefined,
-    secondaryHref: profile.publicPageUrl ?? undefined,
+    primaryLabel: "Edit GoFast With Me",
+    primaryHref: "/profile/spine",
+    secondaryLabel: profile.publicPageUrl ? "View public page" : "Profile & share",
+    secondaryHref: profile.publicPageUrl ?? "/profile/share",
   };
 }
 

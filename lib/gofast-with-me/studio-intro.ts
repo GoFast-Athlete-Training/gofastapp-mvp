@@ -6,7 +6,7 @@ type GwmIntroRow = {
   gofastWithMeBio?: string | null;
 } | null;
 
-/** True once the athlete has a persisted gofast_with_me row with creator framing. */
+/** True once the athlete has a persisted creator_landing row with creator framing. */
 export function hasGoFastWithMeStudioData(row: GwmIntroRow): boolean {
   return Boolean(row?.welcome?.trim() || row?.gofastWithMeBio?.trim());
 }

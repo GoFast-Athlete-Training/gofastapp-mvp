@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const gwm = await prisma.gofast_with_me.findFirst({
+  const gwm = await prisma.creator_landing.findFirst({
     where: { athleteId: gate.athlete.id },
     select: { gofastSlugSnapshot: true },
   });

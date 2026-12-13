@@ -113,7 +113,7 @@ export async function isGoFastWithMeSlugAvailable(
   const normalized = normalizeGoFastWithMeSlug(slug);
   if (!normalized) return false;
 
-  const taken = await prisma.gofast_with_me.findUnique({
+  const taken = await prisma.creator_landing.findUnique({
     where: { gofastSlugSnapshot: normalized },
     select: { athleteId: true },
   });
@@ -135,14 +135,14 @@ export async function ensureGoFastWithMeForAthlete(
     throw new Error('Invalid handle for GoFast With Me');
   }
 
-  const existingByAthlete = await prisma.gofast_with_me.findUnique({
+  const existingByAthlete = await prisma.creator_landing.findUnique({
     where: { athleteId },
   });
 
   if (existingByAthlete) {
     const seedPhoto = trimOrNull(options?.seedPhotoFromAthlete ?? undefined);
     if (!existingByAthlete.gofastWithMePhotoUrl && seedPhoto) {
-      const updated = await prisma.gofast_with_me.update({
+      const updated = await prisma.creator_landing.update({
         where: { athleteId },
         data: { gofastWithMePhotoUrl: seedPhoto, updatedAt: new Date() },
       });
@@ -153,7 +153,7 @@ export async function ensureGoFastWithMeForAthlete(
       if (!available) {
         throw new Error('GoFast With Me URL already taken');
       }
-      const updated = await prisma.gofast_with_me.update({
+      const updated = await prisma.creator_landing.update({
         where: { athleteId },
         data: { gofastSlugSnapshot: slug, updatedAt: new Date() },
       });
@@ -170,7 +170,7 @@ export async function ensureGoFastWithMeForAthlete(
   const seedBio = trimOrNull(options?.seedBioFromAthlete ?? undefined);
   const seedPhoto = trimOrNull(options?.seedPhotoFromAthlete ?? undefined);
 
-  const created = await prisma.gofast_with_me.create({
+  const created = await prisma.creator_landing.create({
     data: {
       athleteId,
       gofastSlugSnapshot: slug,
@@ -191,38 +191,59 @@ export async function getGoFastWithMeBySlug(slug: string) {
     where: { gofastHandle: { equals: normalized, mode: 'insensitive' } },
   });
   if (!athlete) {
-    return prisma.gofast_with_me.findUnique({
+    return prisma.creator_landing.findUnique({
       where: { gofastSlugSnapshot: normalized },
       include: { athlete: true },
     });
   }
-  const row = await prisma.gofast_with_me.findUnique({
+  const row = await prisma.creator_landing.findUnique({
     where: { athleteId: athlete.id },
   });
   if (!row) return null;
   return { ...row, athlete };
 }
 
-/** Resolve owner athlete from public URL handle (canonical entry for public reads). */
-export async function resolveAthleteByPublicHandle(rawHandle: string) {
-  const handle = normalizeGoFastWithMeSlug(rawHandle);
-  if (!handle) return null;
-  return prisma.athlete.findFirst({
-    where: { gofastHandle: { equals: handle, mode: 'insensitive' } },
+/** Resolve athlete from public URL segment: handle → publicSlug → legacy creator_landing slug. */
+export async function resolveAthleteByPublicSlug(rawSegment: string) {
+  const segment = normalizeGoFastWithMeSlug(rawSegment);
+  if (!segment) return null;
+
+  const byHandle = await prisma.athlete.findFirst({
+    where: { gofastHandle: { equals: segment, mode: 'insensitive' } },
   });
+  if (byHandle) return byHandle;
+
+  const byPublicSlug = await prisma.athlete.findFirst({
+    where: { publicSlug: { equals: segment, mode: 'insensitive' } },
+  });
+  if (byPublicSlug) return byPublicSlug;
+
+  const landing = await prisma.creator_landing.findUnique({
+    where: { gofastSlugSnapshot: segment },
+    select: { athlete: true },
+  });
+  return landing?.athlete ?? null;
+}
+
+/** @deprecated Use resolveAthleteByPublicSlug */
+export async function resolveAthleteByPublicHandle(rawHandle: string) {
+  return resolveAthleteByPublicSlug(rawHandle);
 }
 
 export async function getGoFastWithMeForAthlete(athleteId: string) {
-  return prisma.gofast_with_me.findUnique({
+  return prisma.creator_landing.findUnique({
     where: { athleteId },
   });
 }
+
+/** Creator Landing row (alias). */
+export const getCreatorLandingForAthlete = getGoFastWithMeForAthlete;
 
 export async function updateGoFastWithMeIntro(
   athleteId: string,
   input: GoFastWithMeIntroInput
 ) {
-  const page = await prisma.gofast_with_me.findUnique({ where: { athleteId } });
+  const page = await prisma.creator_landing.findUnique({ where: { athleteId } });
   if (!page) {
     throw new Error('GoFast With Me not found — set your handle first');
   }
@@ -279,7 +300,7 @@ export async function updateGoFastWithMeIntro(
     data.runnerStoryPhotoUrl = trimOrNull(input.runnerStoryPhotoUrl);
   }
 
-  return prisma.gofast_with_me.update({
+  return prisma.creator_landing.update({
     where: { athleteId },
     data,
   });
@@ -292,7 +313,7 @@ export async function setGoFastWithMeSlug(athleteId: string, rawSlug: string) {
     throw new Error('Invalid GoFast With Me URL');
   }
 
-  const page = await prisma.gofast_with_me.findUnique({ where: { athleteId } });
+  const page = await prisma.creator_landing.findUnique({ where: { athleteId } });
   if (!page) {
     throw new Error('GoFast With Me not found — set your handle first');
   }
@@ -304,7 +325,7 @@ export async function setGoFastWithMeSlug(athleteId: string, rawSlug: string) {
     }
   }
 
-  return prisma.gofast_with_me.update({
+  return prisma.creator_landing.update({
     where: { athleteId },
     data: {
       gofastSlugSnapshot: slug,
@@ -321,7 +342,7 @@ export async function useGoFastHandleForUrl(athleteId: string, gofastHandle: str
     throw new Error('Invalid handle for GoFast With Me URL');
   }
 
-  const page = await prisma.gofast_with_me.findUnique({ where: { athleteId } });
+  const page = await prisma.creator_landing.findUnique({ where: { athleteId } });
   if (!page) {
     throw new Error('GoFast With Me not found — set your handle first');
   }
@@ -333,7 +354,7 @@ export async function useGoFastHandleForUrl(athleteId: string, gofastHandle: str
     }
   }
 
-  return prisma.gofast_with_me.update({
+  return prisma.creator_landing.update({
     where: { athleteId },
     data: {
       gofastSlugSnapshot: slug,

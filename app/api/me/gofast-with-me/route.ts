@@ -32,14 +32,7 @@ export async function GET(request: Request) {
     });
     }
 
-    let gofastWithMe = await getGoFastWithMeForAthlete(athlete.id);
-    if (!gofastWithMe) {
-      await ensureGoFastWithMeForAthlete(athlete.id, handle, {
-        seedBioFromAthlete: athlete.bio,
-        seedPhotoFromAthlete: athlete.myBestRunPhotoURL,
-      });
-      gofastWithMe = await getGoFastWithMeForAthlete(athlete.id);
-    }
+    const gofastWithMe = await getGoFastWithMeForAthlete(athlete.id);
 
     const hasCoachDesignation = await athleteHasCoachDesignation(athlete.id);
 
