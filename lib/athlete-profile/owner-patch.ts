@@ -57,6 +57,8 @@ export function buildOwnerProfilePatch(body: Record<string, unknown>): Prisma.At
     'audiencePositioning',
     'validatedPositioning',
     'expressedPositioning',
+    'expressedValues',
+    'brandPositioning',
     'marketValuePositioning',
     'suggestedPositioning',
     'managementCompany',

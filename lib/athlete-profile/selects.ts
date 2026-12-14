@@ -75,6 +75,8 @@ export const athleteOwnerCommercialSelect = {
   audiencePositioning: true,
   validatedPositioning: true,
   expressedPositioning: true,
+  expressedValues: true,
+  brandPositioning: true,
   marketValuePositioning: true,
   suggestedPositioning: true,
   openToPartnerships: true,

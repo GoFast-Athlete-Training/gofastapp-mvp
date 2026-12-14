@@ -115,6 +115,8 @@ model Athlete {
   audiencePositioning         String?              @db.Text
   validatedPositioning        String?              @db.Text
   expressedPositioning        String?              @db.Text
+  expressedValues             String?              @db.Text
+  brandPositioning            String?              @db.Text
   marketValuePositioning      String?              @db.Text
   suggestedPositioning        String?              @db.Text
   openToPartnerships          Boolean?

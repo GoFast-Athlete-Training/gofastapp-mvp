@@ -5,6 +5,7 @@ import { requireAthleteFromBearer } from '@/lib/training/require-athlete';
 import { prisma } from '@/lib/prisma';
 import { athletePublicProfileUrl } from '@/lib/athlete-profile/public-slug';
 import { buildOwnerProfilePatch } from '@/lib/athlete-profile/owner-patch';
+import { groupOwnerProfileSections } from '@/lib/athlete-profile/owner-profile-sections';
 import {
   athleteOwnerCommercialSelect,
   athletePublicIdentitySelect,
@@ -42,6 +43,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       profile: row,
+      sections: groupOwnerProfileSections(row as Record<string, unknown>),
       publicUrl: athletePublicProfileUrl(row),
     });
   } catch (e) {
