@@ -8,7 +8,10 @@ import {
 import { parsedPasteToWorkoutSteps } from "./paste-workout-pipeline";
 import { workoutShapeFromParsed } from "./workout-shape-service";
 import { collapseFlatSegmentsForEditor } from "./segment-summary";
-import { formatStoredPaceAsMinPerMile } from "@/lib/workout-generator/pace-calculator";
+import {
+  formatStoredPaceAsMinPerMile,
+  storedPaceSecondsKmToSecondsPerMile,
+} from "@/lib/workout-generator/pace-calculator";
 import { apiSegmentsToSlots } from "./create-workout-slot-map";
 
 const YORKTOWN_NOTE = `Track Crew, please join us dark and early tomorrow for Tempo Thursday at Yorktown. We'll be running 2 x 20 minutes at tempo pace followed by some sharpening intervals (2x400m at 5k pace). If you haven't been out to the track in a few weeks it's a great time to come back and rejoin the pack as we run around the oval waiting for the sun to rise. See you at 0545 for warmups!`;
@@ -38,6 +41,30 @@ test("tryParsePastedWorkoutText parses easy N miles prose without AI", () => {
   assert.equal(parsed!.segments.length, 1);
   assert.equal(parsed!.segments[0]!.durationValue, 6);
   assert.equal(parsed!.segments[0]!.repeatCount, undefined);
+});
+
+const RECOVERY_BULLET_NOTE = `5-mile easy recovery run
+- 1 mile @ 8:10–8:30/mi
+- 3 miles @ 7:50–8:10/mi
+- 1 mile @ 7:50–8:10/mi
+Total: 5 miles | ~40:20
+Objective: Aerobic recovery, conversational effort, Zone 2. No strides or speed work.`;
+
+test("tryParsePastedWorkoutText parses mile @ pace bullet contract", () => {
+  const parsed = tryParsePastedWorkoutText(RECOVERY_BULLET_NOTE, "Easy");
+  assert.ok(parsed);
+  assert.equal(parsed!.segments.length, 3);
+  assert.equal(parsed!.segments[0]!.durationValue, 1);
+  assert.equal(parsed!.segments[1]!.durationValue, 3);
+  assert.equal(parsed!.segments[2]!.durationValue, 1);
+  assert.equal(parsed!.suggestedTitle, "5-mile easy recovery run");
+
+  const steps = materializeParsedPasteWorkoutSteps(parsed!, "6:00");
+  assert.equal(steps.length, 3);
+  const seg0Lo = steps[0]!.targets![0]!.valueLow!;
+  const seg0Hi = steps[0]!.targets![0]!.valueHigh!;
+  assert.ok(Math.abs(storedPaceSecondsKmToSecondsPerMile(seg0Lo) - (8 * 60 + 10)) < 2);
+  assert.ok(Math.abs(storedPaceSecondsKmToSecondsPerMile(seg0Hi) - (8 * 60 + 30)) < 2);
 });
 
 test("tryParsePastedWorkoutText returns null when no repeat prescriptions", () => {

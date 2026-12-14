@@ -46,6 +46,10 @@ import {
   buildShapeFromPasteText,
 } from "@/lib/training/paste-workout-pipeline";
 import {
+  tryParseMileAtPaceBulletLines,
+  materializeParsedPasteWorkoutSteps,
+} from "@/lib/training/parse-pasted-workout";
+import {
   assembleWorkoutStepsFromPacedShape,
   normalizeAiSegmentsForAssembler,
 } from "@/lib/training/workout-assembler";
@@ -347,7 +351,7 @@ function CreateWorkoutPageInner() {
   } | null>(null);
   const [applyingPaces, setApplyingPaces] = useState(false);
   const [athleteFiveKPace, setAthleteFiveKPace] = useState<string | null>(null);
-  const [createEntryPath, setCreateEntryPath] = useState<CreateEntryPath>(null);
+  const [createEntryPath, setCreateEntryPath] = useState<CreateEntryPath>("ai");
   const [aiGeneratePrompt, setAiGeneratePrompt] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
   const [presetTypeFilter, setPresetTypeFilter] = useState<string>("");
@@ -896,6 +900,24 @@ function CreateWorkoutPageInner() {
         segments: tabular,
         suggestedTitle: `${workoutType} — ${totalMi.toFixed(1)} mi`,
         suggestedDescription: `Pasted splits (${tabular.length} segments).`,
+      });
+      if (options?.closeEntryOnApply) setCreateEntryPath(null);
+      return;
+    }
+
+    const milePaceBullets = tryParseMileAtPaceBulletLines(text, workoutType);
+    if (milePaceBullets) {
+      const steps = materializeParsedPasteWorkoutSteps(milePaceBullets, athleteFiveKPace);
+      const totalMi = steps.reduce(
+        (a, s) => a + (s.durationType === "DISTANCE" ? s.durationValue : 0),
+        0
+      );
+      applyDerivedSegmentsToCreateForm({
+        segments: steps as ApiSegment[],
+        suggestedTitle: milePaceBullets.suggestedTitle,
+        suggestedDescription:
+          milePaceBullets.suggestedDescription ||
+          `${workoutType} — ${totalMi.toFixed(1)} mi (${steps.length} segments).`,
       });
       if (options?.closeEntryOnApply) setCreateEntryPath(null);
       return;

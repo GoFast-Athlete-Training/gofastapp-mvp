@@ -17,6 +17,7 @@ import {
   tryParsePastedWorkoutText,
 } from "@/lib/training/parse-pasted-workout";
 import { coachGenerateStandaloneWorkout } from "@/lib/training/coach-generate-standalone-workout";
+import { normalizeEasyLongSegments } from "@/lib/training/easy-long-segment-normalize";
 import {
   canonicalizeSegmentsForPersist,
   normalizePairedRepeatCounts,
@@ -339,6 +340,7 @@ Rules:
 - Tabular splits: If each non-empty line is exactly "DISTANCE PACE PACE" (miles or decimal miles, then two M:SS/mile paces), output ONE segment per line with titles "Segment 1", "Segment 2", … and the given distance and pace band. Do not merge these into a single segment.
 - Distance vs time: For outdoor road/track runs, use durationType "DISTANCE" and durationValue in miles whenever the user gives miles or km (convert km to miles). Use "TIME" with minutes only when they specify duration without distance (e.g. "90 minutes easy"). Do not put minutes into durationValue when the segment is meant to be miles.
 - Easy / long easy (critical): "22 miles easy", "N mi easy at 8:30 pace", "easy run - 22 miles" → ONE distance segment (title Main or Easy) with durationValue = N miles total. Never repeatCount. Never split into N × 400m.
+- Bullet mile @ pace (critical): Lines like "- 1 mile @ 8:10–8:30/mi" → ONE segment per line with that distance and pace band (titles "Segment 1", "Segment 2", …). Do not merge into one block. Do not add Warmup/Cooldown.
 - Default (non-tabular): If the user does NOT explicitly mention warmup or cooldown (or warm-up, cool-down), return ONE segment only with title "Main" or "Main Work" or "Easy" containing the full distance. Do not infer or add Warmup/Cooldown.
 - Only output segments titled "Warmup" or "Cooldown" when the user's text explicitly mentions them (e.g. "2 mile warmup", "warm up 1 mi", "cooldown 2 miles").
 - REPEATS (critical): Rep count is repeatCount, never miles in durationValue. "10–14 x 400m" → durationValue 0.24855 (one 400m rep in miles), repeatCount 12 (midpoint of range; mention full range in suggestedDescription). "10 x 400m with 100m recovery" → one Intervals row with repeatCount 10, durationValue ~0.24855, recoveryDurationType "DISTANCE", recoveryDurationValue ~0.06214 (100m in miles). Do NOT output "12 miles" for 12 reps.
@@ -454,6 +456,11 @@ export async function POST(request: NextRequest) {
       const aiParsed = await parseSourceTextWithOpenAI(sourceText, workoutType);
       aiParsed.segments = repairRepeatsFromSourceText(
         normalizePairedRepeatCounts(aiParsed.segments),
+        sourceText
+      );
+      aiParsed.segments = normalizeEasyLongSegments(
+        aiParsed.segments,
+        workoutType,
         sourceText
       );
       const result = finalizeAiGenerateResponse(aiParsed);

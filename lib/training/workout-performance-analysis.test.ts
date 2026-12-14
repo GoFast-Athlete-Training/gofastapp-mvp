@@ -1023,6 +1023,54 @@ test("easy run with mile laps uses mile on-target headline not segment reps", ()
   assert.ok(!analysis.scorecard.workEffort?.summary?.includes("reps on target"));
 });
 
+test("easy run exposes Garmin derived laps when segment-level bolt is not required", () => {
+  const detailLaps = [
+    {
+      lapIndex: 0,
+      distanceMeters: 1609.34,
+      durationSeconds: 480,
+      avgPaceSecPerMile: 480,
+    },
+    {
+      lapIndex: 1,
+      distanceMeters: 1609.34,
+      durationSeconds: 490,
+      avgPaceSecPerMile: 490,
+    },
+  ];
+  const analysis = computeWorkoutPerformanceAnalysis({
+    workoutType: "Easy",
+    targetPaceSecPerMile: 540,
+    targetPaceSecPerMileHigh: 570,
+    paceDeltaSecPerMile: 10,
+    actualAvgPaceSecPerMile: 485,
+    actualDistanceMeters: 2 * 1609.34,
+    actualDurationSeconds: 970,
+    completedActivityDetailJson: { laps: detailLaps },
+    garminDetailActivityId: "act-easy-laps",
+    garmin_detail_activity: {
+      detailData: { laps: detailLaps },
+      hydratedAt: new Date(),
+    },
+    segments: [
+      {
+        id: "easy-1",
+        title: "Easy Run",
+        stepOrder: 1,
+        targets: [{ type: "PACE", valueLow: 335, valueHigh: 354 }],
+        paceTargetEncodingVersion: 2,
+        actualPaceSecPerMile: null,
+        actualDurationSeconds: null,
+        actualDistanceMiles: null,
+        segment_laps: [],
+      },
+    ],
+  });
+
+  assert.equal(analysis.requiresSegmentLevelPaceForPace, false);
+  assert.ok(analysis.activityDerivedLaps.length >= 2);
+});
+
 test("400 repeat jogs stay open when two recoveries sit between reps", () => {
   const rows = buildPhaseAwareLapRows({
     segments: [

@@ -1019,6 +1019,65 @@ function tryParseLabeledCoachSections(text: string): ParsedPasteWorkout | null {
   };
 }
 
+const MILE_AT_PACE_LINE =
+  /^(?:[-*•]\s*)?(\d+(?:\.\d+)?)\s*(?:mi|mile|miles)\s*@\s*.+$/i;
+
+function countMileAtPaceLines(text: string): number {
+  let n = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || /^total:/i.test(t) || /^objective:/i.test(t)) continue;
+    if (MILE_AT_PACE_LINE.test(t) && parseExplicitPaceSecPerMile(t)) n++;
+  }
+  return n;
+}
+
+/**
+ * Coach contract: one segment per `- N mile @ low–high/mi` line (deterministic; no AI).
+ */
+export function tryParseMileAtPaceBulletLines(
+  sourceText: string,
+  workoutTypeHint: string = "Easy"
+): ParsedPasteWorkout | null {
+  const text = sourceText.trim();
+  if (!text) return null;
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const segments: ParsedPasteSegment[] = [];
+  let suggestedTitle = "";
+
+  for (const line of lines) {
+    if (/^total:/i.test(line) || /^objective:/i.test(line)) continue;
+    const m = line.match(
+      /^(?:[-*•]\s*)?(\d+(?:\.\d+)?)\s*(?:mi|mile|miles)\s*@\s*(.+)$/i
+    );
+    if (m) {
+      const miles = parseFloat(m[1]!);
+      if (!Number.isFinite(miles) || miles <= 0 || miles > 80) continue;
+      if (!parseExplicitPaceSecPerMile(line)) continue;
+      segments.push({
+        title: `Segment ${segments.length + 1}`,
+        durationType: "DISTANCE",
+        durationValue: miles,
+        effortContext: line,
+      });
+      continue;
+    }
+    if (!suggestedTitle && !/^[-*•]/.test(line)) {
+      suggestedTitle = line.replace(/\*\*/g, "").trim();
+    }
+  }
+
+  if (segments.length === 0) return null;
+
+  return {
+    segments,
+    suggestedTitle:
+      suggestedTitle ||
+      (workoutTypeHint === "LongRun" ? "Long run" : "Easy run"),
+    suggestedDescription: text.replace(/\s+/g, " ").slice(0, 160),
+  };
+}
+
 /** Tier-1: "22 miles easy", "easy 6 miles around the park" — single main distance, no repeats. */
 function tryParseEasyLongProseMiles(
   sourceText: string,
@@ -1026,6 +1085,7 @@ function tryParseEasyLongProseMiles(
 ): ParsedPasteWorkout | null {
   const text = sourceText.trim();
   if (!text) return null;
+  if (countMileAtPaceLines(text) >= 1) return null;
   if (/\d+\s*[-–—]\s*\d+\s*[x×]/i.test(text)) return null;
   if (/(?:^|\s)\d+\s*[x×]\s*\(/i.test(text)) return null;
   if (/(?:^|\s)\d+\s*[x×]\s*\d/i.test(text)) return null;
@@ -1077,6 +1137,9 @@ export function tryParsePastedWorkoutText(
 ): ParsedPasteWorkout | null {
   const text = sourceText.trim();
   if (!text) return null;
+
+  const milePaceBullets = tryParseMileAtPaceBulletLines(text, workoutTypeHint);
+  if (milePaceBullets) return milePaceBullets;
 
   const easyLong = tryParseEasyLongProseMiles(text, workoutTypeHint);
   if (easyLong) return easyLong;

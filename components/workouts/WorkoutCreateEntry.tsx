@@ -92,8 +92,8 @@ export function WorkoutCreateFork({ onPick }: { onPick: (path: Exclude<CreateEnt
     },
     {
       id: "paste",
-      title: "Your own training",
-      body: "Paste a coach note or upload a CSV of segments.",
+      title: "Add my own",
+      body: "Your note is the contract — bullets and mile @ pace are parsed as written. CSV upload supported.",
       Icon: FileText,
     },
   ];
@@ -483,11 +483,11 @@ export default function WorkoutCreateEntry(props: Props) {
   return (
     <div className="mb-8">
       {backToFork}
-      <h2 className="text-lg font-semibold text-gray-900 mb-2">Your own training</h2>
+      <h2 className="text-lg font-semibold text-gray-900 mb-2">Add my own</h2>
       <WorkoutCreateTypeField workoutType={workoutType} onWorkoutTypeChange={onWorkoutTypeChange} />
       <p className="text-sm text-gray-600 mb-3">
-        Paste from a coach or upload a CSV. Simple notes parse instantly; harder structure uses AI to match
-        repeats and recovery to your paces.
+        Structured lines (e.g. <span className="font-mono text-xs">- 3 miles @ 7:50–8:10/mi</span>) are parsed
+        literally with your pace bands. Messier coach notes may use AI for repeats and recovery only.
       </p>
       <textarea
         value={sourceText}
@@ -512,7 +512,7 @@ export default function WorkoutCreateEntry(props: Props) {
           className="mt-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium disabled:opacity-50 flex items-center gap-2"
         >
           <FileText className="w-4 h-4" />
-          {deriving ? "Building…" : "Build from paste"}
+          {deriving ? "Building…" : "Build from my note"}
         </button>
       )}
 

@@ -1378,16 +1378,21 @@ export function computeWorkoutPerformanceAnalysis(
     : [];
 
   const activityMileLaps: ActivityMileLapRow[] = [];
+  const normalizedActivityLaps = workout.garminDetailActivityId
+    ? normalizeActivityLapsPreferDetail({
+        detailData:
+          workout.completedActivityDetailJson ??
+          workout.garmin_detail_activity?.detailData,
+        fitLapData: workout.garmin_detail_activity?.fitLapData,
+      })
+    : [];
+  const mappedDerivedLaps = mapDerivedLapsForClient(normalizedActivityLaps);
+  const segmentBoltAligned =
+    hasSegmentLaps && workout.segmentExecutionStatus === "ALIGNED";
   const activityDerivedLaps =
-    !hasRealPrescription && !hasSegmentLaps && workout.garminDetailActivityId
-      ? mapDerivedLapsForClient(
-          normalizeActivityLapsPreferDetail({
-            detailData:
-              workout.completedActivityDetailJson ??
-              workout.garmin_detail_activity?.detailData,
-            fitLapData: workout.garmin_detail_activity?.fitLapData,
-          })
-        )
+    mappedDerivedLaps.length > 0 &&
+    (!requiresSegmentLevel || !segmentBoltAligned)
+      ? mappedDerivedLaps
       : [];
 
   const resolvedLapSource = hasSegmentLaps ? lapSource : null;

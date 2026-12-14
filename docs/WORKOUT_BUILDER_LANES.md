@@ -1,6 +1,6 @@
 # Workout builder lanes
 
-Build-a-run (`/workouts/create`) can fill the segment form from several inputs. Each lane must end at the same HTTP contract before the client maps segments into slots.
+Build-a-run (`/workouts/create`) opens on **Ask AI** by default; **All options** exposes other lanes. Each lane must end at the same HTTP contract before the client maps segments into slots.
 
 ## Response contract
 
@@ -22,12 +22,16 @@ Client always maps `segments` → warmup / `mainSegments[]` / cooldown with `api
 
 | Fork | Request | Server path | `repairRepeatsFromSourceText` |
 |------|---------|-------------|-------------------------------|
-| Ask AI | `{ coachGenerate: true, workoutType, generatePrompt }` | `coachGenerateStandaloneWorkout` | No |
-| Your own training (paste) | `{ workoutType, sourceText }` | `tryParsePastedWorkoutText` → else OpenAI | Only after OpenAI, and only when source has explicit `N x 400m` style syntax |
+| Ask AI (default) | `{ coachGenerate: true, workoutType, generatePrompt }` | `coachGenerateStandaloneWorkout` + `normalizeEasyLongSegments` | No |
+| Add my own | `{ workoutType, sourceText }` | `tryParsePastedWorkoutText` (bullets, tabular, tiers) → else OpenAI + `normalizeEasyLongSegments` | Only after OpenAI, and only when source has explicit `N x 400m` style syntax |
 | Catalogue / My workouts | `POST /api/workouts/gofast-generate` | `prescribeCatalogueEntry` | No |
 | CSV | Client `parseWorkoutSegmentsCsv` | N/A | No |
 
-Tier-1 deterministic paste (no OpenAI): `tryParsePastedWorkoutText` including **N miles easy** prose → single `Main` / `Long` segment.
+Tier-1 deterministic **Add my own** (no OpenAI):
+
+- **Mile @ pace bullets** — `- 1 mile @ 8:10–8:30/mi` → one segment per line with explicit pace bands (`tryParseMileAtPaceBulletLines`).
+- **Tabular** (web client) — each line `miles pace-low pace-high`.
+- **N miles easy** prose → single `Main` / `Long` segment (skipped when any mile `@ pace` bullets are present).
 
 ## Three layers (library vs calendar vs instance)
 

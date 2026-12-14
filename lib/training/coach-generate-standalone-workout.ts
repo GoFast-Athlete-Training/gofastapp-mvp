@@ -8,6 +8,7 @@ import {
 } from "@/lib/workout-generator/pace-calculator";
 import { loadRecentRunLoad } from "@/lib/training/recent-run-load";
 import type { WorkoutStep } from "@/lib/training/prescription";
+import { normalizeEasyLongSegments } from "@/lib/training/easy-long-segment-normalize";
 
 export type CoachGenerateInput = {
   athleteId: string;
@@ -121,6 +122,15 @@ function normalizeCoachGenerateResponse(parsed: unknown): CoachGenerateResult | 
   return { segments, suggestedTitle, suggestedDescription };
 }
 
+/** Easy / long: strip invented bookends; merge only generic WU + one work + CD. */
+export function collapseEasyLongCoachSegments(
+  segments: WorkoutStep[],
+  workoutType: string,
+  generatePrompt: string
+): WorkoutStep[] {
+  return normalizeEasyLongSegments(segments, workoutType, generatePrompt);
+}
+
 export async function coachGenerateStandaloneWorkout(
   input: CoachGenerateInput
 ): Promise<CoachGenerateResult> {
@@ -182,8 +192,21 @@ export async function coachGenerateStandaloneWorkout(
 
   const userAsk = input.generatePrompt.trim() || `Suggest a sensible ${input.workoutType} run for today.`;
 
+  const easyLongSingleBlock =
+    input.workoutType === "Easy" || input.workoutType === "LongRun";
+  const structureRules = easyLongSingleBlock
+    ? `- For Easy or LongRun without warmup/cooldown in the request: return ONE distance segment (title "Easy Run" or "Long Run") OR multiple distance segments only when the user lists explicit mile splits — never label segments Warmup/Cooldown unless they asked.
+- Do NOT split easy or long runs into warmup, main work, and cooldown unless the user request mentions them.
+- Easy recovery / conversational: one segment at easy pace; no strides or speed work unless requested.`
+    : `- Order segments as run order: Warmup (optional), main work, Cooldown (optional).
+- Tempo, intervals, and races may use multiple segments.`;
+
+  const exampleSegment = easyLongSingleBlock
+    ? `{ "stepOrder": 1, "title": "Easy Run", "durationType": "DISTANCE", "durationValue": 5, "targets": [ { "type": "PACE", "paceLow": "8:30", "paceHigh": "9:00" } ] }`
+    : `{ "stepOrder": 1, "title": "Warmup", "durationType": "DISTANCE", "durationValue": 2, "targets": [ { "type": "PACE", "paceLow": "8:30", "paceHigh": "9:00" } ] }`;
+
   const systemPrompt = `You are a running coach building a structured workout for GoFast.
-Use the athlete context to choose distance, warmup/cooldown when appropriate, and pace bands as M:SS/mile in JSON.
+Use the athlete context to choose distance and pace bands as M:SS/mile in JSON.
 Workout type hint: ${input.workoutType}.
 
 Athlete context:
@@ -194,14 +217,14 @@ ${recentLines}
 Output ONLY a single JSON object (no markdown):
 {
   "segments": [
-    { "stepOrder": 1, "title": "Warmup", "durationType": "DISTANCE", "durationValue": 2, "targets": [ { "type": "PACE", "paceLow": "8:30", "paceHigh": "9:00" } ] }
+    ${exampleSegment}
   ],
-  "suggestedTitle": "tempo - 8 miles",
+  "suggestedTitle": "easy - 5 miles",
   "suggestedDescription": "one line summary"
 }
 
 Rules:
-- Order segments as run order: Warmup (optional), main work, Cooldown (optional).
+${structureRules}
 - PACE targets use paceLow and paceHigh as M:SS/mile strings.
 - suggestedTitle: short, no pace numbers in title.
 - Match the user's request when provided; otherwise fit recent load and threshold.`;
@@ -242,5 +265,10 @@ Rules:
 
   const result = normalizeCoachGenerateResponse(parsed);
   if (!result) throw new Error("AI did not return valid segments");
+  result.segments = collapseEasyLongCoachSegments(
+    result.segments,
+    input.workoutType,
+    input.generatePrompt
+  );
   return result;
 }
