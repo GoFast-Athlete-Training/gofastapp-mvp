@@ -39,6 +39,8 @@ import {
   slotHasPositiveDuration,
   type SlotData,
 } from "@/lib/training/create-workout-slot-map";
+import { normalizeEasyLongSegments } from "@/lib/training/easy-long-segment-normalize";
+import { polishStandaloneBuilderTitle } from "@/lib/training/workout-display-title";
 export type { SlotData };
 import type { WorkoutShape } from "@/lib/training/workout-shape-service";
 import {
@@ -329,6 +331,7 @@ function CreateWorkoutPageInner() {
   const [warmup, setWarmup] = useState<SlotData | null>(null);
   const [mainSegments, setMainSegments] = useState<SlotData[]>([]);
   const [cooldown, setCooldown] = useState<SlotData | null>(null);
+  const [easyLongShowBookends, setEasyLongShowBookends] = useState(false);
   const [raceGoalPaceSecPerMi, setRaceGoalPaceSecPerMi] = useState<number | null>(null);
   const [raceTotalMiles, setRaceTotalMiles] = useState<number>(13.1);
   const [raceSuggestStrategy, setRaceSuggestStrategy] = useState<PacingStrategy>("even");
@@ -792,30 +795,61 @@ function CreateWorkoutPageInner() {
     return workoutType || "Easy";
   };
 
+  const isEasyOrLongWorkoutType = workoutType === "Easy" || workoutType === "LongRun";
+
+  const deriveApplyHints = (deriveSourceText: string) =>
+    isEasyOrLongWorkoutType
+      ? { deriveSourceText, preserveWorkoutType: true as const }
+      : { deriveSourceText };
+
   const applyDerivedSegmentsToCreateForm = (params: {
     segments: ApiSegment[];
     suggestedTitle: string;
     suggestedDescription: string;
     keepExistingCopy?: boolean;
+    deriveSourceText?: string;
+    preserveWorkoutType?: boolean;
   }) => {
-    const slots = apiSegmentsToSlots(params.segments);
+    const deriveSource = params.deriveSourceText ?? "";
+    const useFlatEasyLong = !raceDayMode && isEasyOrLongWorkoutType;
+    let segmentsForSlots = params.segments;
+    if (useFlatEasyLong) {
+      segmentsForSlots = normalizeEasyLongSegments(
+        params.segments,
+        workoutType,
+        deriveSource
+      ) as ApiSegment[];
+    }
+    const slots = apiSegmentsToSlots(segmentsForSlots, {
+      layout: useFlatEasyLong ? "flatEasyLong" : "intervalShell",
+      sourceText: deriveSource,
+    });
     setWarmup(slots.warmup);
     setMainSegments(applyGoalRaceMpPacesToMainSlots(slots.mainSegments, raceGoalPaceSecPerMi));
     setCooldown(slots.cooldown);
     const genericTitles = new Set(["Track intervals", "Parsed workout", "Workout"]);
     const titleCandidate = params.suggestedTitle?.trim() ?? "";
     const descCandidate = params.suggestedDescription?.trim() ?? "";
+    const polishedTitle = polishStandaloneBuilderTitle(
+      workoutType,
+      params.segments,
+      titleCandidate
+    );
     const resolvedTitle =
-      titleCandidate && !genericTitles.has(titleCandidate)
-        ? titleCandidate
-        : inferWorkoutTypeFromApiSegments(params.segments) || "Workout";
+      polishedTitle && !genericTitles.has(polishedTitle)
+        ? polishedTitle
+        : polishStandaloneBuilderTitle(
+            workoutType,
+            params.segments,
+            inferWorkoutTypeFromApiSegments(params.segments) || "Workout"
+          );
     if (params.keepExistingCopy) {
       setName((prev) => titleAfterSegmentCsvImport(prev));
     } else {
       setName((prev) => prev.trim() || resolvedTitle);
       setDescription((prev) => prev.trim() || descCandidate);
     }
-    if (!raceDayMode) {
+    if (!raceDayMode && !params.preserveWorkoutType) {
       setWorkoutType(inferWorkoutTypeFromApiSegments(params.segments));
     }
     requestAnimationFrame(() => {
@@ -880,6 +914,7 @@ function CreateWorkoutPageInner() {
         segments: steps as ApiSegment[],
         suggestedTitle: pendingShapeMeta.suggestedTitle,
         suggestedDescription: pendingShapeMeta.suggestedDescription,
+        ...deriveApplyHints(sourceText.trim()),
       });
       setPendingShape(null);
       setPendingShapeMeta(null);
@@ -898,8 +933,9 @@ function CreateWorkoutPageInner() {
       );
       applyDerivedSegmentsToCreateForm({
         segments: tabular,
-        suggestedTitle: `${workoutType} — ${totalMi.toFixed(1)} mi`,
+        suggestedTitle: polishStandaloneBuilderTitle(workoutType, tabular, workoutType),
         suggestedDescription: `Pasted splits (${tabular.length} segments).`,
+        ...deriveApplyHints(text),
       });
       if (options?.closeEntryOnApply) setCreateEntryPath(null);
       return;
@@ -918,6 +954,7 @@ function CreateWorkoutPageInner() {
         suggestedDescription:
           milePaceBullets.suggestedDescription ||
           `${workoutType} — ${totalMi.toFixed(1)} mi (${steps.length} segments).`,
+        ...deriveApplyHints(text),
       });
       if (options?.closeEntryOnApply) setCreateEntryPath(null);
       return;
@@ -942,6 +979,7 @@ function CreateWorkoutPageInner() {
       segments: normalizeAiSegmentsForAssembler(data.segments),
       suggestedTitle: data.suggestedTitle,
       suggestedDescription: data.suggestedDescription,
+      ...deriveApplyHints(text),
     });
     if (options?.closeEntryOnApply) setCreateEntryPath(null);
   };
@@ -1031,6 +1069,7 @@ function CreateWorkoutPageInner() {
         segments: normalizeAiSegmentsForAssembler(data.segments),
         suggestedTitle: data.suggestedTitle,
         suggestedDescription: data.suggestedDescription,
+        ...deriveApplyHints(aiGeneratePrompt.trim()),
       });
       setCreateEntryPath(null);
     } catch (err: unknown) {
@@ -1367,6 +1406,13 @@ function CreateWorkoutPageInner() {
       setSaving(false);
     }
   };
+
+  const showIntervalBookendSlots =
+    raceDayMode ||
+    !isEasyOrLongWorkoutType ||
+    easyLongShowBookends ||
+    warmup !== null ||
+    cooldown !== null;
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -1741,10 +1787,26 @@ function CreateWorkoutPageInner() {
 
               <div className="mb-6" id="workout-builder-segments">
                 <h2 className="text-lg font-semibold text-gray-900 mb-4">Segments</h2>
-                <p className="text-sm text-gray-500 mb-4">
-                  Add a warmup (starts at 3 miles), the main work, and a cooldown. Paste above fills
-                  these in so you can adjust them before saving.
-                </p>
+                {isEasyOrLongWorkoutType && !raceDayMode ? (
+                  <p className="text-sm text-gray-500 mb-4">
+                    Pace blocks — name each segment (e.g. first mile ease-in, middle miles, last mile).
+                    Paste or AI fills blocks here; you can add more before saving.
+                  </p>
+                ) : (
+                  <p className="text-sm text-gray-500 mb-4">
+                    Add a warmup (starts at 3 miles), the main work, and a cooldown. Paste above fills
+                    these in so you can adjust them before saving.
+                  </p>
+                )}
+                {isEasyOrLongWorkoutType && !raceDayMode && !easyLongShowBookends && !warmup && !cooldown ? (
+                  <button
+                    type="button"
+                    onClick={() => setEasyLongShowBookends(true)}
+                    className="mb-4 text-sm text-sky-800 hover:underline"
+                  >
+                    Advanced: add warmup &amp; cooldown
+                  </button>
+                ) : null}
                 {selectedCatalogueId != null && (
                   <div
                     className="mb-4 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900"
@@ -1756,9 +1818,8 @@ function CreateWorkoutPageInner() {
                   </div>
                 )}
 
-                {(
-                  [{ kind: "warmup" as const, label: "Warmup" }] as const
-                ).map(({ kind, label }) => {
+                {showIntervalBookendSlots
+                  ? ([{ kind: "warmup" as const, label: "Warmup" }] as const).map(({ kind, label }) => {
                   const slot = kind === "warmup" ? warmup : cooldown;
                   const isEditing = editingTarget?.kind === kind;
 
@@ -1943,11 +2004,16 @@ function CreateWorkoutPageInner() {
                       )}
                     </div>
                   );
-                })}
+                })
+                  : null}
 
                 {mainSegments.map((slot, index) => {
                   const label =
-                    mainSegments.length === 1 ? "Main work" : `Segment ${index + 1}`;
+                    isEasyOrLongWorkoutType && !raceDayMode
+                      ? slot.segmentTitle?.trim() || `Segment ${index + 1}`
+                      : mainSegments.length === 1
+                        ? "Main work"
+                        : `Segment ${index + 1}`;
                   const isEditing =
                     editingTarget?.kind === "main" && editingTarget.index === index;
                   const block = slot.intervalBlock;
@@ -2419,12 +2485,11 @@ function CreateWorkoutPageInner() {
                   }}
                   className="text-sm px-3 py-2 border border-dashed border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 w-full mb-4"
                 >
-                  + Add main segment
+                  {isEasyOrLongWorkoutType && !raceDayMode ? "+ Add pace block" : "+ Add main segment"}
                 </button>
 
-                {(
-                  [{ kind: "cooldown" as const, label: "Cooldown" }] as const
-                ).map(({ kind, label }) => {
+                {showIntervalBookendSlots
+                  ? ([{ kind: "cooldown" as const, label: "Cooldown" }] as const).map(({ kind, label }) => {
                   const slot = cooldown;
                   const isEditing = editingTarget?.kind === kind;
 
@@ -2451,7 +2516,7 @@ function CreateWorkoutPageInner() {
                               }}
                               className="text-sm px-3 py-1.5 bg-orange-500 text-white rounded-lg hover:bg-orange-600"
                             >
-                              "Add cooldown"
+                              Add cooldown
                             </button>
                           ) : (
                             <button
@@ -2592,7 +2657,8 @@ function CreateWorkoutPageInner() {
                       )}
                     </div>
                   );
-                })}
+                })
+                  : null}
 
               </div>
 

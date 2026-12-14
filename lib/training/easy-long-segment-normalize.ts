@@ -96,6 +96,20 @@ export function mergeEasyLongSingleWorkBlock<T extends EasyLongNormalizableSegme
   ];
 }
 
+/** When flat easy/long and no bookend ask: rename stray Warmup/Cooldown titles to Segment N. */
+export function retitleStrandedBookendsAsWork<T extends EasyLongNormalizableSegment>(
+  segments: T[],
+  workoutType: string,
+  sourceText: string
+): T[] {
+  if (!isEasyOrLongWorkoutType(workoutType)) return segments;
+  if (sourceWantsBookends(sourceText)) return segments;
+  return segments.map((s, i) => {
+    if (!isBookendTitle(s.title)) return s;
+    return { ...s, title: `Segment ${i + 1}` };
+  });
+}
+
 export function normalizeEasyLongSegments<T extends EasyLongNormalizableSegment>(
   segments: T[],
   workoutType: string,
@@ -113,5 +127,6 @@ export function normalizeEasyLongSegments<T extends EasyLongNormalizableSegment>
   } else {
     out = segments;
   }
+  out = retitleStrandedBookendsAsWork(out, workoutType, sourceText);
   return out.map((s, i) => ({ ...s, stepOrder: i + 1 }));
 }

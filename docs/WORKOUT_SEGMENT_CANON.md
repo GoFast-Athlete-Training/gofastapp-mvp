@@ -25,7 +25,7 @@ Wired on:
 
 | Surface | Model |
 |--------|--------|
-| Web create | Slot map (`create-workout-slot-map`) with `intervalBlock` legs |
+| Web create | Slot map (`create-workout-slot-map`) with `intervalBlock` legs; **Easy/LongRun standalone** = flat named work blocks in `mainSegments` (opt-in warmup/cooldown only) |
 | Web workout detail | Grouped quick edit → flat PUT payload |
 | Mobile build | Grouped review (template legs) |
 | Mobile workout detail | Grouped segment edits on save; global pace applies to primary paced segment only |

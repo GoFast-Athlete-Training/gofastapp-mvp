@@ -7,6 +7,7 @@ import {
   formatPlannedWorkoutTitle,
   isGeneratedGenericWorkoutTitle,
   mergePlanDayTitle,
+  polishStandaloneBuilderTitle,
   resolveWorkoutDisplayTitle,
   stripLeadingDayNameFromTitle,
 } from "./workout-display-title";
@@ -240,4 +241,31 @@ test("displayWorkoutListTitle preserves race titles", () => {
     estimatedDistanceInMeters: SIX_MILES_METERS,
   });
   assert.equal(title, "Race — Boston Marathon");
+});
+
+test("isGeneratedGenericWorkoutTitle treats lowercase AI dash titles as generic", () => {
+  assert.equal(
+    isGeneratedGenericWorkoutTitle("easy - 5 miles", "Easy", 5 * 1609.34),
+    true
+  );
+  assert.equal(
+    displayWorkoutListTitle({
+      title: "easy - 5 miles",
+      workoutType: "Easy",
+      estimatedDistanceInMeters: 5 * 1609.34,
+      planId: null,
+    }),
+    "Easy 5 miles"
+  );
+});
+
+test("polishStandaloneBuilderTitle upgrades AI labels", () => {
+  assert.equal(
+    polishStandaloneBuilderTitle(
+      "Easy",
+      [{ durationType: "DISTANCE", durationValue: 5 }],
+      "easy - 5 miles"
+    ),
+    "Easy 5 miles"
+  );
 });

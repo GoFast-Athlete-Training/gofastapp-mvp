@@ -9,6 +9,7 @@ import {
 import { loadRecentRunLoad } from "@/lib/training/recent-run-load";
 import type { WorkoutStep } from "@/lib/training/prescription";
 import { normalizeEasyLongSegments } from "@/lib/training/easy-long-segment-normalize";
+import { polishStandaloneBuilderTitle } from "@/lib/training/workout-display-title";
 
 export type CoachGenerateInput = {
   athleteId: string;
@@ -197,7 +198,8 @@ export async function coachGenerateStandaloneWorkout(
   const structureRules = easyLongSingleBlock
     ? `- For Easy or LongRun without warmup/cooldown in the request: return ONE distance segment (title "Easy Run" or "Long Run") OR multiple distance segments only when the user lists explicit mile splits — never label segments Warmup/Cooldown unless they asked.
 - Do NOT split easy or long runs into warmup, main work, and cooldown unless the user request mentions them.
-- Easy recovery / conversational: one segment at easy pace; no strides or speed work unless requested.`
+- Easy recovery / conversational: one segment at easy pace; no strides or speed work unless requested.
+- Never use segment titles Warmup, Cool-down, or Main Work for easy/long unless the user asked for warmup/cooldown — use Segment 1, Segment 2, or their wording.`
     : `- Order segments as run order: Warmup (optional), main work, Cooldown (optional).
 - Tempo, intervals, and races may use multiple segments.`;
 
@@ -219,14 +221,14 @@ Output ONLY a single JSON object (no markdown):
   "segments": [
     ${exampleSegment}
   ],
-  "suggestedTitle": "easy - 5 miles",
+  "suggestedTitle": "Easy 5 miles",
   "suggestedDescription": "one line summary"
 }
 
 Rules:
 ${structureRules}
 - PACE targets use paceLow and paceHigh as M:SS/mile strings.
-- suggestedTitle: short, no pace numbers in title.
+- suggestedTitle: short Runna-style label with capitalized type (e.g. "Easy 5 miles", "Tempo work 8 miles", "Long run 14 miles") — no lowercase "easy - N miles", no pace in title.
 - Match the user's request when provided; otherwise fit recent load and threshold.`;
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -269,6 +271,11 @@ ${structureRules}
     result.segments,
     input.workoutType,
     input.generatePrompt
+  );
+  result.suggestedTitle = polishStandaloneBuilderTitle(
+    input.workoutType,
+    result.segments,
+    result.suggestedTitle
   );
   return result;
 }

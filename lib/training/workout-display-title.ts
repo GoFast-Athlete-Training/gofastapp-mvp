@@ -153,6 +153,13 @@ export function isGeneratedGenericWorkoutTitle(
   const planned = formatCorePlannedWorkoutTitle(workoutType, estimatedDistanceInMeters);
   if (withoutDay === planned || raw === planned) return true;
 
+  if (
+    /^(easy|tempo|intervals|long\s*run|longrun|race)\s*[-–—]\s*\d/i.test(withoutDay) ||
+    /^(easy\s*run|long\s*run)\s*[-–—]\s*\d/i.test(withoutDay)
+  ) {
+    return true;
+  }
+
   const miles = formatMilesFromMeters(estimatedDistanceInMeters);
   if (miles) {
     const miNum = miles.replace(/\s*miles?$/, "").trim();
@@ -255,6 +262,12 @@ export function resolveWorkoutDisplayTitle(workout: {
   if (canonical) return canonical;
 
   if (genericStored && scheduleTitle) return scheduleTitle;
+  if (genericStored) {
+    return formatCorePlannedWorkoutTitle(
+      workout.workoutType,
+      workout.estimatedDistanceInMeters
+    );
+  }
   if (raw.length > 0) return raw;
   return formatCorePlannedWorkoutTitle(
     workout.workoutType,
@@ -344,6 +357,49 @@ export function formatPlanDisplayTitle(input: PlanDisplayTitleInput): string {
 }
 
 /** Prefer stored race title; fix legacy "— Week N" titles; keep other custom titles. */
+/** Sum DISTANCE segments (miles) → meters for title formatting. */
+export function estimatedDistanceMetersFromSteps(
+  segments: Array<{ durationType?: string; durationValue?: number }>
+): number | null {
+  let miles = 0;
+  let any = false;
+  for (const s of segments) {
+    if (String(s.durationType ?? "").toUpperCase() !== "DISTANCE") continue;
+    const v = Number(s.durationValue);
+    if (!Number.isFinite(v) || v <= 0) continue;
+    miles += v;
+    any = true;
+  }
+  if (!any) return null;
+  return miles * MI_PER_M;
+}
+
+/**
+ * Replace lowercase AI titles ("easy - 5 miles") with Runna-style labels ("Easy 5 miles").
+ * Keeps custom / catalogue titles unchanged.
+ */
+export function polishStandaloneBuilderTitle(
+  workoutType: string,
+  segments: Array<{ durationType?: string; durationValue?: number }>,
+  suggestedTitle: string
+): string {
+  const raw = suggestedTitle.trim();
+  const milesFromTitle = raw.match(/(\d+(?:\.\d+)?)\s*miles?\b/i);
+  const meters =
+    estimatedDistanceMetersFromSteps(segments) ??
+    (milesFromTitle ? Number(milesFromTitle[1]) * MI_PER_M : null);
+
+  if (
+    !raw ||
+    isGeneratedGenericWorkoutTitle(raw, workoutType, meters) ||
+    /^(easy|tempo|intervals|long\s*run|longrun)\s*[-–—]/i.test(raw) ||
+    /^(easy\s*run|long\s*run)\s*[-–—]/i.test(raw)
+  ) {
+    return formatCorePlannedWorkoutTitle(workoutType, meters);
+  }
+  return raw;
+}
+
 export function displayWorkoutListTitle(workout: {
   title: string;
   workoutType: string;

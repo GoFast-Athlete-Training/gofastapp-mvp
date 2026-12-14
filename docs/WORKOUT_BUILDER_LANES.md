@@ -16,7 +16,14 @@ Build-a-run (`/workouts/create`) opens on **Ask AI** by default; **All options**
 
 Server always runs `canonicalizeSegmentsForPersist` via `finalizeAiGenerateResponse`.
 
-Client always maps `segments` → warmup / `mainSegments[]` / cooldown with `apiSegmentsToSlots` (`lib/training/create-workout-slot-map.ts`). Ask AI and paste both use `normalizeAiSegmentsForAssembler` on the client before slots.
+Client maps `segments` → slots with `apiSegmentsToSlots` (`lib/training/create-workout-slot-map.ts`):
+
+- **Easy / LongRun** (standalone build): `normalizeEasyLongSegments` then **`layout: flatEasyLong`** — named **pace blocks** in `mainSegments[]` only; warmup/cooldown slots stay null unless the paste/AI text explicitly mentions bookends (`sourceWantsBookends`).
+- **Tempo / Intervals / Race** (non–race-day): default **interval shell** (warmup + main + cooldown + repeat cards).
+
+Race-day apply clears bookends and uses named blocks in `mainSegments` (unchanged). Catalogue **LongRun** presets may still materialize prescription warmup/cooldown — that path does not use the flat builder shell.
+
+Ask AI and paste use `normalizeAiSegmentsForAssembler` on the client where applicable; Easy/Long also normalize on the server in `ai-generate` before `finalizeAiGenerateResponse`.
 
 ## Lanes
 

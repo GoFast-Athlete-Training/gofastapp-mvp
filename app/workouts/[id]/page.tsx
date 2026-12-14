@@ -1330,8 +1330,9 @@ export default function WorkoutDetailPage() {
 
   const quickOverridesDirty = Object.keys(segmentOverrides).length > 0;
   const conversationalPaceDirty = Object.values(conversationalPaceBySegmentId).some(Boolean);
+  const workoutDisplayTitle = workout != null ? workoutListTitle(workout) : "";
   const titleDirty =
-    workout != null && editTitleDraft.trim() !== (workout.title ?? "").trim();
+    workout != null && editTitleDraft.trim() !== workoutDisplayTitle.trim();
   const quickEditDirty =
     quickOrderDirty || quickOverridesDirty || conversationalPaceDirty || titleDirty;
 
@@ -1351,10 +1352,9 @@ export default function WorkoutDetailPage() {
   }, [profileFiveKPaceDisplay]);
 
   useEffect(() => {
-    if (workout?.title != null) {
-      setEditTitleDraft(workout.title);
-    }
-  }, [workout?.id, workout?.title]);
+    if (workout == null) return;
+    setEditTitleDraft(workoutListTitle(workout));
+  }, [workout?.id, workout?.title, workout?.workoutType, workout?.estimatedDistanceInMeters]);
 
   const firstPaceOffsetBlockId = useMemo(() => {
     for (const group of segmentDisplayGroups) {
@@ -1642,7 +1642,7 @@ export default function WorkoutDetailPage() {
       const w = response.data?.workout;
       if (w) {
         setWorkout(w);
-        setEditTitleDraft(w.title);
+        setEditTitleDraft(workoutListTitle(w));
       }
       setGarminToast("Workout steps saved.");
     } catch (err: unknown) {
@@ -2174,7 +2174,9 @@ export default function WorkoutDetailPage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">
                 Your planned run
               </p>
-              <h2 className="text-xl font-bold text-gray-900 mt-1">{workout.title}</h2>
+              <h2 className="text-xl font-bold text-gray-900 mt-1">
+                {workout ? workoutListTitle(workout) : ""}
+              </h2>
               {weekAndDateLine ? (
                 <p className="text-sm font-medium text-gray-800 mt-1">{weekAndDateLine}</p>
               ) : null}
@@ -2373,9 +2375,18 @@ export default function WorkoutDetailPage() {
                 type="text"
                 value={editTitleDraft}
                 onChange={(e) => setEditTitleDraft(e.target.value)}
-                className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2 break-words w-full rounded-lg border border-transparent px-1 py-0.5 -mx-1 hover:border-gray-200 focus:border-orange-300 focus:ring-2 focus:ring-orange-200 focus:outline-none bg-transparent"
+                placeholder="Easy 5 miles"
+                className={`text-2xl sm:text-3xl font-bold text-gray-900 mb-1 break-words w-full rounded-lg border px-2 py-1 -mx-1 focus:border-orange-300 focus:ring-2 focus:ring-orange-200 focus:outline-none bg-white ${
+                  workout.planId == null ? "border-gray-200" : "border-transparent hover:border-gray-200"
+                }`}
                 aria-label="Workout title"
               />
+              {!isLogged && workout.planId == null ? (
+                <p className="text-xs text-gray-500 mb-2">
+                  Tap the title to rename. Use Save changes under your workout blocks when you edit
+                  the title or segments.
+                </p>
+              ) : null}
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 {isLogged ? (
                   <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-50 text-emerald-900 rounded-full text-sm font-medium border border-emerald-200">
@@ -3550,7 +3561,7 @@ export default function WorkoutDetailPage() {
                       setQuickOrderIds([]);
                       setSegmentOverrides({});
                       setConversationalPaceBySegmentId({});
-                      setEditTitleDraft(workout?.title ?? "");
+                      setEditTitleDraft(workout != null ? workoutListTitle(workout) : "");
                       setQuickEditError(null);
                     }}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"

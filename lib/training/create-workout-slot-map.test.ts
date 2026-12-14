@@ -105,3 +105,72 @@ test("materializeMainSlotRows matches collapse/Garmin canon for fartlek block", 
   assert.equal(repeat.repeatValue, 8);
   assert.equal(repeat.steps?.length, 2);
 });
+
+test("apiSegmentsToSlots flatEasyLong keeps AI warmup/cooldown as main pace blocks", () => {
+  const slots = apiSegmentsToSlots(
+    [
+      {
+        stepOrder: 1,
+        title: "Warmup",
+        durationType: "DISTANCE",
+        durationValue: 1,
+      },
+      {
+        stepOrder: 2,
+        title: "Mile 1 ease-in",
+        durationType: "DISTANCE",
+        durationValue: 1,
+        targets: [{ type: "PACE", valueLow: 510, valueHigh: 520 }],
+      },
+      {
+        stepOrder: 3,
+        title: "Middle miles",
+        durationType: "DISTANCE",
+        durationValue: 3,
+        targets: [{ type: "PACE", valueLow: 490, valueHigh: 500 }],
+      },
+      {
+        stepOrder: 4,
+        title: "Cooldown",
+        durationType: "DISTANCE",
+        durationValue: 1,
+      },
+    ],
+    { layout: "flatEasyLong", sourceText: "5 mile easy recovery" }
+  );
+  assert.equal(slots.warmup, null);
+  assert.equal(slots.cooldown, null);
+  assert.equal(slots.mainSegments.length, 4);
+  assert.equal(slots.mainSegments[0]?.segmentTitle, "Warmup");
+  assert.equal(slots.mainSegments[1]?.segmentTitle, "Mile 1 ease-in");
+  assert.equal(slots.mainSegments[3]?.segmentTitle, "Cooldown");
+});
+
+test("apiSegmentsToSlots flatEasyLong uses interval shell when source asks for bookends", () => {
+  const slots = apiSegmentsToSlots(
+    [
+      {
+        stepOrder: 1,
+        title: "Warmup",
+        durationType: "DISTANCE",
+        durationValue: 2,
+      },
+      {
+        stepOrder: 2,
+        title: "Easy",
+        durationType: "DISTANCE",
+        durationValue: 6,
+      },
+      {
+        stepOrder: 3,
+        title: "Cooldown",
+        durationType: "DISTANCE",
+        durationValue: 2,
+      },
+    ],
+    { layout: "flatEasyLong", sourceText: "2 mile warmup then 6 easy then 2 mile cooldown" }
+  );
+  assert.ok(slots.warmup);
+  assert.ok(slots.cooldown);
+  assert.equal(slots.mainSegments.length, 1);
+});

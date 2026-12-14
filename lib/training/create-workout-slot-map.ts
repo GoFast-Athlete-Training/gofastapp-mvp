@@ -12,6 +12,15 @@ import {
   type SegmentDisplayGroup,
   type SegmentLike,
 } from "@/lib/training/segment-summary";
+import { sourceWantsBookends } from "@/lib/training/easy-long-segment-normalize";
+
+export type ApiSegmentsToSlotsLayout = "intervalShell" | "flatEasyLong";
+
+export type ApiSegmentsToSlotsOptions = {
+  layout?: ApiSegmentsToSlotsLayout;
+  /** Coach paste / AI prompt — when set, flatEasyLong respects explicit warmup/cooldown asks. */
+  sourceText?: string;
+};
 
 export type IntervalBlockSlot = {
   repeatCount: number;
@@ -173,8 +182,24 @@ export function slotHasPositiveDuration(slot: SlotData | null | undefined): bool
   return (slot.durationValue ?? 0) > 0;
 }
 
+function apiSegmentsToFlatWorkSlots(
+  segmentLikes: Array<
+    SegmentLike & { title?: string; targets?: ApiSegmentLike["targets"] }
+  >
+): { warmup: SlotData | null; mainSegments: SlotData[]; cooldown: SlotData | null } {
+  const groups = groupSegmentsInDisplayOrder(segmentLikes);
+  const mainSegments: SlotData[] = [];
+  for (const g of groups) {
+    mainSegments.push(displayGroupToMainSlot(g));
+  }
+  return { warmup: null, mainSegments, cooldown: null };
+}
+
 /** Group-first mapping (no collapse) — one interval block card for timed ON/OFF fartleks. */
-export function apiSegmentsToSlots(segments: ApiSegmentLike[]): {
+export function apiSegmentsToSlots(
+  segments: ApiSegmentLike[],
+  options?: ApiSegmentsToSlotsOptions
+): {
   warmup: SlotData | null;
   mainSegments: SlotData[];
   cooldown: SlotData | null;
@@ -190,6 +215,11 @@ export function apiSegmentsToSlots(segments: ApiSegmentLike[]): {
     recoveryDurationType: s.recoveryDurationType ?? null,
     recoveryDurationValue: s.recoveryDurationValue ?? null,
   }));
+
+  const layout = options?.layout ?? "intervalShell";
+  if (layout === "flatEasyLong" && !sourceWantsBookends(options?.sourceText)) {
+    return apiSegmentsToFlatWorkSlots(segmentLikes);
+  }
 
   const groups = groupSegmentsInDisplayOrder(segmentLikes);
 

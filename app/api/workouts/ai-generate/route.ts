@@ -23,6 +23,7 @@ import {
   normalizePairedRepeatCounts,
 } from "@/lib/training/segment-canonicalize";
 import { repairRepeatsFromSourceText } from "@/lib/training/repeat-aware-paste-repair";
+import { polishStandaloneBuilderTitle } from "@/lib/training/workout-display-title";
 
 export const dynamic = "force-dynamic";
 
@@ -47,10 +48,18 @@ export interface AiGenerateResponse {
   suggestedDescription: string;
 }
 
-function finalizeAiGenerateResponse(res: AiGenerateResponse): AiGenerateResponse {
+function finalizeAiGenerateResponse(
+  res: AiGenerateResponse,
+  workoutType?: string
+): AiGenerateResponse {
+  const segments = canonicalizeSegmentsForPersist(res.segments);
+  const suggestedTitle = workoutType?.trim()
+    ? polishStandaloneBuilderTitle(workoutType, segments, res.suggestedTitle)
+    : res.suggestedTitle;
   return {
     ...res,
-    segments: canonicalizeSegmentsForPersist(res.segments),
+    segments,
+    suggestedTitle,
   };
 }
 
@@ -312,7 +321,11 @@ async function parseSourceTextWithOpenAI(
 
   const systemPrompt = `You are a running coach. The user pasted a workout description (e.g. from Runna, a coach, or Strava) like "15 miles today - 2 mile warmup, 10 at marathon pace, 3 cooldown". Your job is to parse it into our structured workout format.
 
-The user has indicated workout type: ${workoutType}. Prefer segment titles that match this type (e.g. Warmup, Rest, Interval, Cooldown) and bias suggestedTitle toward ${workoutType} when appropriate.
+The user has indicated workout type: ${workoutType}. ${
+    workoutType === "Easy" || workoutType === "LongRun"
+      ? `For Easy/LongRun: use flat pace blocks (Segment 1, Segment 2, athlete wording). Do NOT use Warmup, Cool-down, or Main Work unless the paste explicitly asks for warmup/cooldown.`
+      : `Prefer segment titles that match this type (e.g. Warmup, Rest, Interval, Cooldown) and bias suggestedTitle toward ${workoutType} when appropriate.`
+  }
 
 Heart rate zones (use for HEART_RATE targets when user says "zone N" or "zN" or "easy/zone 2" etc.): Zone 1: 100-115 bpm, Zone 2: 115-130 bpm, Zone 3: 130-145 bpm, Zone 4: 145-160 bpm, Zone 5: 160-175 bpm. If the description mentions a zone (e.g. "zone 2", "keep it in z2") add a target: { "type": "HEART_RATE", "valueLow": <min>, "valueHigh": <max> } in bpm. You can have both PACE and HEART_RATE in the same segment targets array.
 
@@ -321,7 +334,7 @@ Output ONLY a single JSON object (no markdown, no code block). For PACE targets 
   "segments": [
     { "stepOrder": 1, "title": "Main", "durationType": "DISTANCE", "durationValue": 6, "targets": [ { "type": "PACE", "paceLow": "8:15", "paceHigh": "8:45" } ] }
   ],
-  "suggestedTitle": "easy run - 6 miles",
+  "suggestedTitle": "Easy 6 miles",
   "suggestedDescription": "6 miles easy at 8:15-8:45 pace"
 }
 
@@ -347,7 +360,7 @@ Rules:
 - Block style "N x (400m @ pace + 100m recovery)": prefer ONE work segment with repeatCount N, per-rep duration in miles, and recoveryDurationType/recoveryDurationValue for jog between reps — not a separate 12-mile main segment plus loose Recovery row unless recovery has its own pace prescription.
 - Ignore footer lines like "Total distance: 5.1–6.35 miles" for sizing work segments; they are metadata only.
 - PACE targets: "paceLow" and "paceHigh" as M:SS/mile strings (e.g. "8:15", "8:45"). HEART_RATE: valueLow/valueHigh in bpm when user mentions zone 1-5.
-- suggestedTitle: short, literal, based on user wording (e.g. "easy run - 6 miles", "tempo - 8 miles"). NEVER include pace, times, or heart rate in the title. suggestedDescription: one line summary; pace/details may go here.
+- suggestedTitle: Runna-style capitalized label (e.g. "Easy 6 miles", "Tempo work 8 miles") — not lowercase "easy - N miles". NEVER include pace, times, or heart rate in the title. suggestedDescription: one line summary; pace/details may go here.
 
 Example track intervals with warm-up/cool-down:
 {
@@ -442,15 +455,19 @@ export async function POST(request: NextRequest) {
         generatePrompt: generatePrompt?.trim() ?? "",
         asOfDateKey,
       });
-      return NextResponse.json(finalizeAiGenerateResponse(result));
+      return NextResponse.json(finalizeAiGenerateResponse(result, workoutType));
     }
 
     if (hasSourceText) {
       const deterministic = tryParsePastedWorkoutText(sourceText, workoutType);
       if (deterministic) {
-        const result = finalizeAiGenerateResponse(
-          parsedPasteToAiGenerateResponse(deterministic, athlete.fiveKPace)
+        const parsed = parsedPasteToAiGenerateResponse(deterministic, athlete.fiveKPace);
+        parsed.segments = normalizeEasyLongSegments(
+          parsed.segments,
+          workoutType,
+          sourceText
         );
+        const result = finalizeAiGenerateResponse(parsed, workoutType);
         return NextResponse.json(result);
       }
       const aiParsed = await parseSourceTextWithOpenAI(sourceText, workoutType);
@@ -463,7 +480,7 @@ export async function POST(request: NextRequest) {
         workoutType,
         sourceText
       );
-      const result = finalizeAiGenerateResponse(aiParsed);
+      const result = finalizeAiGenerateResponse(aiParsed, workoutType);
       return NextResponse.json(result);
     }
 
@@ -503,7 +520,7 @@ export async function POST(request: NextRequest) {
       };
     }
 
-    return NextResponse.json(finalizeAiGenerateResponse(result));
+    return NextResponse.json(finalizeAiGenerateResponse(result, workoutType));
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "AI generate failed";
     console.error("Error in ai-generate:", error);
