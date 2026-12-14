@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma, ProfileDiscoverability } from '@prisma/client';
 
 const TRIM_NULL = (v: unknown): string | null | undefined => {
   if (v === undefined) return undefined;
@@ -35,7 +35,6 @@ export function buildOwnerProfilePatch(body: Record<string, unknown>): Prisma.At
     'aboutMe',
     'whyIRun',
     'coverPhotoUrl',
-    'publicSlug',
     'dailyTrainingShoes',
     'speedTrainingShoes',
     'racingShoes',
@@ -112,6 +111,12 @@ export function buildOwnerProfilePatch(body: Record<string, unknown>): Prisma.At
 
   if (body.isGoFastWithMe !== undefined) {
     data.isGoFastWithMe = BOOL(body.isGoFastWithMe);
+  }
+  if (body.profileDiscoverability !== undefined) {
+    const v = String(body.profileDiscoverability).trim().toUpperCase();
+    if (v === 'PUBLIC' || v === 'PRIVATE') {
+      data.profileDiscoverability = v as ProfileDiscoverability;
+    }
   }
   if (body.openToPartnerships !== undefined) {
     data.openToPartnerships = body.openToPartnerships === null ? null : BOOL(body.openToPartnerships);

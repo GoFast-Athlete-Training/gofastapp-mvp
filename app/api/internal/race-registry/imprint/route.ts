@@ -17,7 +17,7 @@ const imprintSelect = {
   distanceLabel: true,
 } as const;
 
-/** Machine lane: snapshot fields for demo athlete race imprint. */
+/** Machine lane: race_registry snapshot for staff recruitment race imprint. */
 export async function GET(request: NextRequest) {
   const authError = verifyInternalApiKey(request);
   if (authError) return authError;

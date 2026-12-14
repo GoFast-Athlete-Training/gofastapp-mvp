@@ -3,7 +3,7 @@
 export const athletePublicSlimSelect = {
   id: true,
   gofastHandle: true,
-  publicSlug: true,
+  profileDiscoverability: true,
   firstName: true,
   lastName: true,
   photoURL: true,

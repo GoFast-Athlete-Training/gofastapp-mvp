@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import type { DiscoverRunnerCard } from '@/lib/find-runners-types';
 import { goalAthleteRaceSelect } from '@/lib/goal-race-display';
 import { addCalendarDays, dateKeyFromDate } from '@/lib/calendar-date';
+import { athleteDirectoryDiscoverableWhere } from '@/lib/athlete-discoverability';
 
 type GoalRaceSnapshot = {
   raceRegistryId: string;
@@ -99,10 +100,7 @@ export async function GET(request: Request) {
     const city = searchParams.get('city')?.trim() || '';
     const q = searchParams.get('q')?.trim().replace(/^@/, '') || '';
 
-    const baseWhere = {
-      gofastHandle: { not: null },
-      NOT: { gofastHandle: '' },
-    };
+    const baseWhere = athleteDirectoryDiscoverableWhere;
 
     const andParts: object[] = [];
     if (q) {

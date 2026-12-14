@@ -2,12 +2,13 @@
 
 All scalar attributes live on **`Athlete`**. Public surfaces use **projections** — not every column appears on every UI.
 
-## Gate + slug
+## Gate + URL
 
 | Field | Notes |
 |-------|--------|
-| `isGoFastWithMe` | Full public hydrate + follow on runner landing |
-| `publicSlug` | Vanity URL segment when ≠ handle |
+| `gofastHandle` | Public URL segment `/{handle}` — only canon slug for GWM |
+| `isGoFastWithMe` | `false` → slim profile; `true` → full GWM hydrate (never 404 for opted-out alone) |
+| `profileDiscoverability` | `PRIVATE` (default) or `PUBLIC` — **Find Athletes** only; direct links and run click-through unchanged |
 
 ---
 

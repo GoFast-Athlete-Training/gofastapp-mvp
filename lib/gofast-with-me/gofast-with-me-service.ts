@@ -203,7 +203,7 @@ export async function getGoFastWithMeBySlug(slug: string) {
   return { ...row, athlete };
 }
 
-/** Resolve athlete from public URL segment: handle → publicSlug → legacy creator_landing slug. */
+/** Resolve athlete from public URL segment: gofastHandle → legacy creator_landing slug. */
 export async function resolveAthleteByPublicSlug(rawSegment: string) {
   const segment = normalizeGoFastWithMeSlug(rawSegment);
   if (!segment) return null;
@@ -212,11 +212,6 @@ export async function resolveAthleteByPublicSlug(rawSegment: string) {
     where: { gofastHandle: { equals: segment, mode: 'insensitive' } },
   });
   if (byHandle) return byHandle;
-
-  const byPublicSlug = await prisma.athlete.findFirst({
-    where: { publicSlug: { equals: segment, mode: 'insensitive' } },
-  });
-  if (byPublicSlug) return byPublicSlug;
 
   const landing = await prisma.creator_landing.findUnique({
     where: { gofastSlugSnapshot: segment },

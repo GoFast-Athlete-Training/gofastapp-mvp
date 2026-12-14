@@ -142,15 +142,6 @@ export async function PUT(
             message: `Handle "@${v}" is already taken`,
           }, { status: 400 });
         }
-        const { isDemoHandleReserved } = await import('@/lib/demo-handle-reservation');
-        if (await isDemoHandleReserved(v)) {
-          return NextResponse.json({
-            success: false,
-            error: 'Handle reserved',
-            field: 'gofastHandle',
-            message: `Handle "@${v}" is reserved for a demo profile`,
-          }, { status: 400 });
-        }
       }
       data.gofastHandle = v;
     }

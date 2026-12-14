@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
+import { athleteDirectoryDiscoverableWhere } from '@/lib/athlete-discoverability';
 import { prisma } from '@/lib/prisma';
 
 /**
@@ -11,8 +12,7 @@ export async function GET() {
   try {
     const rows = await prisma.athlete.findMany({
       where: {
-        gofastHandle: { not: null },
-        NOT: { gofastHandle: '' },
+        ...athleteDirectoryDiscoverableWhere,
         state: { not: null },
       },
       select: {

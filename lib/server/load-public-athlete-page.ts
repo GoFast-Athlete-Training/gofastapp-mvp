@@ -82,7 +82,6 @@ function spineGofastWithMeProjection(
     myBestRunPhotoURL: string | null;
     athleticAccomplishments: string | null;
     gofastHandle: string | null;
-    publicSlug: string | null;
   },
   segment: string
 ) {

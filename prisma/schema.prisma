@@ -42,6 +42,12 @@ enum PublicTrainingPlanVisibility {
   ARCHIVED
 }
 
+/// Find Athletes directory visibility — does not gate direct link or run click-through.
+enum ProfileDiscoverability {
+  PRIVATE
+  PUBLIC
+}
+
 /// Plan-scoped custom workouts — not catalogue items.
 enum PlanCustomWorkoutVisibility {
   PRIVATE
@@ -135,6 +141,8 @@ model Athlete {
   instagramLastSyncedAt   DateTime?
   /// Opt-in: full GoFast With Me public page + followers at runner slug.
   isGoFastWithMe          Boolean                  @default(false)
+  /// Find Athletes / location filters — PRIVATE default; click-through profiles unchanged.
+  profileDiscoverability  ProfileDiscoverability   @default(PRIVATE)
   /// Athlete-authored coaching page (programs/offerings on athlete_coach_* tables).
   isCoach                 Boolean                  @default(false)
   garmin_user_id          String?                  @unique
