@@ -115,7 +115,27 @@ function collapseWhenSafe(steps: WorkoutStep[]): WorkoutStep[] {
   const likes = steps.map((s, i) => asSegmentLike(s, i));
   const groups = groupSegmentsInDisplayOrder(likes);
   if (groups.some((g) => isMultiStepRepeatGroup(g))) {
-    return steps.map((s, i) => ({ ...s, stepOrder: i + 1 }));
+    const collapsed = collapseFlatSegmentsForEditor(
+      likes.map((s, i) => ({
+        ...s,
+        id: `canon-${i}`,
+      }))
+    );
+    return collapsed.map((row, i) =>
+      toWorkoutStep(
+        {
+          stepOrder: i + 1,
+          title: row.title ?? "Segment",
+          durationType: row.durationType === "TIME" ? "TIME" : "DISTANCE",
+          durationValue: row.durationValue,
+          targets: row.targets as WorkoutStep["targets"],
+          repeatCount: row.repeatCount ?? undefined,
+          recoveryDurationType: row.recoveryDurationType ?? null,
+          recoveryDurationValue: row.recoveryDurationValue ?? null,
+        },
+        i + 1
+      )
+    );
   }
 
   const collapsed = collapseFlatSegmentsForEditor(
@@ -142,11 +162,21 @@ function collapseWhenSafe(steps: WorkoutStep[]): WorkoutStep[] {
   );
 }
 
+export type CanonicalizeSegmentsOptions = {
+  /** CSV import: persist rows exactly as sent (step order + fields only). */
+  verbatim?: boolean;
+};
+
 /** Canonical rows for persist (idempotent on valid collapsed distance repeats). */
 export function canonicalizeSegmentsForPersist(
-  steps: SegmentCanonicalizeInput[]
+  steps: SegmentCanonicalizeInput[],
+  options?: CanonicalizeSegmentsOptions
 ): WorkoutStep[] {
   if (!steps.length) return [];
+  if (options?.verbatim) {
+    const sorted = sortedSteps(steps);
+    return sorted.map((s, i) => toWorkoutStep(s, i + 1));
+  }
   const expanded = normalizePairedRepeatCounts(steps);
   return collapseWhenSafe(expanded);
 }
@@ -236,12 +266,8 @@ export function canonicalizeSegmentsForGarminPush(
 }
 
 /** Flat multi-step cycles → collapsed rows before expandSegmentsForGarminPush. */
+/** Multi-step flat cycles stay flat through expandSegmentsForGarminPush (do not collapse to repeatCount on leg 1). */
 export function collapseMultiStepFlatForGarmin<T extends SegmentLike>(segments: T[]): T[] {
-  if (!segments.length) return segments;
-  const groups = groupSegmentsInDisplayOrder(segments);
-  if (groups.some((g) => isMultiStepRepeatGroup(g))) {
-    return collapseFlatSegmentsForEditor(segments);
-  }
   return segments;
 }
 

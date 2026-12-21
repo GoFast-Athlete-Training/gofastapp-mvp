@@ -34,6 +34,38 @@ test("normalizePairedRepeatCounts expands 2min+1min dual repeat to flat alternat
   assert.equal(out[1]?.repeatCount, undefined);
 });
 
+test("canonicalizeSegmentsForPersist keeps flat Easy+Steady multi-step cycles", () => {
+  const flat = [
+    {
+      stepOrder: 1,
+      title: "Easy Run",
+      durationType: "DISTANCE" as const,
+      durationValue: 2,
+    },
+    {
+      stepOrder: 2,
+      title: "Steady Run",
+      durationType: "DISTANCE" as const,
+      durationValue: 2,
+    },
+    {
+      stepOrder: 3,
+      title: "Easy Run",
+      durationType: "DISTANCE" as const,
+      durationValue: 2,
+    },
+    {
+      stepOrder: 4,
+      title: "Steady Run",
+      durationType: "DISTANCE" as const,
+      durationValue: 2,
+    },
+  ];
+  const canon = canonicalizeSegmentsForPersist(flat);
+  assert.equal(canon.length, 4);
+  assert.ok(canon.every((s) => (s.repeatCount ?? 1) <= 1));
+});
+
 test("canonicalizeSegmentsForPersist is idempotent on valid collapsed distance repeat", () => {
   const collapsed = [
     {

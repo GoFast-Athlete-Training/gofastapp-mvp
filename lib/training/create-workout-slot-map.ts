@@ -14,7 +14,7 @@ import {
 } from "@/lib/training/segment-summary";
 import { sourceWantsBookends } from "@/lib/training/easy-long-segment-normalize";
 
-export type ApiSegmentsToSlotsLayout = "intervalShell" | "flatEasyLong";
+export type ApiSegmentsToSlotsLayout = "intervalShell" | "flatEasyLong" | "verbatim";
 
 export type ApiSegmentsToSlotsOptions = {
   layout?: ApiSegmentsToSlotsLayout;
@@ -131,9 +131,6 @@ function isBookendTitle(title: string): boolean {
 function isPacedOnOffRepeatGroup<T extends SegmentLike>(
   group: SegmentDisplayGroup<T>
 ): boolean {
-  if (isMultiStepRepeatGroup(group) && group.cycleSteps && group.cycleSteps.length >= 2) {
-    return true;
-  }
   const reps = effectiveRepeatCount(group);
   if (reps <= 1) return false;
   const rec = group.recovery;
@@ -195,6 +192,37 @@ function apiSegmentsToFlatWorkSlots(
   return { warmup: null, mainSegments, cooldown: null };
 }
 
+/** CSV contract: one builder card per row — no repeat collapsing or interval-block grouping. */
+function apiSegmentsToVerbatimSlots(
+  segmentLikes: Array<
+    SegmentLike & { title?: string; targets?: ApiSegmentLike["targets"] }
+  >
+): { warmup: SlotData | null; mainSegments: SlotData[]; cooldown: SlotData | null } {
+  const sorted = [...segmentLikes].sort(
+    (a, b) => (a.stepOrder ?? 0) - (b.stepOrder ?? 0)
+  );
+  let warmup: SlotData | null = null;
+  let cooldown: SlotData | null = null;
+  const mainSegments: SlotData[] = [];
+  for (const seg of sorted) {
+    const slot = segmentLikeToSlot(seg);
+    const title = (seg.title ?? "").trim();
+    const titleLower = title.toLowerCase();
+    if (isBookendTitle(title)) {
+      if (/warm/.test(titleLower)) {
+        warmup = { ...slot, segmentTitle: slot.segmentTitle ?? "Warmup" };
+      } else if (/cool/.test(titleLower)) {
+        cooldown = { ...slot, segmentTitle: slot.segmentTitle ?? "Cooldown" };
+      } else {
+        mainSegments.push(slot);
+      }
+    } else {
+      mainSegments.push(slot);
+    }
+  }
+  return { warmup, mainSegments, cooldown };
+}
+
 /** Group-first mapping (no collapse) — one interval block card for timed ON/OFF fartleks. */
 export function apiSegmentsToSlots(
   segments: ApiSegmentLike[],
@@ -217,6 +245,9 @@ export function apiSegmentsToSlots(
   }));
 
   const layout = options?.layout ?? "intervalShell";
+  if (layout === "verbatim") {
+    return apiSegmentsToVerbatimSlots(segmentLikes);
+  }
   if (layout === "flatEasyLong" && !sourceWantsBookends(options?.sourceText)) {
     return apiSegmentsToFlatWorkSlots(segmentLikes);
   }

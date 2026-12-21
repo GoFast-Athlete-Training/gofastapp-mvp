@@ -231,3 +231,49 @@ test("humanPlanStepSideTag hides redundant recovery chip", () => {
   assert.equal(humanPlanStepSideTag("Warm-up"), null);
   assert.equal(humanPlanStepSideTag("Work"), "Run");
 });
+
+test("regroups legacy collapsed multi-step repeat (Easy 6x + Steady)", () => {
+  const segments = [
+    seg(1, "Easy Run", 2, { repeatCount: 6, targets: paceA }),
+    seg(2, "Steady Run", 2, { targets: paceB }),
+  ];
+  const groups = groupSegmentsInDisplayOrder(segments);
+  assert.equal(groups.length, 1);
+  assert.equal(isMultiStepRepeatGroup(groups[0]!), true);
+  assert.equal(effectiveRepeatCount(groups[0]!), 6);
+  assert.equal(groups[0]!.cycleSteps?.length, 2);
+});
+
+test("collapseFlatSegmentsForEditor keeps multi-step distance cycles flat", () => {
+  const flat = [
+    seg(1, "Easy Run", 2, { targets: paceA }),
+    seg(2, "Steady Run", 2, { targets: paceB }),
+    seg(3, "Easy Run", 2, { targets: paceA }),
+    seg(4, "Steady Run", 2, { targets: paceB }),
+    seg(5, "Easy Run", 2, { targets: paceA }),
+    seg(6, "Steady Run", 2, { targets: paceB }),
+  ];
+  const collapsed = collapseFlatSegmentsForEditor(flat);
+  assert.equal(collapsed.length, 6);
+  for (const row of collapsed) {
+    assert.ok(row.repeatCount == null || row.repeatCount <= 1);
+  }
+  const groups = groupSegmentsInDisplayOrder(collapsed);
+  assert.equal(groups.length, 1);
+  assert.equal(isMultiStepRepeatGroup(groups[0]!), true);
+  assert.equal(effectiveRepeatCount(groups[0]!), 3);
+});
+
+test("expandSegmentsForGarminPush collapses multi-step for Garmin nested repeat", () => {
+  const flat = [
+    seg(1, "Easy Run", 2, { targets: paceA }),
+    seg(2, "Steady Run", 2, { targets: paceB }),
+    seg(3, "Easy Run", 2, { targets: paceA }),
+    seg(4, "Steady Run", 2, { targets: paceB }),
+  ];
+  const garmin = expandSegmentsForGarminPush(flat);
+  assert.equal(garmin.length, 2);
+  assert.equal(garmin[0]!.title, "Easy Run");
+  assert.equal(garmin[0]!.repeatCount, 2);
+  assert.equal(garmin[1]!.title, "Steady Run");
+});

@@ -354,7 +354,9 @@ function CreateWorkoutPageInner() {
   } | null>(null);
   const [applyingPaces, setApplyingPaces] = useState(false);
   const [athleteFiveKPace, setAthleteFiveKPace] = useState<string | null>(null);
-  const [createEntryPath, setCreateEntryPath] = useState<CreateEntryPath>("ai");
+  const [createEntryPath, setCreateEntryPath] = useState<CreateEntryPath>(null);
+  /** When true, save POST persists segment rows exactly as in the builder (CSV contract). */
+  const [segmentImportVerbatim, setSegmentImportVerbatim] = useState(false);
   const [aiGeneratePrompt, setAiGeneratePrompt] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
   const [presetTypeFilter, setPresetTypeFilter] = useState<string>("");
@@ -682,14 +684,24 @@ function CreateWorkoutPageInner() {
     setCreateEntryPath(null);
     setPendingShape(null);
     setPendingShapeMeta(null);
+    setSegmentImportVerbatim(false);
   };
 
   const handleCsvSegments = (steps: WorkoutStep[]) => {
+    setSegmentImportVerbatim(true);
     applyDerivedSegmentsToCreateForm({
       segments: steps as ApiSegment[],
       suggestedTitle: "",
       suggestedDescription: "",
       keepExistingCopy: true,
+      csvVerbatim: true,
+    });
+    setName((prev) => {
+      if (prev.trim()) return prev;
+      const firstMain = steps.find(
+        (s) => !/warm/i.test(s.title ?? "") && !/cool/i.test(s.title ?? "")
+      );
+      return firstMain?.title?.trim() || "Workout";
     });
     setCreateEntryPath(null);
   };
@@ -809,9 +821,11 @@ function CreateWorkoutPageInner() {
     keepExistingCopy?: boolean;
     deriveSourceText?: string;
     preserveWorkoutType?: boolean;
+    csvVerbatim?: boolean;
   }) => {
     const deriveSource = params.deriveSourceText ?? "";
-    const useFlatEasyLong = !raceDayMode && isEasyOrLongWorkoutType;
+    const useFlatEasyLong =
+      !params.csvVerbatim && !raceDayMode && isEasyOrLongWorkoutType;
     let segmentsForSlots = params.segments;
     if (useFlatEasyLong) {
       segmentsForSlots = normalizeEasyLongSegments(
@@ -821,7 +835,11 @@ function CreateWorkoutPageInner() {
       ) as ApiSegment[];
     }
     const slots = apiSegmentsToSlots(segmentsForSlots, {
-      layout: useFlatEasyLong ? "flatEasyLong" : "intervalShell",
+      layout: params.csvVerbatim
+        ? "verbatim"
+        : useFlatEasyLong
+          ? "flatEasyLong"
+          : "intervalShell",
       sourceText: deriveSource,
     });
     setWarmup(slots.warmup);
@@ -1092,33 +1110,6 @@ function CreateWorkoutPageInner() {
     }
   };
 
-  const handleManualCreate = async () => {
-    if (!name.trim()) {
-      alert("Enter a title for your run.");
-      return;
-    }
-    setSaving(true);
-    try {
-      await createWorkoutFromDerivedSegments({
-        segments: [
-          {
-            stepOrder: 1,
-            title: "Main",
-            durationType: "DISTANCE",
-            durationValue: 3,
-          },
-        ],
-        suggestedTitle: name.trim(),
-        suggestedDescription: description.trim(),
-        workoutTypeOverride: workoutType || "Easy",
-      });
-    } catch {
-      alert("Failed to create workout");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const parseGoFastGenerateResponse = (
     data: unknown
   ): { segments: ApiSegment[]; suggestedTitle: string; suggestedDescription: string } | null => {
@@ -1295,6 +1286,10 @@ function CreateWorkoutPageInner() {
         mainOrdinal++;
         const defaultMainTitle =
           mainsWithDuration.length === 1 ? "Work" : `Segment ${mainOrdinal}`;
+        if (segmentImportVerbatim || !slot.intervalBlock) {
+          pushSlotSegment(slot, slot.segmentTitle?.trim() || defaultMainTitle);
+          continue;
+        }
         const rows = materializeMainSlotRows(slot, defaultMainTitle);
         for (const row of rows) {
           const rowSlot: SlotData = {
@@ -1378,10 +1373,11 @@ function CreateWorkoutPageInner() {
       }
 
       const workoutData = {
-        title: name,
+        title: name.trim() || "Workout",
         description,
         workoutType: wt,
         segments,
+        ...(segmentImportVerbatim ? { segmentImport: "csv" as const } : {}),
         ...(scheduledDate.trim() ? { date: scheduledDate.trim() } : {}),
         ...(selectedCatalogueId ? { catalogueWorkoutId: selectedCatalogueId } : {}),
       };
@@ -1484,31 +1480,6 @@ function CreateWorkoutPageInner() {
             />
           ) : null}
 
-          {!raceDayMode && !hasSlots ? (
-            <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description (optional)
-                </label>
-                <input
-                  type="text"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                />
-              </div>
-            </div>
-          ) : null}
-
           {raceDayMode ? (
             <>
               <p className="mb-4 text-sm text-gray-600">
@@ -1558,7 +1529,7 @@ function CreateWorkoutPageInner() {
             </>
           ) : null}
 
-          {!raceDayMode ? (
+          {!raceDayMode && hasSlots ? (
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="workout-schedule-date">
               Schedule (optional)
@@ -1705,25 +1676,6 @@ function CreateWorkoutPageInner() {
               >
                 <FileText className="w-4 h-4" />
                 {deriving ? "Parsing…" : "Build workout"}
-              </button>
-            </div>
-          ) : null}
-
-          {!raceDayMode && !hasSlots ? (
-            <div className="flex gap-4 justify-end pt-6 border-t border-gray-200 mb-6">
-              <Link
-                href={fromHostRun ? hostRunBackHref : builderBackHref}
-                className="px-4 py-2 text-gray-700 hover:text-gray-900"
-              >
-                Cancel
-              </Link>
-              <button
-                type="button"
-                onClick={() => void handleManualCreate()}
-                disabled={saving || !name.trim()}
-                className="px-6 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium disabled:opacity-50"
-              >
-                {saving ? "Saving…" : "Save run"}
               </button>
             </div>
           ) : null}

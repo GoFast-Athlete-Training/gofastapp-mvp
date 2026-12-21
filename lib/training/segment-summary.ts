@@ -289,6 +289,49 @@ export function tryCollapseAlternatingWorkRecovery<T extends SegmentLike>(
   return { workCount, recovery, nextIndex: i };
 }
 
+/**
+ * Legacy persist shape: repeatCount on leg 1 only + sibling cycle legs (e.g. Easy 6× + Steady).
+ * Re-group before single-leg repeatCount handling so multi-step blocks display and Garmin correctly.
+ */
+function tryRegroupLegacyCollapsedMultiStep<T extends SegmentLike>(
+  segmentsInOrder: T[],
+  start: number
+): {
+  cycleSteps: T[];
+  repeatCount: number;
+  nextIndex: number;
+} | null {
+  const work = segmentsInOrder[start];
+  if (!work || isRecoveryTitle(work.title ?? "") || isBookendTitle(work.title ?? "")) {
+    return null;
+  }
+  const storedReps = work.repeatCount ?? 1;
+  if (storedReps <= 1) return null;
+
+  const remainingAfterWork = segmentsInOrder.length - start - 1;
+  if (remainingAfterWork < 1) return null;
+
+  const maxCycleLen = Math.min(8, remainingAfterWork + 1);
+  for (let windowLen = 2; windowLen <= maxCycleLen; windowLen++) {
+    const tail = segmentsInOrder.slice(start + 1, start + windowLen);
+    if (tail.length < windowLen - 1) continue;
+    if (tail.some((s) => isRecoveryTitle(s.title ?? ""))) continue;
+    if (tail.some((s) => (s.repeatCount ?? 1) > 1)) continue;
+
+    const cycleSteps = [work, ...tail].map(
+      (s) => ({ ...s, repeatCount: null }) as T
+    );
+
+    return {
+      cycleSteps,
+      repeatCount: storedReps,
+      nextIndex: start + windowLen,
+    };
+  }
+
+  return null;
+}
+
 /** Pair repeat blocks with the following recovery row when titles match (catalogue materialization pattern). */
 export function groupSegmentsForDisplay<T extends SegmentLike>(
   segments: T[]
@@ -326,6 +369,17 @@ export function groupSegmentsInDisplayOrder<T extends SegmentLike>(
 
     if (i > 0 && isPairRecovery(segmentsInOrder[i - 1]!, work)) {
       i++;
+      continue;
+    }
+
+    const legacyMulti = tryRegroupLegacyCollapsedMultiStep(segmentsInOrder, i);
+    if (legacyMulti) {
+      out.push({
+        work: legacyMulti.cycleSteps[0]!,
+        flatRepeatCount: legacyMulti.repeatCount,
+        cycleSteps: legacyMulti.cycleSteps,
+      });
+      i = legacyMulti.nextIndex;
       continue;
     }
 
@@ -538,17 +592,21 @@ export function collapseFlatSegmentsForEditor<T extends SegmentLike>(
   for (const g of groups) {
     const reps = effectiveRepeatCount(g);
     if (isMultiStepRepeatGroup(g) && g.cycleSteps && g.cycleSteps.length > 1) {
-      const first = {
-        ...g.cycleSteps[0],
-        stepOrder: stepOrder++,
-        ...(reps > 1 ? { repeatCount: reps } : {}),
-      } as T;
-      out.push(first);
-      for (let si = 1; si < g.cycleSteps.length; si++) {
-        out.push({ ...g.cycleSteps[si], stepOrder: stepOrder++ } as T);
-      }
-      if (g.betweenRepeatsRecovery) {
-        out.push({ ...g.betweenRepeatsRecovery, stepOrder: stepOrder++ } as T);
+      for (let r = 0; r < reps; r++) {
+        for (const step of g.cycleSteps) {
+          out.push({
+            ...step,
+            stepOrder: stepOrder++,
+            repeatCount: null,
+          } as T);
+        }
+        if (r < reps - 1 && g.betweenRepeatsRecovery) {
+          out.push({
+            ...g.betweenRepeatsRecovery,
+            stepOrder: stepOrder++,
+            repeatCount: null,
+          } as T);
+        }
       }
       continue;
     }
@@ -608,15 +666,27 @@ export function expandSegmentsForGarminPush<T extends SegmentLike>(
   for (const g of groups) {
     const reps = effectiveRepeatCount(g);
     if (reps > 1 && g.cycleSteps != null && g.cycleSteps.length > 1) {
-      for (let r = 0; r < reps; r++) {
-        for (const step of g.cycleSteps) {
-          out.push({ ...step, stepOrder, repeatCount: 1 });
-          stepOrder++;
-        }
-        if (r < reps - 1 && g.betweenRepeatsRecovery) {
-          out.push({ ...g.betweenRepeatsRecovery, stepOrder, repeatCount: 1 });
-          stepOrder++;
-        }
+      out.push({
+        ...g.cycleSteps[0],
+        stepOrder,
+        repeatCount: reps,
+      });
+      stepOrder++;
+      for (let si = 1; si < g.cycleSteps.length; si++) {
+        out.push({
+          ...g.cycleSteps[si]!,
+          stepOrder,
+          repeatCount: 1,
+        });
+        stepOrder++;
+      }
+      if (g.betweenRepeatsRecovery) {
+        out.push({
+          ...g.betweenRepeatsRecovery,
+          stepOrder,
+          repeatCount: 1,
+        });
+        stepOrder++;
       }
       continue;
     }

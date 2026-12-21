@@ -15,7 +15,7 @@ import WorkoutCreateTypeField from "@/components/workouts/WorkoutCreateTypeField
 import WorkoutStructurePreview from "@/components/training/WorkoutStructurePreview";
 import type { WorkoutPreviewSegment } from "@/lib/training/workout-segment-preview";
 
-export type CreateEntryPath = "ai" | "built" | "catalogue" | "paste" | null;
+export type CreateEntryPath = "ai" | "built" | "catalogue" | "paste" | "csv" | null;
 
 type Props = {
   path: CreateEntryPath;
@@ -65,6 +65,44 @@ function catalogueByType(items: CatalogueBrowseItem[]) {
   return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
+function CsvUploadPanel({
+  onCsvSegments,
+}: {
+  onCsvSegments: (segments: import("@/lib/training/prescription").WorkoutStep[]) => void;
+}) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-4">
+      <p className="text-xs text-gray-600 mb-2">
+        Columns: title, durationType (DISTANCE or TIME), durationValue (miles or minutes), paceMin and
+        paceMax (M:SS), repeatCount, recoveryDurationType, recoveryDurationValue (miles) or recoveryMeters.
+      </p>
+      <a
+        href={`data:text/csv;charset=utf-8,${encodeURIComponent(WORKOUT_SEGMENT_CSV_TEMPLATE)}`}
+        download="workout-segments-template.csv"
+        className="text-sm text-sky-800 hover:underline"
+      >
+        Download template
+      </a>
+      <input
+        type="file"
+        accept=".csv,text/csv"
+        className="mt-3 block text-sm w-full"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const text = await file.text();
+          const parsed = parseWorkoutSegmentsCsv(text);
+          if (parsed.error) {
+            alert(parsed.error);
+            return;
+          }
+          onCsvSegments(parsed.steps);
+        }}
+      />
+    </div>
+  );
+}
+
 export function WorkoutCreateFork({ onPick }: { onPick: (path: Exclude<CreateEntryPath, null>) => void }) {
   const cards: Array<{
     id: Exclude<CreateEntryPath, null>;
@@ -73,9 +111,21 @@ export function WorkoutCreateFork({ onPick }: { onPick: (path: Exclude<CreateEnt
     Icon: typeof Sparkles;
   }> = [
     {
+      id: "csv",
+      title: "Upload CSV",
+      body: "Spreadsheet contract — most reliable for repeats, pace bands, and recovery.",
+      Icon: Upload,
+    },
+    {
+      id: "paste",
+      title: "Add my own",
+      body: "Paste coach notes — structured bullets parse literally with your pace bands.",
+      Icon: FileText,
+    },
+    {
       id: "ai",
       title: "Ask AI",
-      body: 'Describe what you want — e.g. "Get me a tempo 8 with a 2 mile warmup."',
+      body: "Describe the run — we generate steps from your threshold, 5K, and recent runs.",
       Icon: Sparkles,
     },
     {
@@ -89,12 +139,6 @@ export function WorkoutCreateFork({ onPick }: { onPick: (path: Exclude<CreateEnt
       title: "Catalogue",
       body: "Pick Easy, Tempo, Intervals, or Long run — then a preset for your pace.",
       Icon: Library,
-    },
-    {
-      id: "paste",
-      title: "Add my own",
-      body: "Your note is the contract — bullets and mile @ pace are parsed as written. CSV upload supported.",
-      Icon: FileText,
     },
   ];
 
@@ -245,13 +289,27 @@ export default function WorkoutCreateEntry(props: Props) {
     </button>
   );
 
+  if (path === "csv") {
+    return (
+      <div className="mb-8">
+        {backToFork}
+        <h2 className="text-lg font-semibold text-gray-900 mb-2">Upload CSV</h2>
+        <p className="text-sm text-gray-600 mb-3">
+          Each row becomes a workout step. Repeats and recovery columns map directly — no AI reinterpretation.
+        </p>
+        <WorkoutCreateTypeField workoutType={workoutType} onWorkoutTypeChange={onWorkoutTypeChange} />
+        <CsvUploadPanel onCsvSegments={onCsvSegments} />
+      </div>
+    );
+  }
+
   if (path === "ai") {
     return (
       <div className="mb-8">
         {backToFork}
         <h2 className="text-lg font-semibold text-gray-900 mb-2">Ask AI</h2>
         <p className="text-sm text-gray-600 mb-3">
-          Uses your threshold pace, 5K baseline, and recent runs.
+          Describe the run — we generate steps from your threshold, 5K, and recent runs.
         </p>
         <WorkoutCreateTypeField workoutType={workoutType} onWorkoutTypeChange={onWorkoutTypeChange} />
         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -519,35 +577,9 @@ export default function WorkoutCreateEntry(props: Props) {
       <div className="mt-8 pt-6 border-t border-gray-200">
         <h3 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-2">
           <Upload className="h-4 w-4" />
-          Upload CSV
+          Or upload CSV
         </h3>
-        <p className="text-xs text-gray-600 mb-2">
-          Columns: title, durationType (DISTANCE or TIME), durationValue (miles or minutes), paceMin and
-          paceMax (M:SS), repeatCount, recoveryDurationType, recoveryDurationValue (miles) or recoveryMeters.
-        </p>
-        <a
-          href={`data:text/csv;charset=utf-8,${encodeURIComponent(WORKOUT_SEGMENT_CSV_TEMPLATE)}`}
-          download="workout-segments-template.csv"
-          className="text-sm text-sky-800 hover:underline"
-        >
-          Download template
-        </a>
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          className="mt-3 block text-sm"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            const text = await file.text();
-            const parsed = parseWorkoutSegmentsCsv(text);
-            if (parsed.error) {
-              alert(parsed.error);
-              return;
-            }
-            onCsvSegments(parsed.steps);
-          }}
-        />
+        <CsvUploadPanel onCsvSegments={onCsvSegments} />
       </div>
     </div>
   );

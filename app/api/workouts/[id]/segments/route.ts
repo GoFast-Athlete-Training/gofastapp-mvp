@@ -198,8 +198,19 @@ export async function PUT(request: NextRequest, ctx: Ctx) {
       );
     }
 
+    const segmentImport =
+      body &&
+      typeof body === "object" &&
+      "segmentImport" in body &&
+      typeof (body as { segmentImport?: unknown }).segmentImport === "string"
+        ? (body as { segmentImport: string }).segmentImport
+        : undefined;
+    const verbatimImport = segmentImport === "csv" || segmentImport === "blocks";
+
     const canonical: PrescribeSegmentInput[] = workoutStepsToPrescribeInput(
-      canonicalizeSegmentsForPersist(prescribeToCanonicalizeInput(normalized))
+      canonicalizeSegmentsForPersist(prescribeToCanonicalizeInput(normalized), {
+        verbatim: verbatimImport,
+      })
     ).map((s) => ({
       stepOrder: s.stepOrder,
       title: s.title,

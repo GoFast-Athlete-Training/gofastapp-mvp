@@ -966,13 +966,17 @@ export default function WorkoutDetailPage() {
   const [performanceSignals, setPerformanceSignals] =
     useState<WorkoutPerformanceSignals | null>(null);
 
-  const [isEditing, setIsEditing] = useState(false);
   const [savingEdits, setSavingEdits] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editDistanceMi, setEditDistanceMi] = useState("");
   const [garminConnected, setGarminConnected] = useState<boolean | null>(null);
   const [connectingGarmin, setConnectingGarmin] = useState(false);
   const [editSegments, setEditSegments] = useState<EditableSegment[]>([]);
+  const [selectedBlockKeys, setSelectedBlockKeys] = useState<Record<string, boolean>>({});
+  const [bulkPaceLowMin, setBulkPaceLowMin] = useState("");
+  const [bulkPaceLowSec, setBulkPaceLowSec] = useState("");
+  const [bulkPaceHighMin, setBulkPaceHighMin] = useState("");
+  const [bulkPaceHighSec, setBulkPaceHighSec] = useState("");
   const [quickOrderIds, setQuickOrderIds] = useState<string[]>([]);
   const [segmentOverrides, setSegmentOverrides] = useState<
     Record<string, SegmentQuickOverride>
@@ -988,6 +992,9 @@ export default function WorkoutDetailPage() {
     if (!workout?.segments?.length) return [];
     return [...workout.segments].sort((a, b) => a.stepOrder - b.stepOrder);
   }, [workout?.segments]);
+
+  const isLogged = Boolean(workout?.garminDetailActivityId ?? workout?.garmin_detail_activity);
+  const showBlockListEditor = !isLogged;
 
   const performanceAnalysis = useMemo(() => {
     if (!workout) return null;
@@ -1149,50 +1156,111 @@ export default function WorkoutDetailPage() {
     };
   }, [workoutId]);
 
-  const startEdit = useCallback((kind?: "warmup" | "cooldown") => {
-    if (!workout) return;
-    setEditError(null);
-    setEditDistanceMi(
-      workout.estimatedDistanceInMeters != null &&
-        workout.estimatedDistanceInMeters > 0
-        ? (workout.estimatedDistanceInMeters / 1609.34).toFixed(2)
-        : ""
-    );
-    const sorted = [...(workout.segments ?? [])].sort((a, b) => a.stepOrder - b.stepOrder);
-    const rows = sorted.map((s) => segmentToEditable(s));
-    const bookend = (title: string, miles: string): EditableSegment => ({
-      clientKey: newClientKey(),
-      title,
-      durationType: "DISTANCE",
-      durationValue: miles,
-      repeatCount: "",
-      recoveryDurationType: "",
-      recoveryDurationValue: "",
-      paceLowMin: "",
-      paceLowSec: "",
-      paceHighMin: "",
-      paceHighSec: "",
-      notes: "",
-    });
-    const next =
-      kind === "warmup"
-        ? [bookend("Warmup", "3"), ...rows]
-        : kind === "cooldown"
-          ? [...rows, bookend("Cooldown", "1")]
-          : rows;
-    setEditSegments(next);
-    setIsEditing(true);
-    requestAnimationFrame(() => {
-      document
-        .getElementById("segment-sequencer")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  }, [workout]);
+  const applyBlocksFromWorkout = useCallback(
+    (kind?: "warmup" | "cooldown") => {
+      if (!workout) return;
+      setEditError(null);
+      setSelectedBlockKeys({});
+      setEditDistanceMi(
+        workout.estimatedDistanceInMeters != null &&
+          workout.estimatedDistanceInMeters > 0
+          ? (workout.estimatedDistanceInMeters / 1609.34).toFixed(2)
+          : ""
+      );
+      const sorted = [...(workout.segments ?? [])].sort((a, b) => a.stepOrder - b.stepOrder);
+      const rows = sorted.map((s) => segmentToEditable(s));
+      const bookend = (title: string, miles: string): EditableSegment => ({
+        clientKey: newClientKey(),
+        title,
+        durationType: "DISTANCE",
+        durationValue: miles,
+        repeatCount: "",
+        recoveryDurationType: "",
+        recoveryDurationValue: "",
+        paceLowMin: "",
+        paceLowSec: "",
+        paceHighMin: "",
+        paceHighSec: "",
+        notes: "",
+      });
+      const next =
+        kind === "warmup"
+          ? [bookend("Warmup", "3"), ...rows]
+          : kind === "cooldown"
+            ? [...rows, bookend("Cooldown", "1")]
+            : rows;
+      setEditSegments(next);
+    },
+    [workout]
+  );
+
+  const startEdit = useCallback(
+    (kind?: "warmup" | "cooldown") => {
+      applyBlocksFromWorkout(kind);
+      requestAnimationFrame(() => {
+        document
+          .getElementById("segment-sequencer")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    },
+    [applyBlocksFromWorkout]
+  );
+
+  useEffect(() => {
+    if (!workout || isLogged) return;
+    applyBlocksFromWorkout();
+    // Hydrate block list once per workout open — not on every in-session fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workout?.id, isLogged]);
 
   const cancelEdit = useCallback(() => {
-    setIsEditing(false);
+    applyBlocksFromWorkout();
     setEditError(null);
+  }, [applyBlocksFromWorkout]);
+
+  const selectedBlockCount = useMemo(
+    () => Object.values(selectedBlockKeys).filter(Boolean).length,
+    [selectedBlockKeys]
+  );
+
+  const toggleBlockSelected = useCallback((clientKey: string, on?: boolean) => {
+    setSelectedBlockKeys((prev) => {
+      const nextOn = on ?? !prev[clientKey];
+      if (!nextOn) {
+        const { [clientKey]: _, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [clientKey]: true };
+    });
   }, []);
+
+  const applyBulkPaceToSelectedBlocks = useCallback(() => {
+    const keys = Object.keys(selectedBlockKeys).filter((k) => selectedBlockKeys[k]);
+    if (keys.length === 0) return;
+    const hasLow = bulkPaceLowMin.trim() !== "" && bulkPaceLowSec.trim() !== "";
+    const hasHigh = bulkPaceHighMin.trim() !== "" && bulkPaceHighSec.trim() !== "";
+    if (!hasLow && !hasHigh) return;
+    setEditSegments((prev) =>
+      prev.map((s) => {
+        if (!keys.includes(s.clientKey)) return s;
+        return {
+          ...s,
+          ...(hasLow
+            ? { paceLowMin: bulkPaceLowMin, paceLowSec: bulkPaceLowSec }
+            : null),
+          ...(hasHigh
+            ? { paceHighMin: bulkPaceHighMin, paceHighSec: bulkPaceHighSec }
+            : null),
+        };
+      })
+    );
+  }, [
+    selectedBlockKeys,
+    bulkPaceLowMin,
+    bulkPaceLowSec,
+    bulkPaceHighMin,
+    bulkPaceHighSec,
+  ]);
 
   const saveEdits = async () => {
     if (!workout) return;
@@ -1250,10 +1318,13 @@ export default function WorkoutDetailPage() {
         setGarminToast(warn);
       }
 
-      await api.put(`/workouts/${workoutId}/segments`, payload);
+      await api.put(`/workouts/${workoutId}/segments`, {
+        segments: payload,
+        segmentImport: "blocks",
+      });
 
-      setIsEditing(false);
       await fetchWorkout();
+      applyBlocksFromWorkout();
       setGarminToast("Workout saved.");
     } catch (err: unknown) {
       const ax = err as { response?: { data?: { error?: string } } };
@@ -1318,7 +1389,6 @@ export default function WorkoutDetailPage() {
     return quickOrderIds.some((id, i) => id !== defaultSegmentOrderIds[i]);
   }, [quickOrderIds, defaultSegmentOrderIds]);
 
-  const isLogged = Boolean(workout?.garminDetailActivityId ?? workout?.garmin_detail_activity);
   const showFindMissingGarmin = useMemo(
     () => isScheduledDayBeforeLocalToday(workout?.date ?? null),
     [workout?.date]
@@ -1350,6 +1420,38 @@ export default function WorkoutDetailPage() {
       return null;
     }
   }, [profileFiveKPaceDisplay]);
+
+  const applyBulkPresetOffset = useCallback(
+    (offsetSecPerMile: number) => {
+      const keys = Object.keys(selectedBlockKeys).filter((k) => selectedBlockKeys[k]);
+      if (keys.length === 0 || fiveKAnchorSec == null) return;
+      const center = Math.max(1, Math.round(fiveKAnchorSec + offsetSecPerMile));
+      const band = paceTargetFromSecondsPerMile(center);
+      const enc = normalizePaceTargetEncodingVersion(2);
+      const lowMi = storedPaceSecondsKmToSecondsPerMile(band.valueLow, enc);
+      const highMi = storedPaceSecondsKmToSecondsPerMile(band.valueHigh, enc);
+      const lo = secPerMileToSplitStrings(Math.round(lowMi));
+      const hi = secPerMileToSplitStrings(Math.round(highMi));
+      setBulkPaceLowMin(lo.min);
+      setBulkPaceLowSec(lo.sec);
+      setBulkPaceHighMin(hi.min);
+      setBulkPaceHighSec(hi.sec);
+      setEditSegments((prev) =>
+        prev.map((s) =>
+          keys.includes(s.clientKey)
+            ? {
+                ...s,
+                paceLowMin: lo.min,
+                paceLowSec: lo.sec,
+                paceHighMin: hi.min,
+                paceHighSec: hi.sec,
+              }
+            : s
+        )
+      );
+    },
+    [selectedBlockKeys, fiveKAnchorSec]
+  );
 
   useEffect(() => {
     if (workout == null) return;
@@ -2500,15 +2602,20 @@ export default function WorkoutDetailPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-2">
             <div>
               <h2 className="text-xl font-semibold text-gray-900">
-                {isEditing ? "Edit individual segments" : "Your workout"}
+                {showBlockListEditor ? "Workout blocks" : "Your workout"}
               </h2>
-              {!isEditing && (
+              {showBlockListEditor ? (
                 <p className="text-sm text-gray-500 mt-1">
-                  Adjust repeats, pace, and recovery below. What syncs to Garmin uses these blocks.
+                  Block 1, Block 2, … — one row per watch step. Select several blocks and set the
+                  same pace, then save once to sync.
+                </p>
+              ) : (
+                <p className="text-sm text-gray-500 mt-1">
+                  Prescribed steps from your completed run (read-only).
                 </p>
               )}
             </div>
-              {!isEditing && !isLogged ? (
+              {showBlockListEditor ? (
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -2528,7 +2635,7 @@ export default function WorkoutDetailPage() {
                   </button>
                 </div>
               ) : null}
-            {isEditing ? (
+            {showBlockListEditor ? (
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -2545,24 +2652,110 @@ export default function WorkoutDetailPage() {
                   disabled={savingEdits}
                   className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
                 >
-                  Cancel
+                  Discard changes
                 </button>
               </div>
             ) : null}
           </div>
-          {isEditing && (
-            <p className="text-sm text-gray-600 mb-3">
-              Last resort: add, remove, or reorder raw steps for your watch. Prefer the cards above
-              for repeats and pace. Recovery between reps can be its own step (distance or time).
-            </p>
-          )}
           {editError && (
             <p className="text-sm text-red-600 mb-3" role="alert">
               {editError}
             </p>
           )}
-          {isEditing ? (
+          {showBlockListEditor ? (
             <div className="space-y-4">
+              {editSegments.length > 0 ? (
+                <div className="rounded-lg border border-orange-200 bg-orange-50/40 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-gray-900">
+                      {selectedBlockCount > 0
+                        ? `${selectedBlockCount} block${selectedBlockCount === 1 ? "" : "s"} selected`
+                        : "Select blocks to set the same pace on several steps"}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={editSegments.length === 0}
+                        onClick={() => {
+                          const all: Record<string, boolean> = {};
+                          for (const s of editSegments) all[s.clientKey] = true;
+                          setSelectedBlockKeys(all);
+                        }}
+                        className="text-sm text-orange-800 underline underline-offset-2 disabled:opacity-40"
+                      >
+                        Select all
+                      </button>
+                      <button
+                        type="button"
+                        disabled={selectedBlockCount === 0}
+                        onClick={() => setSelectedBlockKeys({})}
+                        className="text-sm text-gray-600 underline underline-offset-2 disabled:opacity-40"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  {fiveKAnchorSec != null && selectedBlockCount > 0 ? (
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wide text-gray-600">
+                        Quick pace from 5K
+                      </label>
+                      <select
+                        className="mt-1 w-full max-w-md rounded-lg border border-gray-300 px-2 py-1.5 text-sm bg-white"
+                        defaultValue=""
+                        onChange={(e) => {
+                          const preset = WHAT_PACE_PRESETS.find((p) => p.id === e.target.value);
+                          if (preset) applyBulkPresetOffset(preset.offset);
+                          e.target.value = "";
+                        }}
+                      >
+                        <option value="" disabled>
+                          Apply preset to selected…
+                        </option>
+                        {WHAT_PACE_PRESETS.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+                    <div>
+                      <span className="text-xs font-semibold uppercase text-gray-500 block mb-1">
+                        Pace low (selected)
+                      </span>
+                      <PaceMiSplitEditor
+                        minValue={bulkPaceLowMin}
+                        secValue={bulkPaceLowSec}
+                        onMinChange={setBulkPaceLowMin}
+                        onSecChange={setBulkPaceLowSec}
+                        disabled={selectedBlockCount === 0}
+                      />
+                    </div>
+                    <div>
+                      <span className="text-xs font-semibold uppercase text-gray-500 block mb-1">
+                        Pace high (selected)
+                      </span>
+                      <PaceMiSplitEditor
+                        minValue={bulkPaceHighMin}
+                        secValue={bulkPaceHighSec}
+                        onMinChange={setBulkPaceHighMin}
+                        onSecChange={setBulkPaceHighSec}
+                        disabled={selectedBlockCount === 0}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={selectedBlockCount === 0}
+                    onClick={applyBulkPaceToSelectedBlocks}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-orange-300 bg-white text-sm font-semibold text-orange-900 hover:bg-orange-50 disabled:opacity-40"
+                  >
+                    Apply pace to selected
+                  </button>
+                </div>
+              ) : null}
               <label className="block max-w-xs">
                 <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                   Planned distance (mi)
@@ -2608,7 +2801,18 @@ export default function WorkoutDetailPage() {
                   className="border border-gray-200 rounded-lg p-4 bg-gray-50 space-y-3"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-gray-500">#{segIdx + 1}</span>
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={!!selectedBlockKeys[segment.clientKey]}
+                        onChange={() => toggleBlockSelected(segment.clientKey)}
+                        className="rounded border-gray-300 text-orange-600"
+                        aria-label={`Select block ${segIdx + 1}`}
+                      />
+                      <span className="text-sm font-semibold text-gray-800">
+                        Block {segIdx + 1}
+                      </span>
+                    </label>
                     <div className="flex gap-1 ml-auto">
                       <button
                         type="button"
@@ -2963,7 +3167,7 @@ export default function WorkoutDetailPage() {
                   disabled={savingEdits}
                   className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
                 >
-                  Cancel
+                  Discard changes
                 </button>
               </div>
             </div>
@@ -3025,20 +3229,10 @@ export default function WorkoutDetailPage() {
                 const paceAnchorSec = mpPaceBlock
                   ? workout!.goalRacePaceSecPerMile!
                   : fiveKAnchorSec;
-                const showPaceOffsetControls =
-                  !isLogged &&
-                  !isEditing &&
-                  paceAnchorSec != null &&
-                  isWorkBlockEligibleForPaceOffset({
-                    title: segment.title,
-                    hasPaceTarget,
-                    conversational: !!conversationalPaceBySegmentId[segment.id],
-                  });
+                const showPaceOffsetControls = false;
                 const showPaceEditorSection =
-                  !isLogged &&
-                  !isEditing &&
                   !conversationalPaceBySegmentId[segment.id] &&
-                  (hasEditablePace || showPaceOffsetControls);
+                  (hasEditablePace || (segment.targets ?? []).length > 0);
                 let blockOffsetSecPerMile: number | null = null;
                 if (showPaceOffsetControls && paceAnchorSec != null) {
                   try {
@@ -3165,7 +3359,7 @@ export default function WorkoutDetailPage() {
                               className="rounded-lg border border-orange-100 bg-white px-3 py-2"
                             >
                               <p className="text-sm font-semibold text-gray-900">{step.title}</p>
-                              {!isLogged && !isEditing && step.durationType === "TIME" ? (
+                              {false && step.durationType === "TIME" ? (
                                 <div className="mt-1 flex items-center gap-2">
                                   <input
                                     type="text"
@@ -3194,7 +3388,7 @@ export default function WorkoutDetailPage() {
                     ) : null}
 
                     {!isLogged &&
-                      !isEditing &&
+                      false &&
                       segmentEligibleConversationalPace(segment.title) && (
                         <div className="mb-4">
                           <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-800">
@@ -3225,7 +3419,7 @@ export default function WorkoutDetailPage() {
                         <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
                           Duration
                         </dt>
-                        {!isLogged && !isEditing ? (
+                        {false ? (
                           <dd className="space-y-2">
                             <div className="flex flex-wrap items-center gap-2 max-w-md">
                               <select
@@ -3305,7 +3499,7 @@ export default function WorkoutDetailPage() {
                           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
                             Recovery jog (between reps)
                           </p>
-                          {!isLogged && !isEditing && recoveryQuickEditable ? (
+                          {false && recoveryQuickEditable ? (
                             <div className="flex flex-wrap items-center gap-2 max-w-xs">
                               <input
                                 type="text"
@@ -3573,21 +3767,6 @@ export default function WorkoutDetailPage() {
             </div>
           ) : (
             <p className="text-gray-600">No workout parts defined</p>
-          )}
-          {!isLogged && !isEditing && workout.segments && workout.segments.length > 0 && (
-            <div className="border-t border-gray-200 mt-6 pt-4">
-              <p className="text-xs text-gray-500 mb-2">
-                Need to add, remove, or reorder a single step? Use this only when the cards above
-                are not enough.
-              </p>
-              <button
-                type="button"
-                onClick={() => startEdit()}
-                className="text-sm text-gray-600 underline underline-offset-2 hover:text-gray-900"
-              >
-                Edit individual segments
-              </button>
-            </div>
           )}
         </div>
 

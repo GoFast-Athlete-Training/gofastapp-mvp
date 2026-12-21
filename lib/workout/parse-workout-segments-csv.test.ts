@@ -82,6 +82,23 @@ test("CSV import does not rename an empty workout", () => {
   assert.equal(WORKOUT_SEGMENT_CSV_TEMPLATE.includes(",pace,"), false);
 });
 
+test("verbatim layout keeps one builder slot per CSV row (no repeat collapsing)", () => {
+  const csv = `title,durationType,durationValue,paceMin,paceMax,repeatCount
+Easy,DISTANCE,2,8:00,8:30,3
+Steady,DISTANCE,2,7:00,7:15,
+Work,DISTANCE,1,6:50,7:00,4`;
+  const parsed = parseWorkoutSegmentsCsv(csv);
+  assert.equal(parsed.error, undefined);
+  const slots = apiSegmentsToSlots(parsed.steps, { layout: "verbatim" });
+  assert.equal(slots.mainSegments.length, 3);
+  assert.equal(slots.mainSegments[0]?.segmentTitle, "Easy");
+  assert.equal(slots.mainSegments[0]?.repeatCount, 3);
+  assert.equal(slots.mainSegments[1]?.segmentTitle, "Steady");
+  assert.equal(slots.mainSegments[1]?.repeatCount, undefined);
+  assert.equal(slots.mainSegments[2]?.repeatCount, 4);
+  assert.equal(slots.mainSegments[0]?.intervalBlock, undefined);
+});
+
 test("CSV Easy row stays its own segment", () => {
   const csv = `title,durationType,durationValue,pace,repeatCount
 Warmup,DISTANCE,2,8:30,

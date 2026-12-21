@@ -251,6 +251,7 @@ export async function POST(request: NextRequest) {
       segments, // Array of segment objects
       date: dateRaw,
       catalogueWorkoutId: rawCatalogueId,
+      segmentImport,
     } = body;
 
     const catalogueWorkoutId =
@@ -275,6 +276,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const verbatimImport = segmentImport === "csv";
     const canonSegments = canonicalizeSegmentsForPersist(
       (segments as Array<Record<string, unknown>>).map((seg, index) => ({
         stepOrder:
@@ -298,7 +300,8 @@ export async function POST(request: NextRequest) {
             ? Number(seg.recoveryDurationValue)
             : null,
         notes: typeof seg.notes === "string" ? seg.notes : null,
-      }))
+      })),
+      { verbatim: verbatimImport }
     );
 
     // Create workout with segments
