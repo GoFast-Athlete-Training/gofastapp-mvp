@@ -66,6 +66,7 @@ import {
   groupSegmentsInDisplayOrder,
   effectiveRepeatCount,
   formatGroupedSegmentDuration,
+  collapseFlatSegmentsForEditor,
   isMultiStepRepeatGroup,
   formatRepeatBlockLabel,
   formatBetweenRepeatsRecoveryLabel,
@@ -1167,7 +1168,9 @@ export default function WorkoutDetailPage() {
           ? (workout.estimatedDistanceInMeters / 1609.34).toFixed(2)
           : ""
       );
-      const sorted = [...(workout.segments ?? [])].sort((a, b) => a.stepOrder - b.stepOrder);
+      const sorted = collapseFlatSegmentsForEditor(
+        [...(workout.segments ?? [])].sort((a, b) => a.stepOrder - b.stepOrder)
+      );
       const rows = sorted.map((s) => segmentToEditable(s));
       const bookend = (title: string, miles: string): EditableSegment => ({
         clientKey: newClientKey(),
@@ -2910,147 +2913,6 @@ export default function WorkoutDetailPage() {
                     </label>
                   </div>
                   <div className="space-y-4">
-                    <label className="block max-w-xs">
-                      <span className="text-xs font-semibold uppercase text-gray-500">
-                        Repeat block (×)
-                      </span>
-                      <p className="mt-1 text-xs text-gray-600">
-                        Number of times to repeat <strong>this</strong> step (intervals). Leave blank
-                        for a single step.
-                      </p>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={2}
-                        max={20}
-                        step={1}
-                        placeholder="e.g. 4"
-                        value={segment.repeatCount}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          if (raw === "") {
-                            setEditSegments((prev) =>
-                              prev.map((s) =>
-                                s.clientKey === segment.clientKey
-                                  ? { ...s, repeatCount: "" }
-                                  : s
-                              )
-                            );
-                            return;
-                          }
-                          const n = parseInt(raw, 10);
-                          if (!Number.isFinite(n)) return;
-                          const clamped = Math.min(20, Math.max(0, n));
-                          setEditSegments((prev) =>
-                            prev.map((s) =>
-                              s.clientKey === segment.clientKey
-                                ? { ...s, repeatCount: String(clamped) }
-                                : s
-                            )
-                          );
-                        }}
-                        onBlur={() => {
-                          setEditSegments((prev) =>
-                            prev.map((s) => {
-                              if (s.clientKey !== segment.clientKey) return s;
-                              const t = s.repeatCount.trim();
-                              if (!t) return { ...s, repeatCount: "" };
-                              const n = parseInt(t, 10);
-                              if (!Number.isFinite(n) || n <= 1) {
-                                return { ...s, repeatCount: "" };
-                              }
-                              return { ...s, repeatCount: String(Math.min(20, n)) };
-                            })
-                          );
-                        }}
-                        className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                      />
-                    </label>
-                    {(() => {
-                      const r = parseInt(segment.repeatCount.trim(), 10);
-                      return Number.isFinite(r) && r > 1;
-                    })() && (
-                      <div className="rounded-lg border border-gray-200 bg-white px-3 py-3 space-y-3 sm:col-span-3">
-                        <label className="block">
-                          <span className="text-xs font-semibold uppercase text-gray-500">
-                            Between repeats (Garmin)
-                          </span>
-                          <select
-                            value={segment.recoveryDurationType}
-                            onChange={(e) =>
-                              setEditSegments((prev) =>
-                                prev.map((s) =>
-                                  s.clientKey === segment.clientKey
-                                    ? {
-                                        ...s,
-                                        recoveryDurationType: e.target.value,
-                                        recoveryDurationValue:
-                                          e.target.value === "DISTANCE" ||
-                                          e.target.value === "TIME"
-                                            ? s.recoveryDurationValue
-                                            : "",
-                                      }
-                                    : s
-                                )
-                              )
-                            }
-                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                          >
-                            <option value="">Not set (use separate recovery segment)</option>
-                            <option value="NONE">No scripted recovery</option>
-                            <option value="DISTANCE">Recovery distance</option>
-                            <option value="TIME">Recovery time</option>
-                          </select>
-                        </label>
-                        {segment.recoveryDurationType === "DISTANCE" && (
-                          <label className="block">
-                            <span className="text-xs font-semibold uppercase text-gray-500 flex flex-wrap items-center gap-2">
-                              <span>Recovery miles</span>
-                              <span className="rounded bg-orange-50 px-2 py-0.5 text-xs font-semibold normal-case text-orange-900">
-                                mi
-                              </span>
-                            </span>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={segment.recoveryDurationValue}
-                              onChange={(e) =>
-                                setEditSegments((prev) =>
-                                  prev.map((s) =>
-                                    s.clientKey === segment.clientKey
-                                      ? { ...s, recoveryDurationValue: e.target.value }
-                                      : s
-                                  )
-                                )
-                              }
-                              className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                          </label>
-                        )}
-                        {segment.recoveryDurationType === "TIME" && (
-                          <label className="block">
-                            <span className="text-xs font-semibold uppercase text-gray-500">
-                              Recovery minutes
-                            </span>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={segment.recoveryDurationValue}
-                              onChange={(e) =>
-                                setEditSegments((prev) =>
-                                  prev.map((s) =>
-                                    s.clientKey === segment.clientKey
-                                      ? { ...s, recoveryDurationValue: e.target.value }
-                                      : s
-                                  )
-                                )
-                              }
-                              className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                            />
-                          </label>
-                        )}
-                      </div>
-                    )}
                     {profileFiveKPaceDisplay ? (
                       <p className="text-xs text-gray-600 mb-3 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
                         Pace band from your profile 5K:{" "}
@@ -3350,137 +3212,30 @@ export default function WorkoutDetailPage() {
 
                     {multiStepRepeat && group.cycleSteps ? (
                       <ul className="mb-4 space-y-2 list-none pl-0 m-0">
-                        {group.cycleSteps.map((step) => {
-                          const stepOverride = segmentOverrides[step.id];
-                          const mergedStep = mergedQuickEditable(step, stepOverride);
-                          return (
+                        {group.cycleSteps.map((step) => (
                             <li
                               key={step.id}
                               className="rounded-lg border border-orange-100 bg-white px-3 py-2"
                             >
                               <p className="text-sm font-semibold text-gray-900">{step.title}</p>
-                              {false && step.durationType === "TIME" ? (
-                                <div className="mt-1 flex items-center gap-2">
-                                  <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={mergedStep.durationValue}
-                                    onChange={(e) =>
-                                      patchQuickSegmentOverride(step.id, {
-                                        durationType: "TIME",
-                                        durationValue: e.target.value,
-                                      })
-                                    }
-                                    className="w-24 rounded-lg border border-gray-300 px-2 py-1.5 text-sm tabular-nums bg-white"
-                                    aria-label={`${step.title} minutes`}
-                                  />
-                                  <span className="text-xs text-gray-500">min</span>
-                                </div>
-                              ) : (
-                                <p className="text-sm text-gray-600 tabular-nums">
-                                  {formatSegmentDuration(step)}
-                                </p>
-                              )}
+                              <p className="text-sm text-gray-600 tabular-nums">
+                                {formatSegmentDuration(step)}
+                              </p>
                             </li>
-                          );
-                        })}
+                          ))}
                       </ul>
                     ) : null}
-
-                    {!isLogged &&
-                      false &&
-                      segmentEligibleConversationalPace(segment.title) && (
-                        <div className="mb-4">
-                          <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-800">
-                            <input
-                              type="checkbox"
-                              className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
-                              checked={!!conversationalPaceBySegmentId[segment.id]}
-                              onChange={() =>
-                                setConversationalPaceBySegmentId((prev) => ({
-                                  ...prev,
-                                  [segment.id]: !prev[segment.id],
-                                }))
-                              }
-                            />
-                            <span>Conversational pace (no pace target)</span>
-                          </label>
-                          {conversationalPaceBySegmentId[segment.id] ? (
-                            <p className="text-sm text-gray-600 mt-2 italic pl-6">
-                              Easy / conversational — no pace prescription. Distance above is the
-                              target.
-                            </p>
-                          ) : null}
-                        </div>
-                      )}
 
                     <dl className="space-y-4">
                       <div>
                         <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
                           Duration
                         </dt>
-                        {false ? (
-                          <dd className="space-y-2">
-                            <div className="flex flex-wrap items-center gap-2 max-w-md">
-                              <select
-                                value={quickEditable.durationType}
-                                onChange={(e) =>
-                                  patchQuickSegmentOverride(segment.id, {
-                                    durationType:
-                                      e.target.value === "TIME" ? "TIME" : "DISTANCE",
-                                  })
-                                }
-                                className="rounded-lg border border-gray-300 px-2 py-2 text-sm bg-white"
-                              >
-                                <option value="DISTANCE">Distance</option>
-                                <option value="TIME">Time</option>
-                              </select>
-                              {quickEditable.durationType === "DISTANCE" ? (
-                                <>
-                                  <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={workDistance?.value ?? quickEditable.durationValue}
-                                    onChange={(e) =>
-                                      patchQuickSegmentOverride(segment.id, {
-                                        durationValue: e.target.value,
-                                        distanceUnit: workDistance?.unit ?? "mi",
-                                      })
-                                    }
-                                    className="flex-1 min-w-[5rem] rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                  />
-                                  <span className="rounded bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-900">
-                                    {workDistance?.unit ?? "mi"}
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={quickEditable.durationValue}
-                                    onChange={(e) =>
-                                      patchQuickSegmentOverride(segment.id, {
-                                        durationValue: e.target.value,
-                                      })
-                                    }
-                                    className="flex-1 min-w-[5rem] rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                    placeholder="Minutes"
-                                  />
-                                  <span className="rounded bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-900">
-                                    min
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </dd>
-                        ) : (
-                          <dd className="text-base text-gray-900 font-medium">
-                            {multiStepRepeat
-                              ? formatRepeatBlockLabel(group)
-                              : formatGroupedSegmentDuration(group)}
-                          </dd>
-                        )}
+                        <dd className="text-base text-gray-900 font-medium">
+                          {multiStepRepeat
+                            ? formatRepeatBlockLabel(group)
+                            : formatGroupedSegmentDuration(group)}
+                        </dd>
                         {formatBetweenRepeatsRecoveryLabel(group) ? (
                           <p className="text-sm text-gray-600 mt-2">
                             {formatBetweenRepeatsRecoveryLabel(group)}
@@ -3499,35 +3254,9 @@ export default function WorkoutDetailPage() {
                           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
                             Recovery jog (between reps)
                           </p>
-                          {false && recoveryQuickEditable ? (
-                            <div className="flex flex-wrap items-center gap-2 max-w-xs">
-                              <input
-                                type="text"
-                                inputMode="decimal"
-                                value={
-                                  recoveryDistance?.value ?? recoveryQuickEditable.durationValue
-                                }
-                                onChange={(e) =>
-                                  patchQuickSegmentOverride(recoverySeg.id, {
-                                    durationValue: e.target.value,
-                                    ...(recoveryDistance
-                                      ? { distanceUnit: recoveryDistance.unit }
-                                      : {}),
-                                  })
-                                }
-                                className="flex-1 min-w-[5rem] rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                              />
-                              {recoveryDistance ? (
-                                <span className="rounded bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-900">
-                                  {recoveryDistance.unit}
-                                </span>
-                              ) : null}
-                            </div>
-                          ) : (
-                            <p className="text-base text-gray-800 font-medium">
-                              {formatSegmentDuration(recoverySeg)}
-                            </p>
-                          )}
+                          <p className="text-base text-gray-800 font-medium">
+                            {formatSegmentDuration(recoverySeg)}
+                          </p>
                           {recoverySeg.targets &&
                             recoverySeg.targets.length > 0 && (
                               <div className="mt-3 space-y-2">
