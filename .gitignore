@@ -15,6 +15,9 @@
 # production
 /build
 
+# Cursor IDE (local editor state; untracked files under .cursor/)
+.cursor/
+
 # misc
 .DS_Store
 *.pem
