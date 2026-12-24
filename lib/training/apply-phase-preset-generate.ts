@@ -1,6 +1,7 @@
 import type { PlanWeekSchedule } from "@/lib/training/plan-schedule-schema";
 import type { PhaseWeekRow } from "@/lib/training/phase-week-pins";
 import type {
+  PhaseRotationBundle,
   RaceWeekSlotForGenerate,
   TrainingManagePresetForGenerate,
 } from "@/lib/training/fetch-training-manage-preset-for-generate";
@@ -21,6 +22,63 @@ export function positionsFromPhaseRotation(
 ): ReturnType<typeof mapPositionRow>[] {
   if (!config?.positions?.length) return [];
   return config.positions.map(mapPositionRow);
+}
+
+function pickRotationPositions(
+  bundle: PhaseRotationBundle | null | undefined,
+  kind: "longRun" | "intervals" | "tempo" | "easy",
+  fallback: readonly ReturnType<typeof mapPositionRow>[],
+): ReturnType<typeof mapPositionRow>[] {
+  if (!bundle) return [...fallback];
+  const config =
+    kind === "longRun"
+      ? bundle.longRunConfig
+      : kind === "intervals"
+        ? bundle.intervalsConfig
+        : kind === "tempo"
+          ? bundle.tempoConfig
+          : bundle.easyConfig;
+  const from = positionsFromPhaseRotation(config);
+  return from.length > 0 ? from : [...fallback];
+}
+
+/** Swap catalogue rotations for taper or race-week calendar weeks when phase presets are linked. */
+export function applyPhasePresetRotationsForWeeks(input: {
+  planSchedule: PlanWeekSchedule[];
+  weekNumbers: number[];
+  phase: PhaseRotationBundle | null | undefined;
+  longRunPositions: readonly ReturnType<typeof mapPositionRow>[];
+  intervalsPositions: readonly ReturnType<typeof mapPositionRow>[];
+  tempoPositions: readonly ReturnType<typeof mapPositionRow>[];
+  easyPositions: readonly ReturnType<typeof mapPositionRow>[];
+}): void {
+  if (!input.phase || input.weekNumbers.length === 0) return;
+  applyBuildCatalogueRotationsForWeeks({
+    planSchedule: input.planSchedule,
+    weekNumbers: input.weekNumbers,
+    longRunPositions: pickRotationPositions(input.phase, "longRun", input.longRunPositions),
+    intervalsPositions: pickRotationPositions(input.phase, "intervals", input.intervalsPositions),
+    tempoPositions: pickRotationPositions(input.phase, "tempo", input.tempoPositions),
+    easyPositions: pickRotationPositions(input.phase, "easy", input.easyPositions),
+  });
+}
+
+export function catalogueIdsFromPhaseBundle(
+  bundle: PhaseRotationBundle | null | undefined,
+): string[] {
+  if (!bundle) return [];
+  const ids: string[] = [];
+  for (const cfg of [
+    bundle.longRunConfig,
+    bundle.easyConfig,
+    bundle.tempoConfig,
+    bundle.intervalsConfig,
+  ]) {
+    for (const p of cfg?.positions ?? []) {
+      if (p.catalogueWorkoutId) ids.push(p.catalogueWorkoutId);
+    }
+  }
+  return ids;
 }
 
 /** Interpolate build-phase long runs from start → peak (replaces pool-derived LR miles). */

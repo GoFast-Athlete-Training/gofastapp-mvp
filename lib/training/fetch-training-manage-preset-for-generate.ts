@@ -11,6 +11,23 @@ export type PhaseRotationForGenerate = {
   }[];
 } | null;
 
+/** Run-type rotation bundle (build, base, taper, or race-week phase preset). */
+export type PhaseRotationBundle = {
+  startLongRunMiles?: number | null;
+  peakLongRunMiles?: number | null;
+  peakWeeklyMiles?: number | null;
+  longRunCutback?: number | null;
+  weeklyMinMiles?: number | null;
+  longRunConfigId?: string | null;
+  easyConfigId?: string | null;
+  tempoConfigId?: string | null;
+  intervalsConfigId?: string | null;
+  longRunConfig: PhaseRotationForGenerate;
+  easyConfig: PhaseRotationForGenerate;
+  tempoConfig: PhaseRotationForGenerate;
+  intervalsConfig: PhaseRotationForGenerate;
+};
+
 export type TrainingManagePresetForGenerate = {
   id: string;
   slug: string;
@@ -27,36 +44,22 @@ export type TrainingManagePresetForGenerate = {
   coachPlanOverview: unknown;
   workoutStructure: unknown;
   easyRunConfig: unknown;
-  baseBuild: {
+  baseBuild: (PhaseRotationBundle & {
     startLongRunMiles: number | null;
     peakLongRunMiles: number | null;
     peakWeeklyMiles: number | null;
     longRunCutback: number | null;
-    weeklyMinMiles?: number | null;
-    longRunConfigId?: string | null;
-    easyConfigId?: string | null;
-    tempoConfigId?: string | null;
-    intervalsConfigId?: string | null;
-    longRunConfig: PhaseRotationForGenerate;
-    easyConfig: PhaseRotationForGenerate;
-    tempoConfig: PhaseRotationForGenerate;
-    intervalsConfig: PhaseRotationForGenerate;
-  } | null;
-  build: {
+  }) | null;
+  build: (PhaseRotationBundle & {
     startLongRunMiles: number | null;
     peakLongRunMiles: number | null;
     peakWeeklyMiles: number | null;
     longRunCutback: number | null;
-    weeklyMinMiles?: number | null;
-    longRunConfigId?: string | null;
-    easyConfigId?: string | null;
-    tempoConfigId?: string | null;
-    intervalsConfigId?: string | null;
-    longRunConfig: PhaseRotationForGenerate;
-    easyConfig: PhaseRotationForGenerate;
-    tempoConfig: PhaseRotationForGenerate;
-    intervalsConfig: PhaseRotationForGenerate;
-  } | null;
+  }) | null;
+  /** Rotations from `taperPhasePreset` when linked. */
+  taperPhase?: PhaseRotationBundle | null;
+  /** Rotations from `raceWeekPhasePreset` when linked. */
+  raceWeekPhase?: PhaseRotationBundle | null;
   taper: {
     name: string;
     weeks: PhaseWeekRow[];

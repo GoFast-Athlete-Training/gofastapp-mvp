@@ -55,11 +55,13 @@ import { buildWeeklyMileageTargetsByWeek } from "@/lib/training/build-weekly-mil
 import {
   applyBuildCatalogueRotationsForWeeks,
   applyBuildPhaseLongRunMiles,
+  applyPhasePresetRotationsForWeeks,
   applyPhaseTaperLongRunMiles,
   applyPhaseTaperWeekTotalCaps,
   applyPhaseWeekCataloguePins,
   applyRaceWeekSlotsFromPreset,
   applyTaperWeekSlotsFromPreset,
+  catalogueIdsFromPhaseBundle,
   ensureTaperLongRunDays,
   positionsFromPhaseRotation,
 } from "@/lib/training/apply-phase-preset-generate";
@@ -251,6 +253,12 @@ export async function executePlanGenerate(params: {
         if (p.catalogueWorkoutId) extraCatalogueIds.add(p.catalogueWorkoutId);
       }
     }
+  }
+  for (const id of catalogueIdsFromPhaseBundle(phasePreset?.taperPhase)) {
+    extraCatalogueIds.add(id);
+  }
+  for (const id of catalogueIdsFromPhaseBundle(phasePreset?.raceWeekPhase)) {
+    extraCatalogueIds.add(id);
   }
   const allCatalogueIds = [...new Set([...catalogueIds, ...extraCatalogueIds])];
   const catalogueRowsFull: CatalogueGenerationRowSelection[] =
@@ -621,6 +629,30 @@ export async function executePlanGenerate(params: {
       raceDate: race.raceDate,
       schedule,
       slots: phasePreset.raceWeek.slots,
+    });
+  }
+
+  if (phasePreset?.taperPhase && taperWeekNumbers.length > 0) {
+    applyPhasePresetRotationsForWeeks({
+      planSchedule: schedule,
+      weekNumbers: taperWeekNumbers,
+      phase: phasePreset.taperPhase,
+      longRunPositions,
+      intervalsPositions,
+      tempoPositions,
+      easyPositions,
+    });
+  }
+
+  if (phasePreset?.raceWeekPhase) {
+    applyPhasePresetRotationsForWeeks({
+      planSchedule: schedule,
+      weekNumbers: [phaseSplit.raceWeekNumber],
+      phase: phasePreset.raceWeekPhase,
+      longRunPositions,
+      intervalsPositions,
+      tempoPositions,
+      easyPositions,
     });
   }
 

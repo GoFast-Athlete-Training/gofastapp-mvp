@@ -7,6 +7,19 @@ import type { PhaseWeekRow } from "@/lib/training/phase-week-pins";
 
 type PhaseBuild = NonNullable<TrainingManagePresetForGenerate["build"]>;
 
+function rotationBundleFromPhase(phase: OwnedPhasePreset): NonNullable<TrainingManagePresetForGenerate["taperPhase"]> {
+  return {
+    longRunConfigId: phase.longRunConfigId,
+    easyConfigId: phase.easyConfigId,
+    tempoConfigId: phase.tempoConfigId,
+    intervalsConfigId: phase.intervalsConfigId,
+    longRunConfig: phase.longRunConfig,
+    easyConfig: phase.easyConfig,
+    tempoConfig: phase.tempoConfig,
+    intervalsConfig: phase.intervalsConfig,
+  };
+}
+
 export type OwnedPhasePreset = {
   longRunConfigId: string | null;
   easyConfigId: string | null;
@@ -35,6 +48,8 @@ export type OwnedPresetMiles = {
   raceWeekMiles: number | null;
   baseBuildPhase: OwnedPhasePreset | null;
   buildToPeakPhase: OwnedPhasePreset | null;
+  taperPhase: OwnedPhasePreset | null;
+  raceWeekPhase: OwnedPhasePreset | null;
 };
 
 function emptyBuild(): PhaseBuild {
@@ -165,6 +180,14 @@ export function applyPresetOwnedPhase(
     if (baseMax != null) loaded.baseBuild.peakWeeklyMiles = baseMax;
     if (owned.baseWeeklyMinMiles != null) loaded.baseBuild.weeklyMinMiles = owned.baseWeeklyMinMiles;
     if (owned.baseBuildPhase) applyConfigs(loaded.baseBuild, owned.baseBuildPhase);
+  }
+
+  if (owned.taperPhase) {
+    loaded.taperPhase = rotationBundleFromPhase(owned.taperPhase);
+  }
+
+  if (owned.raceWeekPhase) {
+    loaded.raceWeekPhase = rotationBundleFromPhase(owned.raceWeekPhase);
   }
 
   overlayTaperWeeks(loaded, owned);

@@ -64,6 +64,8 @@ test("phase miles set the base band and taper caps and leave race-week days alon
     raceWeekMiles: 18,
     baseBuildPhase: null,
     buildToPeakPhase: null,
+    taperPhase: null,
+    raceWeekPhase: null,
   });
 
   assert.equal(loaded.build?.startLongRunMiles, 12);
@@ -79,4 +81,45 @@ test("phase miles set the base band and taper caps and leave race-week days alon
   assert.equal(loaded.taper?.weeks.find((week) => week.weekIndex === 2)?.longRunCapMiles, 8);
   assert.equal(loaded.raceWeekMiles, 18);
   assert.equal(loaded.raceWeek?.slots[0]?.prescribedMiles, null);
+});
+
+test("taper and race-week phase presets attach rotation bundles", () => {
+  const rotation = {
+    longRunConfigId: "lr1",
+    easyConfigId: "ez1",
+    tempoConfigId: "tm1",
+    intervalsConfigId: "iv1",
+    longRunConfig: {
+      id: "lr1",
+      name: "Taper LR",
+      positions: [{ cyclePosition: 1, catalogueWorkoutId: "cat-lr", distributionWeight: 1 }],
+    },
+    easyConfig: null,
+    tempoConfig: null,
+    intervalsConfig: null,
+  };
+
+  const loaded = applyPresetOwnedPhase(loadedPreset(), {
+    entryLongRunMiles: null,
+    peakLongRunMiles: null,
+    baseStartLongRunMiles: null,
+    baseEndLongRunMiles: null,
+    baseEndWeeklyMiles: null,
+    baseWeeklyMinMiles: null,
+    baseWeeklyMaxMiles: null,
+    longRunCutback: null,
+    taperWeek1TotalMiles: null,
+    taperWeek1LongRunMiles: null,
+    taperWeek2TotalMiles: null,
+    taperWeek2LongRunMiles: null,
+    raceWeekDayMiles: null,
+    raceWeekMiles: null,
+    baseBuildPhase: null,
+    buildToPeakPhase: null,
+    taperPhase: rotation,
+    raceWeekPhase: rotation,
+  });
+
+  assert.equal(loaded.taperPhase?.longRunConfig?.name, "Taper LR");
+  assert.equal(loaded.raceWeekPhase?.longRunConfigId, "lr1");
 });

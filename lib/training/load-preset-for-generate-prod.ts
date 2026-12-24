@@ -70,6 +70,8 @@ export async function loadPresetForGenerateFromProd(
       raceWeekPreset: true,
       baseBuildPhasePreset: phaseInclude,
       buildToPeakPhasePreset: phaseInclude,
+      taperPhasePreset: phaseInclude,
+      raceWeekPhasePreset: phaseInclude,
     },
   });
   if (!row) return null;
@@ -176,5 +178,7 @@ export async function loadPresetForGenerateFromProd(
     raceWeekMiles: row.raceWeekMiles,
     baseBuildPhase: ownedPhase(row.baseBuildPhasePreset),
     buildToPeakPhase: ownedPhase(row.buildToPeakPhasePreset),
+    taperPhase: ownedPhase(row.taperPhasePreset),
+    raceWeekPhase: ownedPhase(row.raceWeekPhasePreset),
   });
 }
