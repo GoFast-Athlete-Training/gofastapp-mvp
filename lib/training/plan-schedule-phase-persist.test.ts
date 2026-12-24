@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   mergePlanSchedulePhaseSlices,
+  planRowHasResolvedSchedule,
+  resolvedPlanScheduleArray,
   slicePlanScheduleByPhases,
 } from "@/lib/training/plan-schedule-phase-persist";
 import { splitPlanWeekPhases } from "@/lib/training/plan-week-phase-split";
@@ -22,5 +24,19 @@ test("slice and merge round-trip for sixteen-week plan", () => {
   assert.deepEqual(
     merged.map((w) => w.weekNumber),
     Array.from({ length: 16 }, (_, i) => i + 1),
+  );
+});
+
+test("resolvedPlanScheduleArray merges legacy phases when primary planSchedule is empty", () => {
+  const legacyWeek = { weekNumber: 1, days: [] };
+  const rows = resolvedPlanScheduleArray({
+    planSchedule: null,
+    planScheduleBuild: [legacyWeek],
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(planRowHasResolvedSchedule({ planSchedule: null }), false);
+  assert.equal(
+    planRowHasResolvedSchedule({ planSchedule: null, planScheduleBuild: [legacyWeek] }),
+    true,
   );
 });

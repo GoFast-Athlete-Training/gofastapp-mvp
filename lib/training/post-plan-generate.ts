@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 import { executePlanGenerate } from "@/lib/training/execute-plan-generate";
@@ -63,21 +62,8 @@ export async function planGeneratePostHandler(
       }
     }
 
-    /** Regenerate replaces stale planSchedule JSON (e.g. pre–race-week-fix last week that was race-only). */
-    const scheduleExists =
-      plan.planSchedule != null &&
-      Array.isArray(plan.planSchedule) &&
-      (plan.planSchedule as unknown[]).length > 0;
-    if (scheduleExists) {
-      await prisma.training_plans.update({
-        where: { id: trainingPlanId },
-        data: {
-          planSchedule: Prisma.JsonNull,
-          cyclePoolData: Prisma.JsonNull,
-          updatedAt: new Date(),
-        },
-      });
-    }
+    // Regenerate overwrites planSchedule on successful executePlanGenerate only.
+    // Do not clear schedule beforehand — a failed generate would leave the athlete with no schedule.
 
     const prefs = await prisma.trainingPreferences.findUnique({
       where: { athleteId: athlete.id },

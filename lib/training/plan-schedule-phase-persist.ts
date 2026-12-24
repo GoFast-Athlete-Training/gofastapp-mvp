@@ -72,3 +72,15 @@ export function resolvePlanScheduleFromPlanRow(row: {
   }
   return primary ?? null;
 }
+
+export type PlanScheduleSourceRow = Parameters<typeof resolvePlanScheduleFromPlanRow>[0];
+
+/** Non-empty schedule JSON after legacy phase merge (same source as GET /api/training/plan/week). */
+export function resolvedPlanScheduleArray(row: PlanScheduleSourceRow): unknown[] {
+  const resolved = resolvePlanScheduleFromPlanRow(row);
+  return Array.isArray(resolved) ? resolved : [];
+}
+
+export function planRowHasResolvedSchedule(row: PlanScheduleSourceRow): boolean {
+  return resolvedPlanScheduleArray(row).length > 0;
+}

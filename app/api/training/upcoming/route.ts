@@ -4,7 +4,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 import { buildPlanWeekCards } from "@/lib/training/plan-week-cards";
-import { resolvePlanScheduleFromPlanRow } from "@/lib/training/plan-schedule-phase-persist";
+import {
+  planRowHasResolvedSchedule,
+  resolvePlanScheduleFromPlanRow,
+} from "@/lib/training/plan-schedule-phase-persist";
 import { workoutHasActuals } from "@/lib/training/workout-has-actuals";
 import {
   currentTrainingWeekNumber,
@@ -110,12 +113,14 @@ export async function GET(request: NextRequest) {
     const merged: UpcomingSessionJson[] = [];
     const planKeysSet = new Set<string>();
 
-    if (
-      plan &&
-      plan.planSchedule != null &&
-      Array.isArray(plan.planSchedule) &&
-      plan.totalWeeks >= 1
-    ) {
+    const resolvedPlanSchedule = plan ? resolvePlanScheduleFromPlanRow(plan) : null;
+    const planHasSchedule =
+      plan != null &&
+      plan.totalWeeks >= 1 &&
+      Array.isArray(resolvedPlanSchedule) &&
+      resolvedPlanSchedule.length > 0;
+
+    if (plan && planHasSchedule) {
       const effectiveWeeks = effectiveTrainingWeekCount(
         plan.startDate,
         plan.totalWeeks,
@@ -249,17 +254,12 @@ export async function GET(request: NextRequest) {
 
     const sessions = merged.slice(0, limit);
 
-    const planScheduleArr =
-      plan?.planSchedule != null &&
-      Array.isArray(plan.planSchedule as unknown[])
-        ? (plan.planSchedule as unknown[])
-        : [];
     const activePlanSummary = plan
       ? {
           planId: plan.id,
           athleteRaceId: plan.athleteRaceId ?? null,
           name: plan.name,
-          hasSchedule: planScheduleArr.length > 0,
+          hasSchedule: planRowHasResolvedSchedule(plan),
           weekNumber: planWeekNumber,
           totalWeeks: planTotalWeeks,
         }
