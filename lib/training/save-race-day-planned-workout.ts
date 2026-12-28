@@ -251,10 +251,13 @@ export async function upsertRaceDayPlannedWorkout(params: {
       plannedWorkoutId: pwId,
       stepOrder: s.stepOrder,
       title: s.title,
+      intensity: s.intensity ?? undefined,
       durationType: s.durationType,
       durationValue: s.durationValue,
       targets: s.targets as object | undefined,
       repeatCount: s.repeatCount ?? undefined,
+      recoveryDurationType: s.recoveryDurationType ?? undefined,
+      recoveryDurationValue: s.recoveryDurationValue ?? undefined,
       paceTargetEncodingVersion: 2,
       updatedAt: new Date(),
     }));

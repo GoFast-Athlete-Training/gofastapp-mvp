@@ -9,12 +9,12 @@ import { segmentSnapshotDocumentFromDbRows } from "./workout-segment-snapshot";
 
 const plannedInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
-  workout_catalogue: { select: { workBasePaceOffsetSecPerMile: true, name: true } },
+  workout_catalogue: { select: { workoutBody: true, title: true } },
 } as const;
 
 const spawnedInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
-  workout_catalogue: { select: { workBasePaceOffsetSecPerMile: true, name: true } },
+  workout_catalogue: { select: { workoutBody: true, title: true } },
 } as const;
 
 export type PlannedWorkoutForSpawn = Prisma.planned_workoutsGetPayload<{
@@ -34,7 +34,7 @@ export type SpawnedWorkoutForApply = {
     stepOrder: number;
     paceTargetEncodingVersion: number;
   }[];
-  workout_catalogue: { workBasePaceOffsetSecPerMile: number | null } | null;
+  workout_catalogue: { workoutBody: unknown; title: string } | null;
 };
 
 export async function loadPlannedWorkoutForSpawn(
@@ -159,6 +159,7 @@ export async function spawnWorkoutFromPlanned(
         workoutId: instanceId,
         stepOrder: s.stepOrder,
         title: s.title,
+        intensity: s.intensity,
         durationType: s.durationType,
         durationValue: s.durationValue,
         targets: s.targets as object | undefined,

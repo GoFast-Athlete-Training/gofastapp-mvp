@@ -4,24 +4,51 @@
  */
 import { PrismaClient, WorkoutType } from "@prisma/client";
 import { legacyCatalogueToWorkoutBody } from "../lib/training/catalogue-legacy-to-workout-body";
+import { parseWorkoutBody } from "../lib/training/workout-body-parse";
 import { syncPhasePresetImprint, type PhaseWorkoutSelection } from "../lib/training/phase-preset-imprint";
 
 const prisma = new PrismaClient();
+const force = process.argv.includes("--force");
 
 async function backfillCatalogueBodies() {
   const rows = await prisma.workout_catalogue.findMany();
   let n = 0;
+  const failed: string[] = [];
   for (const row of rows) {
-    if (row.workoutBody != null) continue;
-    const body = legacyCatalogueToWorkoutBody(row);
-    if (!body) continue;
-    await prisma.workout_catalogue.update({
-      where: { id: row.id },
-      data: { workoutBody: body as object },
-    });
-    n++;
+    if (!force && parseWorkoutBody(row.workoutBody)) continue;
+    try {
+      const body = legacyCatalogueToWorkoutBody(row);
+      if (!body.items.length) {
+        failed.push(`${row.slug ?? row.id} ${row.title} (${row.workoutType}): empty body`);
+        continue;
+      }
+      await prisma.workout_catalogue.update({
+        where: { id: row.id },
+        data: { workoutBody: body as object },
+      });
+      n++;
+    } catch (e) {
+      failed.push(
+        `${row.slug ?? row.id} ${row.title} (${row.workoutType}): ${e instanceof Error ? e.message : String(e)}`
+      );
+    }
   }
   console.log(`Catalogue workoutBody backfill: ${n} rows`);
+  if (failed.length > 0) {
+    console.error("Failed rows:");
+    for (const line of failed) console.error(`  ${line}`);
+    throw new Error(`${failed.length} catalogue rows could not convert`);
+  }
+  const remaining = (await prisma.workout_catalogue.findMany()).filter(
+    (r) => !parseWorkoutBody(r.workoutBody)
+  );
+  if (remaining.length > 0) {
+    throw new Error(
+      `${remaining.length} catalogue rows still missing workoutBody: ${remaining
+        .map((r) => r.slug ?? r.title)
+        .join(", ")}`
+    );
+  }
 }
 
 const CONFIG_MAP: {

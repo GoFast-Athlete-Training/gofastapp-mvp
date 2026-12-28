@@ -26,7 +26,7 @@ function mapConfigPositions(
         catalogueWorkoutId: string | null;
         workout_catalogue: {
           id: string;
-          name: string;
+          title: string;
           slug: string | null;
         } | null;
       }[]
@@ -39,7 +39,7 @@ function mapConfigPositions(
       cyclePosition: r.cyclePosition,
       distributionWeight: r.distributionWeight,
       catalogueId: r.catalogueWorkoutId,
-      catalogueName: r.workout_catalogue?.name ?? null,
+      catalogueName: r.workout_catalogue?.title ?? null,
       catalogueSlug: r.workout_catalogue?.slug ?? null,
     }));
 }

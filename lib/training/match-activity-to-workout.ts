@@ -46,7 +46,7 @@ function isRunningActivityType(activityType: string | null | undefined): boolean
 
 const plannedMatchInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
-  workout_catalogue: { select: { workBasePaceOffsetSecPerMile: true, name: true } },
+  workout_catalogue: { select: { workoutBody: true, title: true } },
 };
 
 type PlannedMatchRow = Awaited<
@@ -58,7 +58,7 @@ type PlannedMatchRow = Awaited<
 
 const workoutMatchInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
-  workout_catalogue: { select: { workBasePaceOffsetSecPerMile: true, name: true } },
+  workout_catalogue: { select: { workoutBody: true, title: true } },
 };
 
 type WorkoutMatchRow = Awaited<
@@ -156,7 +156,7 @@ function plannedScoreInput(planned: PlannedMatchRow) {
     workoutType: planned.workoutType,
     dayAssigned: planned.dayAssigned,
     planId: planned.planId,
-    catalogueName: planned.workout_catalogue?.name ?? null,
+    catalogueName: planned.workout_catalogue?.title ?? null,
   };
 }
 
@@ -170,7 +170,7 @@ function workoutScoreInput(workout: WorkoutMatchRow) {
     workoutType: workout.workoutType,
     dayAssigned: workout.dayAssigned,
     planId: workout.planId,
-    catalogueName: workout.workout_catalogue?.name ?? null,
+    catalogueName: workout.workout_catalogue?.title ?? null,
   };
 }
 
@@ -457,7 +457,7 @@ export async function tryMatchActivityToTrainingWorkout(
             workoutType: plannedCandidate.workoutType,
             dayAssigned: plannedCandidate.dayAssigned,
             planId: plannedCandidate.planId,
-            catalogueName: plannedCandidate.workout_catalogue?.name ?? null,
+            catalogueName: plannedCandidate.workout_catalogue?.title ?? null,
             estimatedDistanceInMeters: plannedCandidate.estimatedDistanceInMeters,
           })
           ? 1
@@ -543,7 +543,7 @@ export async function tryMatchActivityToTrainingWorkout(
           plannedWorkoutId: plannedCandidate.id,
           rawGarminWorkoutName: activity.activityName,
           rawPlannedWorkoutName: plannedCandidate.title,
-          catalogueName: plannedCandidate.workout_catalogue?.name ?? null,
+          catalogueName: plannedCandidate.workout_catalogue?.title ?? null,
           garminNameProperty: "athlete_activities.activityName",
           titleMatch: titleMatchCount === 1,
           matchCandidateFound: true,
@@ -558,7 +558,7 @@ export async function tryMatchActivityToTrainingWorkout(
           plannedWorkoutId: plannedCandidate.id,
           rawGarminWorkoutName: activity.activityName,
           rawPlannedWorkoutName: plannedCandidate.title,
-          catalogueName: plannedCandidate.workout_catalogue?.name ?? null,
+          catalogueName: plannedCandidate.workout_catalogue?.title ?? null,
           garminNameProperty: "athlete_activities.activityName",
           titleMatch: titleMatchCount === 1,
           matchCandidateFound: true,
@@ -575,7 +575,7 @@ export async function tryMatchActivityToTrainingWorkout(
       plannedWorkoutId: plannedCandidate.id,
       rawGarminWorkoutName: activity.activityName,
       rawPlannedWorkoutName: plannedCandidate.title,
-      catalogueName: plannedCandidate.workout_catalogue?.name ?? null,
+      catalogueName: plannedCandidate.workout_catalogue?.title ?? null,
       garminNameProperty: "athlete_activities.activityName",
       titleMatch: titleMatchCount === 1,
       matchCandidateFound: true,

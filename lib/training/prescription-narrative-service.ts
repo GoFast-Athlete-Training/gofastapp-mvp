@@ -5,6 +5,27 @@
 
 import { prisma } from "@/lib/prisma";
 import type { WorkoutType } from "@prisma/client";
+import { firstWorkPaceOffset } from "@/lib/training/catalogue-body-miles";
+import { isMarathonPaceKey } from "@/lib/training/workout-body-types";
+
+function bodyHasMarathonPace(body: unknown): boolean {
+  if (!body || typeof body !== "object" || !("items" in body)) return false;
+  const items = (body as { items?: unknown }).items;
+  if (!Array.isArray(items)) return false;
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as { paceKey?: unknown; legs?: unknown };
+    if (typeof rec.paceKey === "string" && isMarathonPaceKey(rec.paceKey)) return true;
+    if (Array.isArray(rec.legs)) {
+      for (const leg of rec.legs) {
+        if (leg && typeof leg === "object" && typeof (leg as { paceKey?: unknown }).paceKey === "string") {
+          if (isMarathonPaceKey((leg as { paceKey: string }).paceKey)) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
 
 const SKIP_TYPES: ReadonlySet<WorkoutType> = new Set(["Intervals", "Tempo"]);
 
@@ -43,18 +64,12 @@ export async function ensureWorkoutPrescriptionNarrative(params: {
       catalogueWorkoutId: true,
       workout_catalogue: {
         select: {
-          name: true,
+          title: true,
           slug: true,
           notes: true,
           trainingIntent: true,
           workoutType: true,
-          paceAnchor: true,
-          mpFraction: true,
-          mpTotalMiles: true,
-          workPaceOffsetSecPerMile: true,
-          recoveryPaceOffsetSecPerMile: true,
-          workBaseReps: true,
-          workBaseRepMeters: true,
+          workoutBody: true,
         },
       },
       training_plans: {
@@ -75,7 +90,7 @@ export async function ensureWorkoutPrescriptionNarrative(params: {
     },
   });
 
-  if (!workout?.workout_catalogue?.name || SKIP_TYPES.has(workout.workoutType)) {
+  if (!workout?.workout_catalogue?.title || SKIP_TYPES.has(workout.workoutType)) {
     return;
   }
   if (workout.prescriptionNarrative?.trim()) {
@@ -104,16 +119,12 @@ export async function ensureWorkoutPrescriptionNarrative(params: {
         : null;
 
   const catalogueContext = {
-    name: cat.name,
+    name: cat.title,
     slug: cat.slug,
     catalogueWorkoutType: cat.workoutType,
-    paceAnchor: cat.paceAnchor,
-    workPaceOffsetSecPerMile: cat.workPaceOffsetSecPerMile,
-    recoveryPaceOffsetSecPerMile: cat.recoveryPaceOffsetSecPerMile,
-    hasMarathonBlock:
-      cat.mpFraction != null && Number(cat.mpFraction) > 0
-        ? true
-        : cat.mpTotalMiles != null && Number(cat.mpTotalMiles) > 0,
+    workoutBody: cat.workoutBody,
+    workPaceOffsetSecPerMile: firstWorkPaceOffset(cat.workoutBody),
+    hasMarathonBlock: bodyHasMarathonPace(cat.workoutBody),
     notes: cat.notes,
     trainingIntent: cat.trainingIntent,
   };
@@ -230,18 +241,12 @@ export async function ensurePlannedWorkoutPrescriptionNarrative(params: {
       catalogueWorkoutId: true,
       workout_catalogue: {
         select: {
-          name: true,
+          title: true,
           slug: true,
           notes: true,
           trainingIntent: true,
           workoutType: true,
-          paceAnchor: true,
-          mpFraction: true,
-          mpTotalMiles: true,
-          workPaceOffsetSecPerMile: true,
-          recoveryPaceOffsetSecPerMile: true,
-          workBaseReps: true,
-          workBaseRepMeters: true,
+          workoutBody: true,
         },
       },
       training_plans: {
@@ -262,7 +267,7 @@ export async function ensurePlannedWorkoutPrescriptionNarrative(params: {
     },
   });
 
-  if (!planned?.workout_catalogue?.name || SKIP_TYPES.has(planned.workoutType)) {
+  if (!planned?.workout_catalogue?.title || SKIP_TYPES.has(planned.workoutType)) {
     return;
   }
   if (planned.prescriptionNarrative?.trim()) {
@@ -282,16 +287,12 @@ export async function ensurePlannedWorkoutPrescriptionNarrative(params: {
   const anchorPaceDisplay = athlete.fiveKPace?.trim() || null;
 
   const catalogueContext = {
-    name: cat.name,
+    name: cat.title,
     slug: cat.slug,
     catalogueWorkoutType: cat.workoutType,
-    paceAnchor: cat.paceAnchor,
-    workPaceOffsetSecPerMile: cat.workPaceOffsetSecPerMile,
-    recoveryPaceOffsetSecPerMile: cat.recoveryPaceOffsetSecPerMile,
-    hasMarathonBlock:
-      cat.mpFraction != null && Number(cat.mpFraction) > 0
-        ? true
-        : cat.mpTotalMiles != null && Number(cat.mpTotalMiles) > 0,
+    workoutBody: cat.workoutBody,
+    workPaceOffsetSecPerMile: firstWorkPaceOffset(cat.workoutBody),
+    hasMarathonBlock: bodyHasMarathonPace(cat.workoutBody),
     notes: cat.notes,
     trainingIntent: cat.trainingIntent,
   };

@@ -6,27 +6,36 @@ test("pickClosestCatalogueEntry prefers structured tempo for multi-block hint", 
   const catalogue = [
     {
       id: "easy-only",
-      name: "Easy 6",
+      title: "Easy 6",
       slug: "easy-6",
       workoutType: "Tempo" as const,
-      segmentPaceDist: null,
-      warmupMiles: null,
-      cooldownMiles: null,
-      workBaseMiles: 6,
-      workBaseReps: null,
-      workBaseRepMeters: null,
+      workoutBody: {
+        version: 1,
+        items: [
+          {
+            kind: "leg",
+            title: "Work",
+            durationType: "DISTANCE",
+            durationValue: 6,
+            distanceUnit: "miles",
+            intensity: "ACTIVE",
+          },
+        ],
+      },
     },
     {
       id: "wu-tempo-cd",
-      name: "2-2-2 Tempo",
+      title: "2-2-2 Tempo",
       slug: "2-2-2-tempo",
       workoutType: "Tempo" as const,
-      segmentPaceDist: null,
-      warmupMiles: 2,
-      cooldownMiles: 2,
-      workBaseMiles: 2,
-      workBaseReps: null,
-      workBaseRepMeters: null,
+      workoutBody: {
+        version: 1,
+        items: [
+          { kind: "leg", title: "Warmup", durationType: "DISTANCE", durationValue: 2, distanceUnit: "miles", intensity: "WARMUP" },
+          { kind: "leg", title: "Work", durationType: "DISTANCE", durationValue: 2, distanceUnit: "miles", intensity: "ACTIVE" },
+          { kind: "leg", title: "Cooldown", durationType: "DISTANCE", durationValue: 2, distanceUnit: "miles", intensity: "COOLDOWN" },
+        ],
+      },
     },
   ];
   const match = pickClosestCatalogueEntry({

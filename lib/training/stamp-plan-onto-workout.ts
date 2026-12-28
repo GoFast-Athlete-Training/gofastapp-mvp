@@ -13,7 +13,7 @@ import { syncActivityDetailToLinkedWorkout } from "./apply-activity-to-workout";
 
 const spawnedInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
-  workout_catalogue: { select: { workBasePaceOffsetSecPerMile: true, name: true } },
+  workout_catalogue: { select: { workoutBody: true, title: true } },
 } as const;
 
 export async function stampPlannedPrescribeOntoWorkout(params: {
@@ -74,6 +74,7 @@ export async function stampPlannedPrescribeOntoWorkout(params: {
         workoutId,
         stepOrder: s.stepOrder,
         title: s.title,
+        intensity: s.intensity,
         durationType: s.durationType,
         durationValue: s.durationValue,
         targets: s.targets as object | undefined,

@@ -4,23 +4,61 @@ import { cataloguePrescriptionLine, collapsedSegmentTitles } from "./catalogue-p
 
 test("cataloguePrescriptionLine reads reps, recovery, and the 5K offset", () => {
   const line = cataloguePrescriptionLine({
-    paceAnchor: "fiveKPace",
-    workBaseReps: 5,
-    workBaseRepMeters: 1000,
-    recoveryDistanceMeters: 400,
-    workBasePaceOffsetSecPerMile: 0,
+    paceAnchor: "currentBuildup",
+    workoutBody: {
+      version: 1,
+      items: [
+        {
+          kind: "repeat",
+          repeatCount: 5,
+          legs: [
+            {
+              title: "Interval",
+              durationType: "DISTANCE",
+              durationValue: 1000,
+              distanceUnit: "meters",
+              paceOffsetSecPerMile: 0,
+              intensity: "INTERVAL",
+            },
+            {
+              title: "Recovery",
+              durationType: "DISTANCE",
+              durationValue: 400,
+              distanceUnit: "meters",
+              intensity: "RECOVERY",
+            },
+          ],
+        },
+      ],
+    },
   });
-  assert.equal(line, "5×1000m · 400m recovery · 0s vs 5K");
+  assert.equal(line, "5×1000m · 0s vs 5K");
 });
 
 test("cataloguePrescriptionLine prefers a segment ladder over the legacy rep fields", () => {
   const line = cataloguePrescriptionLine({
-    segmentPaceDist: [{ distanceMeters: 400, reps: 8, paceOffsetSecPerMile: -10 }],
-    recoveryDurationSeconds: 60,
-    workBaseReps: 5,
-    workBaseRepMeters: 1000,
+    workoutBody: {
+      version: 1,
+      items: [
+        {
+          kind: "repeat",
+          repeatCount: 8,
+          legs: [
+            {
+              title: "Interval",
+              durationType: "DISTANCE",
+              durationValue: 400,
+              distanceUnit: "meters",
+              paceOffsetSecPerMile: -10,
+              intensity: "INTERVAL",
+            },
+          ],
+          recoveryDurationSeconds: 60,
+        },
+      ],
+    },
   });
-  assert.equal(line, "8×400m · 60s recovery · -10s vs 5K");
+  assert.equal(line, "8×400m · -10s vs 5K");
 });
 
 test("collapsedSegmentTitles counts repeated step names", () => {

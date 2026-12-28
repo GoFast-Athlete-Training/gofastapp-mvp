@@ -13,8 +13,7 @@ export type WorkoutLegIntensity =
   | "COOLDOWN"
   | "ACTIVE"
   | "RECOVERY"
-  | "INTERVAL"
-  | null;
+  | "INTERVAL";
 
 export type WorkoutBodyLeg = {
   title: string;
@@ -24,11 +23,16 @@ export type WorkoutBodyLeg = {
   distanceUnit?: WorkoutLegDistanceUnit;
   paceOffsetSecPerMile?: number | null;
   paceKey?: string | null;
-  intensity?: WorkoutLegIntensity;
+  intensity: WorkoutLegIntensity;
+  intendedHeartRateZone?: string | null;
+  intendedHRBpmLow?: number | null;
+  intendedHRBpmHigh?: number | null;
   /** When true, materializer uses schedule day miles for this leg (Easy straight runs). */
   useScheduleMiles?: boolean;
   /** Scale leg distance to remaining schedule miles after fixed bookends (legacy long-run). */
   scaleToScheduleRemainder?: boolean;
+  /** Share of scheduled day miles (0–1). Used by MP / fraction long runs. */
+  fractionOfSchedule?: number | null;
 };
 
 export type WorkoutBodyRepeat = {
@@ -51,3 +55,8 @@ export type PhaseRotationRef = {
   catalogueWorkoutId?: string | null;
   slug?: string | null;
 };
+
+export function isMarathonPaceKey(paceKey: string | null | undefined): boolean {
+  const k = (paceKey ?? "").trim().toLowerCase().replace(/[\s_-]/g, "");
+  return k === "marathonpace" || k === "mp" || k === "goalracepace";
+}

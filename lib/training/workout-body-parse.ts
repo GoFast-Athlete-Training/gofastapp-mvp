@@ -4,10 +4,36 @@ import {
   type WorkoutBodyLeg,
   type WorkoutBodyRepeat,
   type WorkoutBodyV1,
+  type WorkoutLegIntensity,
 } from "@/lib/training/workout-body-types";
+
+const INTENSITIES = new Set<WorkoutLegIntensity>([
+  "WARMUP",
+  "COOLDOWN",
+  "ACTIVE",
+  "RECOVERY",
+  "INTERVAL",
+]);
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function parseIntensity(raw: unknown, title: string): WorkoutLegIntensity {
+  if (typeof raw === "string" && INTENSITIES.has(raw as WorkoutLegIntensity)) {
+    return raw as WorkoutLegIntensity;
+  }
+  const t = title.toLowerCase();
+  if (t.includes("warmup") || t.includes("warm-up")) return "WARMUP";
+  if (t.includes("cooldown") || t.includes("cool-down")) return "COOLDOWN";
+  if (t.includes("recovery") || t.includes("jog") || t.includes("rest")) return "RECOVERY";
+  return "ACTIVE";
+}
+
+function parseHrInt(raw: unknown): number | null {
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.round(n) : null;
 }
 
 function parseLeg(raw: Record<string, unknown>): WorkoutBodyLeg | null {
@@ -36,16 +62,21 @@ function parseLeg(raw: Record<string, unknown>): WorkoutBodyLeg | null {
           ? Number(raw.paceOffsetSecPerMile)
           : null,
     paceKey: typeof raw.paceKey === "string" ? raw.paceKey : null,
-    intensity:
-      raw.intensity === "WARMUP" ||
-      raw.intensity === "COOLDOWN" ||
-      raw.intensity === "ACTIVE" ||
-      raw.intensity === "RECOVERY" ||
-      raw.intensity === "INTERVAL"
-        ? raw.intensity
+    intensity: parseIntensity(raw.intensity, title),
+    intendedHeartRateZone:
+      typeof raw.intendedHeartRateZone === "string"
+        ? raw.intendedHeartRateZone.trim() || null
         : null,
+    intendedHRBpmLow: parseHrInt(raw.intendedHRBpmLow),
+    intendedHRBpmHigh: parseHrInt(raw.intendedHRBpmHigh),
     useScheduleMiles: raw.useScheduleMiles === true,
     scaleToScheduleRemainder: raw.scaleToScheduleRemainder === true,
+    fractionOfSchedule:
+      raw.fractionOfSchedule == null
+        ? null
+        : Number.isFinite(Number(raw.fractionOfSchedule))
+          ? Number(raw.fractionOfSchedule)
+          : null,
   };
 }
 
@@ -101,4 +132,17 @@ export function parseWorkoutBody(json: unknown): WorkoutBodyV1 | null {
 
 export function workoutBodyFromJsonField(json: unknown): WorkoutBodyV1 | null {
   return parseWorkoutBody(json);
+}
+
+export function workoutBodyHasNamedSteps(body: WorkoutBodyV1): boolean {
+  for (const item of body.items) {
+    if (item.kind === "repeat") {
+      for (const leg of item.legs) {
+        if (!leg.title.trim() || leg.title.trim() === "Work") return false;
+      }
+    } else if (!item.title.trim() || item.title.trim() === "Work") {
+      return false;
+    }
+  }
+  return true;
 }

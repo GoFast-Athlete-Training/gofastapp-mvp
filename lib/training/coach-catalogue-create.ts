@@ -2,13 +2,13 @@ import type { WorkoutType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bodyToCatalogueRow } from "@/lib/training/catalogue-row";
 import { newEntityId } from "@/lib/training/new-entity-id";
-import { PACE_ANCHOR_CURRENT_BUILDUP } from "@/lib/training/goal-pace-calculator";
 import {
   athleteCatalogueBrowseSelect,
   defaultFieldsForType,
 } from "@/lib/training/athlete-catalogue-create";
 import { allocateUniqueCatalogueSlug } from "@/lib/training/allocate-unique-catalogue-slug";
 import { USER_GENERATED_STATUS } from "@/lib/gofast-publishing";
+import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
 
 const ALLOWED_TYPES = new Set<WorkoutType>(["Tempo", "Intervals"]);
 
@@ -26,7 +26,7 @@ export const coachCatalogueBrowseSelect = {
 
 export function coachLibraryWhere(
   coachId: string,
-  extra?: { name?: string; workoutType?: WorkoutType; id?: string }
+  extra?: { title?: string; workoutType?: WorkoutType; id?: string }
 ) {
   return {
     publishingStatus: USER_GENERATED_STATUS,
@@ -37,9 +37,9 @@ export function coachLibraryWhere(
 }
 
 export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInput) {
-  const name = input.name.trim();
-  if (!name) {
-    throw new Error("Workout name is required");
+  const title = input.name.trim();
+  if (!title) {
+    throw new Error("Workout title is required");
   }
   if (!ALLOWED_TYPES.has(input.workoutType)) {
     throw new Error("Only Tempo and Intervals workouts can be created here");
@@ -48,15 +48,15 @@ export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInp
   const description = input.description?.trim() || null;
 
   const existing = await prisma.workout_catalogue.findFirst({
-    where: coachLibraryWhere(input.coachId, { name, workoutType: input.workoutType }),
+    where: coachLibraryWhere(input.coachId, { title, workoutType: input.workoutType }),
     select: { id: true },
   });
   if (existing) {
-    throw new Error("You already have a workout with this name");
+    throw new Error("You already have a workout with this title");
   }
 
   const now = new Date();
-  const slug = await allocateUniqueCatalogueSlug(name);
+  const slug = await allocateUniqueCatalogueSlug(title);
   const authorship = {
     authorType: "COACH" as const,
     authorId: input.coachId,
@@ -68,7 +68,7 @@ export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInp
   if (input.parsedFields && Object.keys(input.parsedFields).length > 0) {
     const merged = {
       ...input.parsedFields,
-      name,
+      title,
       workoutType: input.workoutType,
       description: description ?? input.parsedFields.description ?? null,
     };
@@ -85,25 +85,20 @@ export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInp
     const defaults = defaultFieldsForType(input.workoutType);
     rowData = {
       id: newEntityId(),
-      name,
+      title,
       description,
       workoutType: input.workoutType,
       ...authorship,
-      paceAnchor: PACE_ANCHOR_CURRENT_BUILDUP,
-      mpBlockProgression: "flat",
+      workoutBody: legacyCatalogueToWorkoutBody({
+        workoutType: input.workoutType,
+        ...defaults,
+      }),
       updatedAt: now,
-      ...defaults,
     };
   }
 
   if (!("id" in rowData) || !rowData.id) {
     rowData.id = newEntityId();
-  }
-  if (!("paceAnchor" in rowData) || !rowData.paceAnchor) {
-    rowData.paceAnchor = PACE_ANCHOR_CURRENT_BUILDUP;
-  }
-  if (!("mpBlockProgression" in rowData) || !rowData.mpBlockProgression) {
-    rowData.mpBlockProgression = "flat";
   }
 
   return prisma.workout_catalogue.create({

@@ -18,46 +18,36 @@ import {
   computeMatchedWorkoutAerobicCeilingCredit,
 } from "@/lib/training/match-activity-to-workout";
 import { computeNextAerobicCeilingBpm } from "@/lib/training/apply-aerobic-ceiling-credit";
+import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
 
 function baseLongRunMpCatalogue(
   overrides: Partial<workout_catalogue> = {}
 ): workout_catalogue {
   return {
     id: "ctest",
-    name: "Test",
+    title: "Test",
     slug: "test",
     runSubType: "MP",
-    segmentPaceDist: null,
-    warmupFraction: null,
-    workFraction: null,
-    cooldownFraction: null,
-    workBaseMiles: null,
-    workBasePaceOffsetSecPerMile: null,
-    workBaseReps: null,
-    workBaseRepMeters: null,
-    recoveryDistanceMeters: null,
-    warmupMiles: 2,
-    cooldownMiles: 2,
-    workPaceOffsetSecPerMile: null,
-    recoveryPaceOffsetSecPerMile: null,
-    intendedHeartRateZone: null,
-    intendedHRBpmLow: null,
-    intendedHRBpmHigh: null,
-    warmupPaceOffsetSecPerMile: null,
-    cooldownPaceOffsetSecPerMile: null,
+    workoutBody: legacyCatalogueToWorkoutBody({
+      workoutType: "LongRun",
+      paceAnchor: "mpSimulation",
+      warmupMiles: 2,
+      cooldownMiles: 2,
+    }),
     notes: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     workoutType: "LongRun",
     description: null,
-    paceAnchor: "mpSimulation",
-    mpFraction: null,
-    mpBlockPosition: null,
-    mpBlockProgression: "flat",
-    mpTotalMiles: null,
-    mpPaceOffsetSecPerMile: null,
-    recoveryDurationSeconds: null,
     trainingIntent: [],
+    authorType: null,
+    authorId: null,
+    publishingStatus: "published",
+    derivedFromCatalogueId: null,
+    aerobicCoefficient: null,
+    intensityCoefficient: null,
+    intensitySustainCoefficient: null,
+    aggregateIntensityCoefficient: null,
     ...overrides,
   } as workout_catalogue;
 }

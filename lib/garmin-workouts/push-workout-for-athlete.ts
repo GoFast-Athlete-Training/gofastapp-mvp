@@ -61,6 +61,7 @@ function garminScheduleYmdFromDate(date: Date): string {
 type DbSegmentForGarminPush = {
   stepOrder: number;
   title: string;
+  intensity?: string | null;
   durationType: string;
   durationValue: number;
   targets: unknown;
@@ -73,6 +74,7 @@ type DbSegmentForGarminPush = {
 function segmentCanonicalizeInputFromDb(seg: {
   stepOrder: number;
   title: string;
+  intensity?: string | null;
   durationType: string;
   durationValue: number;
   targets: unknown;
@@ -83,6 +85,7 @@ function segmentCanonicalizeInputFromDb(seg: {
   return {
     stepOrder: seg.stepOrder,
     title: seg.title,
+    intensity: (seg.intensity as SegmentCanonicalizeInput["intensity"]) ?? null,
     durationType: seg.durationType === "TIME" ? "TIME" : "DISTANCE",
     durationValue: seg.durationValue,
     targets: seg.targets as SegmentCanonicalizeInput["targets"],
@@ -98,6 +101,7 @@ function workoutSegmentForGarminAssembly(
     workoutId?: string;
     stepOrder: number;
     title?: string;
+    intensity?: string | null;
     durationType: string;
     durationValue: number;
     targets?: unknown;
@@ -114,6 +118,7 @@ function workoutSegmentForGarminAssembly(
     workoutId: seg.workoutId ?? workoutId,
     stepOrder: seg.stepOrder,
     title: seg.title ?? "Segment",
+    intensity: seg.intensity ?? null,
     durationType: seg.durationType === "TIME" ? "TIME" : "DISTANCE",
     durationValue: seg.durationValue,
     targets: seg.targets as WorkoutSegment["targets"],
@@ -337,7 +342,7 @@ export async function pushPlannedWorkoutToGarminForAthlete(
         include: {
           segments: { orderBy: { stepOrder: "asc" } },
           training_plans: { select: { id: true, startDate: true } },
-          workout_catalogue: { select: { name: true } },
+          workout_catalogue: { select: { title: true } },
         },
       });
 
@@ -392,7 +397,7 @@ export async function pushPlannedWorkoutToGarminForAthlete(
         title: planned.title,
         weekNumber: planned.weekNumber,
         dayAssigned: planned.dayAssigned,
-        catalogueName: planned.workout_catalogue?.name ?? null,
+        catalogueName: planned.workout_catalogue?.title ?? null,
         planId: planned.planId,
         workoutType: planned.workoutType,
         estimatedDistanceInMeters: planned.estimatedDistanceInMeters,
@@ -481,7 +486,7 @@ export async function pushWorkoutToGarminForAthlete(
         include: {
           segments: { orderBy: { stepOrder: "asc" } },
           training_plans: { select: { id: true, startDate: true } },
-          workout_catalogue: { select: { name: true } },
+          workout_catalogue: { select: { title: true } },
           planned_workout: {
             select: { id: true, planId: true, date: true },
           },
@@ -565,7 +570,7 @@ export async function pushWorkoutToGarminForAthlete(
             title: workout.title,
             weekNumber: workout.weekNumber,
             dayAssigned: workout.dayAssigned,
-            catalogueName: workout.workout_catalogue?.name ?? null,
+            catalogueName: workout.workout_catalogue?.title ?? null,
             planId: workout.planId,
             workoutType: workout.workoutType,
             estimatedDistanceInMeters: workout.estimatedDistanceInMeters,

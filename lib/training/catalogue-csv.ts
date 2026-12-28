@@ -4,42 +4,13 @@ import { bodyToCatalogueRow, type CatalogueRowInput } from "@/lib/training/catal
 export const CATALOGUE_EXPORT_COLUMNS = [
   "id",
   "slug",
-  "authorType",
-  "authorId",
-  "publishingStatus",
-  "derivedFromCatalogueId",
-  "name",
+  "title",
+  "workoutType",
   "runSubType",
   "description",
-  "workoutType",
-  "paceAnchor",
-  "mpFraction",
-  "mpBlockPosition",
-  "mpBlockProgression",
-  "mpTotalMiles",
-  "mpPaceOffsetSecPerMile",
-  "workBaseReps",
-  "workBaseRepMeters",
-  "workBaseMiles",
-  "recoveryDistanceMeters",
-  "recoveryDurationSeconds",
-  "warmupMiles",
-  "warmupPaceOffsetSecPerMile",
-  "cooldownMiles",
-  "cooldownPaceOffsetSecPerMile",
-  "workPaceOffsetSecPerMile",
-  "workBasePaceOffsetSecPerMile",
-  "recoveryPaceOffsetSecPerMile",
-  "intendedHeartRateZone",
-  "intendedHRBpmLow",
-  "intendedHRBpmHigh",
   "notes",
   "trainingIntent",
   "workoutBody",
-  "segmentPaceDist",
-  "warmupFraction",
-  "workFraction",
-  "cooldownFraction",
   "aerobicCoefficient",
   "intensityCoefficient",
   "intensitySustainCoefficient",
@@ -52,12 +23,11 @@ function csvEscape(cell: string): string {
 }
 
 function cellValue(row: workout_catalogue, col: (typeof CATALOGUE_EXPORT_COLUMNS)[number]): string {
-  if (col === "trainingIntent") {
-    return (row.trainingIntent ?? []).join(" | ");
+  if (col === "workoutBody") {
+    return row.workoutBody == null ? "" : JSON.stringify(row.workoutBody);
   }
-  if (col === "segmentPaceDist" || col === "workoutBody") {
-    const v = row[col as "segmentPaceDist" | "workoutBody"];
-    return v == null ? "" : JSON.stringify(v);
+  if (col === "trainingIntent") {
+    return row.trainingIntent.length > 0 ? JSON.stringify(row.trainingIntent) : "";
   }
   const v = row[col as keyof workout_catalogue];
   if (v === null || v === undefined) return "";
@@ -126,7 +96,7 @@ export function csvRecordToCatalogueBody(
     if (k === "id" || k === "slug" || k === "authorType" || k === "authorId") continue;
     if (k === "publishingStatus" || k === "derivedFromCatalogueId") continue;
     if (v === "") continue;
-    if (k === "workoutBody" || k === "segmentPaceDist") {
+    if (k === "workoutBody") {
       try {
         body[k] = JSON.parse(v) as unknown;
       } catch {
@@ -135,12 +105,22 @@ export function csvRecordToCatalogueBody(
       continue;
     }
     if (k === "trainingIntent") {
-      body.trainingIntent = v.includes("|")
-        ? v.split("|").map((s) => s.trim()).filter(Boolean)
-        : v;
+      const trimmed = v.trim();
+      if (trimmed.startsWith("[")) {
+        try {
+          body[k] = JSON.parse(trimmed) as unknown;
+        } catch {
+          body[k] = trimmed;
+        }
+      } else {
+        body[k] = trimmed.split("|").map((part) => part.trim()).filter(Boolean);
+      }
       continue;
     }
     body[k] = v;
+  }
+  if (!body.title && typeof record.name === "string" && record.name.trim()) {
+    body.title = record.name.trim();
   }
   return body;
 }
@@ -172,10 +152,13 @@ export function parseCsvCataloguePatchRow(
     return { ok: false, index, error: "Patch rows require id or slug" };
   }
   const body = csvRecordToCatalogueBody(record);
-  const parsed = bodyToCatalogueRow({ ...body, name: body.name ?? record.name });
+  const parsed = bodyToCatalogueRow({
+    ...body,
+    title: body.title ?? record.title ?? record.name,
+  });
   if (!parsed.ok) return { ok: false, index, error: parsed.error };
-  if (!record.name?.trim() && id) {
-    delete (parsed.data as { name?: string }).name;
+  if (!record.title?.trim() && !record.name?.trim() && id) {
+    delete (parsed.data as { title?: string }).title;
   }
   return {
     ok: true,

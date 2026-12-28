@@ -3,17 +3,14 @@
  * Does not use mpFraction or invented defaults.
  */
 
-import type { workout_catalogue } from "@prisma/client";
-
-export type CatalogueBookendFields = Pick<
-  workout_catalogue,
-  | "warmupMiles"
-  | "cooldownMiles"
-  | "workBaseMiles"
-  | "warmupFraction"
-  | "workFraction"
-  | "cooldownFraction"
->;
+export type CatalogueBookendFields = {
+  warmupMiles?: number | null;
+  cooldownMiles?: number | null;
+  workBaseMiles?: number | null;
+  warmupFraction?: number | null;
+  workFraction?: number | null;
+  cooldownFraction?: number | null;
+};
 
 export type DistributeMode = "fractions" | "miles" | "hybrid" | "none";
 

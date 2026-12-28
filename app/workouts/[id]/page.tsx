@@ -35,6 +35,7 @@ import {
   workoutTargetTypeLabel,
 } from "@/lib/workout-generator/pace-calculator";
 import { PaceMiSplitEditor } from "@/components/workout/PaceMiSplitEditor";
+import { firstWorkPaceOffset } from "@/lib/training/catalogue-body-miles";
 import { parseSplitPaceToSecPerMile, secPerMileToSplitStrings } from "@/lib/workout/pace-mi-split";
 import {
   GOAL_RACE_MP_PRESETS,
@@ -152,18 +153,12 @@ interface MatchedActivitySummary {
 
 interface WorkoutCatalogue {
   id: string;
-  name: string;
+  title: string;
+  name?: string;
   slug?: string | null;
   workoutType: string;
-  workBaseReps: number | null;
-  workBaseRepMeters: number | null;
-  recoveryDistanceMeters: number | null;
-  recoveryDurationSeconds: number | null;
-  warmupMiles: number | null;
-  cooldownMiles: number | null;
-  workBasePaceOffsetSecPerMile: number | null;
-  recoveryPaceOffsetSecPerMile: number | null;
-  workPaceOffsetSecPerMile: number | null;
+  workoutBody?: unknown;
+  paceAnchor?: string | null;
   intendedHeartRateZone: string | null;
   intendedHRBpmLow: number | null;
   intendedHRBpmHigh: number | null;
@@ -229,7 +224,7 @@ function workoutListTitle(w: Pick<
     title: w.title,
     workoutType: w.workoutType,
     estimatedDistanceInMeters: w.estimatedDistanceInMeters ?? null,
-    catalogueName: w.catalogueName ?? w.workout_catalogue?.name ?? null,
+    catalogueName: w.catalogueName ?? w.workout_catalogue?.title ?? null,
     dayAssigned: w.dayAssigned,
     planId: w.planId,
   });
@@ -513,7 +508,7 @@ function CataloguePrescriptionCard({
   let inferredBand: string | null = null;
   if (!workoutTargetBand) {
     if (catalogue.workoutType === "Easy") {
-      const sec = paceSecFromAnchor(anchor, catalogue.workPaceOffsetSecPerMile, p.easy);
+      const sec = paceSecFromAnchor(anchor, firstWorkPaceOffset(catalogue.workoutBody), p.easy);
       inferredBand = `~${formatPaceMinPerMileFromSec(sec)}`;
     } else if (
       catalogue.workoutType === "LongRun" ||
@@ -522,7 +517,7 @@ function CataloguePrescriptionCard({
         catalogue.workoutType !== "SpeedDuration" &&
         catalogue.workoutType !== "Intervals")
     ) {
-      const sec = paceSecFromAnchor(anchor, catalogue.workPaceOffsetSecPerMile, p.longRun);
+      const sec = paceSecFromAnchor(anchor, firstWorkPaceOffset(catalogue.workoutBody), p.longRun);
       inferredBand = `~${formatPaceMinPerMileFromSec(sec)}`;
     }
   }
@@ -545,13 +540,13 @@ function CataloguePrescriptionCard({
         <li>
           Warmup / easy: ~
           {formatPaceMinPerMileFromSec(
-            paceSecFromAnchor(anchor, catalogue.recoveryPaceOffsetSecPerMile, p.easy)
+            paceSecFromAnchor(anchor, firstWorkPaceOffset(catalogue.workoutBody), p.easy)
           )}
         </li>
         <li>
           {catalogue.workoutType === "Tempo" ? "Tempo block" : "Workout block"}: ~
           {formatPaceMinPerMileFromSec(
-            paceSecFromAnchor(anchor, catalogue.workPaceOffsetSecPerMile, p.tempo)
+            paceSecFromAnchor(anchor, firstWorkPaceOffset(catalogue.workoutBody), p.tempo)
           )}
         </li>
         {totalMi != null && <li>Total scheduled distance ~{totalMi.toFixed(1)} mi</li>}
@@ -561,7 +556,7 @@ function CataloguePrescriptionCard({
   return (
     <div className={`${shell} rounded-lg p-6 mb-6`}>
       <h2 className="text-xl font-semibold text-gray-900 mb-1">Coach prescription</h2>
-      <p className="text-lg font-medium text-gray-900 mb-2">{catalogue.name}</p>
+      <p className="text-lg font-medium text-gray-900 mb-2">{catalogue.title}</p>
       {totalMi != null && (
         <p className="text-sm text-gray-600 mb-2">Scheduled ~{totalMi.toFixed(1)} mi</p>
       )}

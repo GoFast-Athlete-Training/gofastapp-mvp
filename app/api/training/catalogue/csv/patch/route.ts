@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
         }
 
         const rawBody = csvRecordToCatalogueBody(record);
-        if (!rawBody.name && existing.name) rawBody.name = existing.name;
+        if (!rawBody.title && existing.title) rawBody.title = existing.title;
         if (!rawBody.workoutType && existing.workoutType) {
           rawBody.workoutType = existing.workoutType;
         }
@@ -59,11 +59,11 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
-        const { name: _patchName, workoutType: _patchType, ...patch } = catalogueRowToPrismaWrite(
+        const { title: _patchTitle, workoutType: _patchType, ...patch } = catalogueRowToPrismaWrite(
           parsed.data,
           { includeSlug: false }
         );
-        void _patchName;
+        void _patchTitle;
         void _patchType;
         await tx.workout_catalogue.update({
           where: { id: existing.id },

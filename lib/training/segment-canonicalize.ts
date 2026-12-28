@@ -17,6 +17,7 @@ export type SegmentCanonicalizeInput = Pick<
   WorkoutStep,
   | "stepOrder"
   | "title"
+  | "intensity"
   | "durationType"
   | "durationValue"
   | "targets"
@@ -33,10 +34,19 @@ export type SegmentValidationIssue = {
   stepOrder?: number;
 };
 
+const STEP_INTENSITIES = new Set(["WARMUP", "COOLDOWN", "ACTIVE", "RECOVERY", "INTERVAL"]);
+
+function stepIntensity(raw: string | null | undefined): WorkoutStep["intensity"] {
+  if (raw == null) return null;
+  const v = raw.toUpperCase();
+  return STEP_INTENSITIES.has(v) ? (v as NonNullable<WorkoutStep["intensity"]>) : null;
+}
+
 function toWorkoutStep(seg: SegmentCanonicalizeInput, stepOrder: number): WorkoutStep {
   return {
     stepOrder,
     title: seg.title,
+    intensity: seg.intensity ?? null,
     durationType: seg.durationType === "TIME" ? "TIME" : "DISTANCE",
     durationValue: seg.durationValue,
     targets: seg.targets,
@@ -101,6 +111,7 @@ function asSegmentLike(step: WorkoutStep, index: number): SegmentLike {
   return {
     stepOrder: step.stepOrder ?? index + 1,
     title: step.title,
+    intensity: step.intensity ?? null,
     durationType: step.durationType,
     durationValue: step.durationValue,
     repeatCount: step.repeatCount ?? null,
@@ -126,6 +137,7 @@ function collapseWhenSafe(steps: WorkoutStep[]): WorkoutStep[] {
         {
           stepOrder: i + 1,
           title: row.title ?? "Segment",
+          intensity: stepIntensity(row.intensity),
           durationType: row.durationType === "TIME" ? "TIME" : "DISTANCE",
           durationValue: row.durationValue,
           targets: row.targets as WorkoutStep["targets"],
@@ -150,6 +162,7 @@ function collapseWhenSafe(steps: WorkoutStep[]): WorkoutStep[] {
       {
         stepOrder: i + 1,
         title: row.title ?? "Segment",
+        intensity: stepIntensity(row.intensity),
         durationType: row.durationType === "TIME" ? "TIME" : "DISTANCE",
         durationValue: row.durationValue,
         targets: row.targets as WorkoutStep["targets"],
@@ -241,6 +254,7 @@ export function workoutStepsToPrescribeInput(
   return steps.map((s) => ({
     stepOrder: s.stepOrder,
     title: s.title,
+    intensity: s.intensity ?? null,
     durationType: s.durationType,
     durationValue: s.durationValue,
     targets: s.targets,

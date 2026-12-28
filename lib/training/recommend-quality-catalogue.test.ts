@@ -4,15 +4,15 @@ import { recommendQualityCatalogueIds } from "@/lib/training/recommend-quality-c
 
 describe("recommendQualityCatalogueIds", () => {
   const catalogue = [
-    { id: "a", name: "Steady Tempo", workBaseReps: 1, workBaseRepMeters: 1600 },
-    { id: "b", name: "2-1 Tempo", workBaseReps: 3, workBaseRepMeters: 1600 },
-    { id: "c", name: "2-1-2 Tempo", workBaseReps: 5, workBaseRepMeters: 1600 },
-    { id: "d", name: "Over/Under", workBaseReps: 4, workBaseRepMeters: 800 },
-    { id: "e", name: "Rolling 400s", workBaseReps: 8, workBaseRepMeters: 400 },
-    { id: "f", name: "Tempo F", workBaseReps: 2, workBaseRepMeters: 1600 },
-    { id: "g", name: "Tempo G", workBaseReps: 2, workBaseRepMeters: 1600 },
-    { id: "h", name: "Tempo H", workBaseReps: 2, workBaseRepMeters: 1600 },
-    { id: "i", name: "Tempo I", workBaseReps: 2, workBaseRepMeters: 1600 },
+    { id: "a", title: "Steady Tempo", workBaseReps: 1, workBaseRepMeters: 1600 },
+    { id: "b", title: "2-1 Tempo", workBaseReps: 3, workBaseRepMeters: 1600 },
+    { id: "c", title: "2-1-2 Tempo", workBaseReps: 5, workBaseRepMeters: 1600 },
+    { id: "d", title: "Over/Under", workBaseReps: 4, workBaseRepMeters: 800 },
+    { id: "e", title: "Rolling 400s", workBaseReps: 8, workBaseRepMeters: 400 },
+    { id: "f", title: "Tempo F", workBaseReps: 2, workBaseRepMeters: 1600 },
+    { id: "g", title: "Tempo G", workBaseReps: 2, workBaseRepMeters: 1600 },
+    { id: "h", title: "Tempo H", workBaseReps: 2, workBaseRepMeters: 1600 },
+    { id: "i", title: "Tempo I", workBaseReps: 2, workBaseRepMeters: 1600 },
   ];
 
   it("elite fills to 8 with aggressive workouts preferred", () => {

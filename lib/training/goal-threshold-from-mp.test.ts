@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { workout_catalogue } from "@prisma/client";
 import { prescribe } from "@/lib/training/prescription";
+import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
 import { DEFAULT_ATHLETE_PACE_ADJUSTER } from "@/lib/training/athlete-pace-adjuster";
 import {
   buildTempoPrescriptionGoalBenchmark,
@@ -19,40 +20,32 @@ function tempoCatalogue(
 ): workout_catalogue {
   return {
     id: "tempo-test",
-    name: "Tempo test",
+    title: "Tempo test",
     slug: "tempo-test",
     runSubType: null,
-    segmentPaceDist: segmentPaceDist as workout_catalogue["segmentPaceDist"],
-    warmupFraction: null,
-    workFraction: null,
-    cooldownFraction: null,
-    workBaseMiles: null,
-    workBasePaceOffsetSecPerMile: null,
-    workBaseReps: null,
-    workBaseRepMeters: null,
-    recoveryDistanceMeters: null,
-    recoveryDurationSeconds: null,
-    warmupMiles: 1,
-    cooldownMiles: 1,
-    workPaceOffsetSecPerMile,
-    recoveryPaceOffsetSecPerMile: 120,
-    intendedHeartRateZone: null,
-    intendedHRBpmLow: null,
-    intendedHRBpmHigh: null,
-    warmupPaceOffsetSecPerMile: 120,
-    cooldownPaceOffsetSecPerMile: 120,
+    workoutBody: legacyCatalogueToWorkoutBody({
+      workoutType: "Tempo",
+      paceAnchor: "currentBuildup",
+      segmentPaceDist,
+      warmupMiles: 1,
+      cooldownMiles: 1,
+      workPaceOffsetSecPerMile,
+      recoveryPaceOffsetSecPerMile: 120,
+    }),
     notes: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     workoutType: "Tempo",
     description: null,
-    paceAnchor: "current_buildup",
-    mpFraction: null,
-    mpBlockPosition: null,
-    mpBlockProgression: "flat",
-    mpTotalMiles: null,
-    mpPaceOffsetSecPerMile: null,
     trainingIntent: [],
+    authorType: null,
+    authorId: null,
+    publishingStatus: "published",
+    derivedFromCatalogueId: null,
+    aerobicCoefficient: null,
+    intensityCoefficient: null,
+    intensitySustainCoefficient: null,
+    aggregateIntensityCoefficient: null,
   } as workout_catalogue;
 }
 
@@ -113,10 +106,14 @@ test("interval and long-run prescribe paths unchanged vs goal MP", () => {
   const intervalEntry = {
     ...tempoCatalogue(null, -10),
     workoutType: "Intervals" as const,
-    workBaseMiles: 1,
-    workBaseReps: 4,
-    workBaseRepMeters: 800,
-    workBasePaceOffsetSecPerMile: -10,
+    workoutBody: legacyCatalogueToWorkoutBody({
+      workoutType: "Intervals",
+      warmupMiles: 1,
+      cooldownMiles: 1,
+      workBaseReps: 4,
+      workBaseRepMeters: 800,
+      workBasePaceOffsetSecPerMile: -10,
+    }),
   };
 
   const intervalSteps = prescribe({
@@ -143,6 +140,13 @@ test("interval and long-run prescribe paths unchanged vs goal MP", () => {
   const longRunEntry = {
     ...tempoCatalogue([{ miles: 8, paceOffsetSecPerMile: 90 }]),
     workoutType: "LongRun" as const,
+    workoutBody: legacyCatalogueToWorkoutBody({
+      workoutType: "LongRun",
+      segmentPaceDist: [{ miles: 8, paceOffsetSecPerMile: 90 }],
+      warmupMiles: 1,
+      cooldownMiles: 1,
+      workPaceOffsetSecPerMile: 90,
+    }),
   };
 
   const longSteps = prescribe({

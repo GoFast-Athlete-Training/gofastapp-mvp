@@ -67,9 +67,10 @@ export async function POST(request: NextRequest) {
   const authError = await assertStaffBearerAuth(request);
   if (authError) return authError;
 
-  const body = (await request.json().catch(() => ({}))) as { title?: string };
+  const body = (await request.json().catch(() => ({}))) as { title?: string; slug?: string };
   const title = body.title?.trim() || "Untitled";
-  const baseSlug = slugify(title);
+  const requested = typeof body.slug === "string" ? slugify(body.slug) : "";
+  const baseSlug = requested || slugify(title);
   let slug = baseSlug || `preset-${Date.now()}`;
   let n = 0;
   while (await prisma.training_plan_preset.findUnique({ where: { slug } })) {

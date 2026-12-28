@@ -4,7 +4,7 @@
 
 import type { workout_catalogue } from "@prisma/client";
 import { parsePaceToSecondsPerMile } from "@/lib/workout-generator/pace-calculator";
-import { prescribe, type WorkoutStep } from "./prescription";
+import type { WorkoutStep } from "./prescription";
 import {
   prescribeFromWorkoutBody,
   resolveCatalogueWorkoutBody,
@@ -65,7 +65,7 @@ export function resolvePrescriptionAnchors(
 }
 
 export function prescribeCatalogueEntry(params: {
-  entry: workout_catalogue;
+  entry: Pick<workout_catalogue, "id" | "workoutType" | "workoutBody">;
   scheduleMiles: number;
   athlete: PrescriptionAthleteContext;
   goal: PrescriptionGoalContext | null;
@@ -80,26 +80,20 @@ export function prescribeCatalogueEntry(params: {
   const paceAdjuster = parseAthletePaceAdjuster(params.athlete);
 
   const body = resolveCatalogueWorkoutBody(params.entry);
-  const steps = body
-    ? prescribeFromWorkoutBody({
-        entry: params.entry,
-        body,
-        scheduleMiles: params.scheduleMiles,
-        anchorSecondsPerMile: anchors.anchorSecPerMile,
-        racePaceSecondsPerMile: anchors.goalRacePaceSecPerMile,
-        paceAdjuster,
-        presetPaceNudgeSecPerMile: params.presetPaceNudgeSecPerMile ?? 0,
-      })
-    : prescribe({
-        entry: params.entry,
-        scheduleMiles: params.scheduleMiles,
-        anchorSecondsPerMile: anchors.anchorSecPerMile,
-        racePaceSecondsPerMile: anchors.goalRacePaceSecPerMile,
-        planCycleIndex: params.planCycleIndex ?? null,
-        easyWorkPaceOffsetOverrideSecPerMile: null,
-        paceAdjuster,
-        presetPaceNudgeSecPerMile: params.presetPaceNudgeSecPerMile ?? 0,
-      });
+  if (!body) {
+    throw new Error(
+      `Catalogue workout ${params.entry.id} has no workoutBody declaration.`
+    );
+  }
+  const steps = prescribeFromWorkoutBody({
+    entry: params.entry,
+    body,
+    scheduleMiles: params.scheduleMiles,
+    anchorSecondsPerMile: anchors.anchorSecPerMile,
+    racePaceSecondsPerMile: anchors.goalRacePaceSecPerMile,
+    paceAdjuster,
+    presetPaceNudgeSecPerMile: params.presetPaceNudgeSecPerMile ?? 0,
+  });
 
   return {
     steps,

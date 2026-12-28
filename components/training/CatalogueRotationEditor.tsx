@@ -7,7 +7,8 @@ import { athleteBearerFetchHeaders } from "@/lib/athlete-bearer-fetch-headers";
 
 export type CatalogueOption = {
   id: string;
-  name: string;
+  title: string;
+  name?: string;
 };
 
 type SlotRow = {
@@ -50,7 +51,7 @@ export function CatalogueRotationEditor({
         }
         const items = data.items ?? [];
         setCatalogue(items);
-        const byId = new Map(items.map((i) => [i.id, i.name]));
+        const byId = new Map(items.map((i) => [i.id, i.title || i.name || "Workout"]));
         const seed = initialCatalogueIds.filter(Boolean);
         const slotCount = Math.max(seed.length, CATALOGUE_ROTATION_SLOTS);
         const ids = seed.slice(0, slotCount);
@@ -83,7 +84,7 @@ export function CatalogueRotationEditor({
 
   const updateSlot = (index: number, catalogueWorkoutId: string) => {
     const name =
-      catalogue.find((c) => c.id === catalogueWorkoutId)?.name ?? "Select workout";
+      catalogue.find((c) => c.id === catalogueWorkoutId)?.title ?? "Select workout";
     const next = slots.map((s, i) =>
       i === index ? { ...s, catalogueWorkoutId, name } : s
     );
@@ -129,7 +130,7 @@ export function CatalogueRotationEditor({
               <option value="">Select workout</option>
               {catalogue.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {c.title}
                 </option>
               ))}
             </select>

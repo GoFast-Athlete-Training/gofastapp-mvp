@@ -7,7 +7,8 @@ export type QualityRotationSlot = {
   cyclePosition: number;
   catalogueWorkoutId: string | null;
   workout_catalogue?: {
-    name: string;
+    title: string;
+    name?: string;
     description?: string | null;
     workoutType?: string;
   } | null;
@@ -30,7 +31,7 @@ export function QualityRotationReview({ slots, onReorder, slotLabel }: Props) {
     <RotationOrderList
       items={ordered.map((slot, idx) => ({
         id: slot.id,
-        title: slot.workout_catalogue?.name ?? "Workout",
+        title: slot.workout_catalogue?.title ?? "Workout",
         subtitle: slot.workout_catalogue?.description?.trim() || undefined,
       }))}
       onReorder={reorder}

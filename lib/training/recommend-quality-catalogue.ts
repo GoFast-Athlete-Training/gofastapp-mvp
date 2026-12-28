@@ -1,12 +1,13 @@
 import { CATALOGUE_ROTATION_SLOTS } from "@/lib/training/athlete-rotation-constants";
 import type { WeeklyVolumeBand } from "@/lib/training/weekly-volume-key";
+import { firstRepeatReps } from "@/lib/training/catalogue-body-miles";
+import { parseWorkoutBody } from "@/lib/training/workout-body-parse";
 
 export type CatalogueRecommendRow = {
   id: string;
-  name: string;
+  title: string;
   description?: string | null;
-  workBaseReps?: number | null;
-  workBaseRepMeters?: number | null;
+  workoutBody?: unknown;
 };
 
 export type RecommendQualityCatalogueInput = {
@@ -20,9 +21,9 @@ const AGGRESSIVE_NAME_RE =
   /\b(2-1-2|2-1|over\s*\/?\s*under|rolling|400s|800s|ladder|progression|longer|sustained)\b/i;
 
 function structureVolume(row: CatalogueRecommendRow): number {
-  const reps = row.workBaseReps ?? 0;
-  const meters = row.workBaseRepMeters ?? 0;
-  return reps * meters;
+  const repeat = firstRepeatReps(parseWorkoutBody(row.workoutBody));
+  if (!repeat) return 0;
+  return repeat.reps * repeat.meters;
 }
 
 function nameAggressionScore(name: string): number {
@@ -43,7 +44,7 @@ function nameAggressionScore(name: string): number {
 function scoreRow(row: CatalogueRecommendRow): number {
   const vol = structureVolume(row);
   const volScore = vol > 0 ? Math.min(30, Math.log10(vol + 1) * 8) : 0;
-  return volScore + nameAggressionScore(row.name);
+  return volScore + nameAggressionScore(row.title);
 }
 
 function targetPickCount(input: RecommendQualityCatalogueInput): number {

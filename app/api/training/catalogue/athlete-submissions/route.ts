@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
       success: true,
       items: items.map((item) => ({
         ...item,
+        name: item.title,
         ownerAthlete:
           item.authorId && item.authorType === "ATHLETE"
             ? byId.get(item.authorId) ?? null

@@ -18,6 +18,7 @@ import { stampPaceDeltasAfterSplits } from "./stamp-pace-deltas";
 import { requiresSegmentLevelPaceForPace } from "./workout-paced-segments";
 import { sendAppNotification } from "@/lib/app-notifications/send";
 import { stampWorkoutCompleteInbox } from "@/lib/app-notifications/stamp-workout-complete-inbox";
+import { firstWorkPaceOffset } from "@/lib/training/catalogue-body-miles";
 import { tryPromoteRaceWorkoutAfterGarminStamp } from "@/lib/training/promote-matched-race-workout-result";
 import {
   clearPlannedWorkoutCompletion,
@@ -182,7 +183,7 @@ async function applyMatchCreditsFromWorkoutRow(params: {
       paceSecPerMile,
       paceDeltaSecPerMile,
       intervalsCatalogueOffsetSecPerMile:
-        params.workout.workout_catalogue?.workBasePaceOffsetSecPerMile ?? null,
+        firstWorkPaceOffset(params.workout.workout_catalogue?.workoutBody) ?? null,
     });
     creditedFiveKPaceSecPerMile = matched.creditedFiveKPaceSecPerMile;
     creditedThresholdPaceSecPerMile = matched.creditedThresholdPaceSecPerMile;
@@ -270,7 +271,7 @@ export async function runPostAnalyzeMatchFollowups(activityId: string): Promise<
     where: { garminDetailActivityId: activityId },
     include: {
       segments: { orderBy: { stepOrder: "asc" } },
-      workout_catalogue: { select: { workBasePaceOffsetSecPerMile: true } },
+      workout_catalogue: { select: { workoutBody: true } },
     },
   });
   if (!workout) return;
@@ -377,7 +378,7 @@ export type WorkoutForActivityApply = {
     stepOrder: number;
     paceTargetEncodingVersion: number;
   }[];
-  workout_catalogue: { workBasePaceOffsetSecPerMile: number | null } | null;
+  workout_catalogue: { workoutBody: unknown } | null;
 };
 
 export type ActivityForWorkoutApply = {
@@ -634,7 +635,7 @@ export type ActivityLinkConflict = {
 
 const reassignWorkoutInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
-  workout_catalogue: { select: { workBasePaceOffsetSecPerMile: true } },
+  workout_catalogue: { select: { workoutBody: true } },
 };
 
 function datesOnSameCalendarDay(a: Date | null, b: Date | null): boolean {

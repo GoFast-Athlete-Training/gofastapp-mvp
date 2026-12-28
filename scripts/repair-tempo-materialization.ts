@@ -9,7 +9,6 @@
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
-import { segmentPaceDistUsesDistanceMeters } from "../lib/training/catalogue-segment-distance";
 import { materializeWorkoutForPlanDay } from "../lib/training/workout-materializer";
 import { ymdFromDate } from "../lib/training/plan-utils";
 
@@ -32,11 +31,11 @@ async function main() {
       workoutType: "Tempo",
       ...(catalogueIdFilter ? { id: catalogueIdFilter } : {}),
     },
-    select: { id: true, name: true, segmentPaceDist: true },
+    select: { id: true, title: true, workoutBody: true },
   });
 
   const targetCatalogueIds = catalogues
-    .filter((c) => segmentPaceDistUsesDistanceMeters(c.segmentPaceDist))
+    .filter((c) => JSON.stringify(c.workoutBody ?? {}).includes("meters"))
     .map((c) => c.id);
 
   if (targetCatalogueIds.length === 0) {

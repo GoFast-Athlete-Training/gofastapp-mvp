@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
           ? { workoutType: workoutType as import("@prisma/client").WorkoutType }
           : {}
       ),
-      orderBy: [{ workoutType: "asc" }, { name: "asc" }],
+      orderBy: [{ workoutType: "asc" }, { title: "asc" }],
     });
     const csv = catalogueRowsToCsv(rows);
     return new NextResponse(csv, {

@@ -8,6 +8,7 @@ import {
   segmentPayloadFromMetersRow,
   segmentPayloadFromMilesRow,
 } from "@/lib/training/pace-key-catalogue";
+import { hydrateCatalogueFormRow } from "@/lib/training/workout-body-legacy-preview";
 
 export type MilesSeg = { miles: string; paceKey?: string; pace: string };
 export type IntSeg = { distanceMeters: string; paceKey?: string; pace: string; reps: string };
@@ -240,7 +241,7 @@ export function initAthleteCatalogueFormState(
   aiPrefill: Record<string, unknown> | null | undefined,
   lockedWorkoutType: "Tempo" | "Intervals"
 ): AthleteCatalogueFormState {
-  const p = aiPrefill ?? {};
+  const p = hydrateCatalogueFormRow(aiPrefill ?? {}) ?? {};
   const wf = p.warmupFraction;
   const wff = p.workFraction;
   const cff = p.cooldownFraction;

@@ -3,7 +3,8 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
-import { prescribe, type WorkoutStep } from "@/lib/training/prescription";
+import type { WorkoutStep } from "@/lib/training/prescription";
+import { prescribeCatalogueEntry } from "@/lib/training/standalone-catalogue-prescription";
 import { resolveGoalRacePace } from "@/lib/training/goal-pace-calculator";
 import { cycleIndexFromScheduleForDay, dayNameToOurDow } from "@/lib/training/schedule-parser";
 import { parsePaceToSecondsPerMile } from "@/lib/workout-generator/pace-calculator";
@@ -21,6 +22,7 @@ import { parseEasyRunConfigJson } from "@/lib/training/easy-run-config";
 import { parseAthletePaceAdjuster } from "@/lib/training/athlete-pace-adjuster";
 import { ensureWorkoutPrescriptionNarrative } from "@/lib/training/prescription-narrative-service";
 import { computeWorkoutPerformanceAnalysis } from "@/lib/training/workout-performance-analysis";
+import { firstWorkPaceOffset } from "@/lib/training/catalogue-body-miles";
 import {
   restampRepeatedRepsIfNeeded,
   retrySegmentBoltIfNeeded,
@@ -298,7 +300,7 @@ export async function GET(request: NextRequest, context: Ctx) {
           creditedThresholdPaceSecPerMile: plannedDetail.creditedThresholdPaceSecPerMile,
           goalRacePaceSecPerMile,
           intervalsCatalogueOffsetSecPerMile:
-            plannedDetail.workout_catalogue?.workBasePaceOffsetSecPerMile ?? null,
+            firstWorkPaceOffset(plannedDetail.workout_catalogue?.workoutBody) ?? null,
           workRepBeatSecPerMile,
         },
       });
@@ -306,8 +308,8 @@ export async function GET(request: NextRequest, context: Ctx) {
       return NextResponse.json({
         workout: {
           ...plannedDetail,
-          catalogueName: plannedDetail.workout_catalogue?.name ?? null,
-          paceAnchor: plannedDetail.workout_catalogue?.paceAnchor ?? null,
+          catalogueName: plannedDetail.workout_catalogue?.title ?? null,
+          paceAnchor: null,
           tempoGoalBenchmark: plannedDetail.tempoGoalBenchmark,
           goalRacePaceSecPerMile,
           profileFiveKPace: athleteRow?.fiveKPace?.trim() || null,
@@ -351,20 +353,26 @@ export async function GET(request: NextRequest, context: Ctx) {
         }).goalPaceSecPerMile;
 
         if (workout.catalogueWorkoutId && workout.workout_catalogue) {
-          const easyCfg = parseEasyRunConfigJson(
-            workout.training_plans?.easyRunConfig ?? null
-          );
-          const athleteAdjuster = parseAthletePaceAdjuster(athleteRow);
-          apiSegs = prescribe({
+          apiSegs = prescribeCatalogueEntry({
             entry: workout.workout_catalogue,
             scheduleMiles,
-            anchorSecondsPerMile,
-            racePaceSecondsPerMile,
+            athlete: {
+              fiveKPace: athleteRow?.fiveKPace ?? null,
+              goalRacePace: athleteRow?.goalRacePace ?? null,
+              paceAdjusterEasySecPerMile: athleteRow?.paceAdjusterEasySecPerMile ?? null,
+              paceAdjusterLongRunSecPerMile: athleteRow?.paceAdjusterLongRunSecPerMile ?? null,
+              paceAdjusterThresholdSecPerMile: athleteRow?.paceAdjusterThresholdSecPerMile ?? null,
+              paceAdjusterIntervalSecPerMile: athleteRow?.paceAdjusterIntervalSecPerMile ?? null,
+            },
+            goal: {
+              goalTime: goalFinishTime,
+              dbGoalRacePaceSecPerMile: linkedRace?.goalRacePace ?? null,
+              goalDistance: linkedRace?.goalDistance ?? null,
+              distanceMeters: dm != null ? Number(dm) : null,
+              distanceLabel: workout.training_plans?.race_registry?.distanceLabel ?? null,
+            },
             planCycleIndex: planCycleIndex ?? workout.planCycleIndex ?? null,
-            easyWorkPaceOffsetOverrideSecPerMile:
-              workout.workoutType === "Easy" ? easyCfg.paceOffsetSecPerMile : null,
-            paceAdjuster: athleteAdjuster,
-          });
+          }).steps;
         }
 
         if (apiSegs?.length) {
@@ -502,7 +510,7 @@ export async function GET(request: NextRequest, context: Ctx) {
         creditedThresholdPaceSecPerMile: workout.creditedThresholdPaceSecPerMile,
         goalRacePaceSecPerMile,
         intervalsCatalogueOffsetSecPerMile:
-          workout.workout_catalogue?.workBasePaceOffsetSecPerMile ?? null,
+          firstWorkPaceOffset(workout.workout_catalogue?.workoutBody) ?? null,
         workRepBeatSecPerMile,
       },
     });
@@ -510,8 +518,8 @@ export async function GET(request: NextRequest, context: Ctx) {
     return NextResponse.json({
       workout: {
         ...workout,
-        catalogueName: workout.workout_catalogue?.name ?? null,
-        paceAnchor: workout.workout_catalogue?.paceAnchor ?? null,
+        catalogueName: workout.workout_catalogue?.title ?? null,
+        paceAnchor: null,
         tempoGoalBenchmark,
         goalRacePaceSecPerMile,
         profileFiveKPace: anchorPaceStr,

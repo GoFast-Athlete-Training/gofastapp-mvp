@@ -147,6 +147,61 @@ test("assembleGarminWorkout nests timed ON/OFF fartlek with paced recovery leg",
   assert.ok(offStep?.targetValueLow != null || offStep?.targetValue != null);
 });
 
+test("assembleGarminWorkout uses stored intensity and named recovery on 6x600", () => {
+  const workout = assembleGarminWorkout({
+    id: "w-roll",
+    title: "Rolling 400s",
+    workoutType: "Intervals",
+    segments: [
+      {
+        id: "s1",
+        workoutId: "w-roll",
+        stepOrder: 1,
+        title: "Warmup",
+        intensity: "WARMUP",
+        durationType: "DISTANCE",
+        durationValue: 1.5,
+      },
+      {
+        id: "s2",
+        workoutId: "w-roll",
+        stepOrder: 2,
+        title: "600 strong",
+        intensity: "INTERVAL",
+        durationType: "DISTANCE",
+        durationValue: 600 / 1609.34,
+        repeatCount: 6,
+      },
+      {
+        id: "s3",
+        workoutId: "w-roll",
+        stepOrder: 3,
+        title: "Easy strides",
+        intensity: "RECOVERY",
+        durationType: "DISTANCE",
+        durationValue: 200 / 1609.34,
+      },
+      {
+        id: "s4",
+        workoutId: "w-roll",
+        stepOrder: 4,
+        title: "Cooldown",
+        intensity: "COOLDOWN",
+        durationType: "DISTANCE",
+        durationValue: 1.5,
+      },
+    ],
+  });
+  assert.equal(workout.workoutName, "Rolling 400s");
+  const repeat = workout.steps.find((st) => st.type === "WorkoutRepeatStep");
+  assert.ok(repeat);
+  assert.equal(repeat!.repeatValue, 6);
+  assert.equal(repeat!.steps?.[0]?.description, "600 strong");
+  assert.equal(repeat!.steps?.[0]?.intensity, GarminIntensity.INTERVAL);
+  assert.equal(repeat!.steps?.[1]?.description, "Easy strides");
+  assert.equal(repeat!.steps?.[1]?.intensity, GarminIntensity.RECOVERY);
+});
+
 test("assembleGarminWorkout maps Main Work and Work to ACTIVE for running", () => {
   for (const title of ["Main Work", "Work"]) {
     const workout = assembleGarminWorkout({

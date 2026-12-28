@@ -68,7 +68,7 @@ export async function GET(
         cyclePosition: p.cyclePosition,
         distributionWeight: p.distributionWeight,
         catalogueWorkoutId: p.catalogueWorkoutId,
-        name: p.workout_catalogue?.name ?? undefined,
+        name: p.workout_catalogue?.title ?? undefined,
       }));
       const basePool = poolMilesByCycle[0] ?? 0;
       const peakPool = nCycles >= 2 ? (poolMilesByCycle[nCycles - 2] ?? 0) : basePool;

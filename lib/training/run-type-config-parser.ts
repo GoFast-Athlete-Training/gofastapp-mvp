@@ -1,6 +1,6 @@
 export const runTypeCatalogueSelect = {
   id: true,
-  name: true,
+  title: true,
   workoutType: true,
   slug: true,
 } as const;

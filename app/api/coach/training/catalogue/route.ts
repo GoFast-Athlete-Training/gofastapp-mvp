@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     const [staff, mine] = await Promise.all([
       prisma.workout_catalogue.findMany({
         where: publishedCatalogueWhere(),
-        orderBy: { name: "asc" },
+        orderBy: { title: "asc" },
         select: coachCatalogueBrowseSelect,
       }),
       prisma.workout_catalogue.findMany({
@@ -29,7 +29,10 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    return NextResponse.json({ staff, mine });
+    return NextResponse.json({
+      staff: staff.map((row) => ({ ...row, name: row.title })),
+      mine: mine.map((row) => ({ ...row, name: row.title })),
+    });
   } catch (e: unknown) {
     console.error("GET /api/coach/training/catalogue", e);
     return NextResponse.json(

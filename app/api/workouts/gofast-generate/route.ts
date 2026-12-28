@@ -151,7 +151,7 @@ export async function POST(request: NextRequest) {
 
       const result: GoFastGenerateResponse = {
         segments,
-        suggestedTitle: entry.name.trim() || `${catType} workout`,
+        suggestedTitle: entry.title.trim() || `${catType} workout`,
         suggestedDescription: desc,
       };
       return NextResponse.json(result);

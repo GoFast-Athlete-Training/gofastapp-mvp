@@ -2,40 +2,44 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { catalogueWarmupWorkCooldownMiles } from "./catalogue-mile-estimate";
 
-const base = {
-  workoutType: "Intervals" as const,
-  segmentPaceDist: null,
-  warmupMiles: null,
-  cooldownMiles: null,
-  workBaseMiles: null,
-  workBaseReps: null,
-  workBaseRepMeters: null,
-};
-
 test("catalogueWarmupWorkCooldownMiles sums ladder reps with bookends", () => {
   const miles = catalogueWarmupWorkCooldownMiles({
-    ...base,
-    warmupMiles: 1.5,
-    cooldownMiles: 1,
-    segmentPaceDist: [
-      { distanceMeters: 400, reps: 8, paceOffsetSecPerMile: -15 },
-    ],
+    workoutType: "Intervals",
+    workoutBody: {
+      version: 1,
+      items: [
+        { kind: "leg", title: "Warmup", durationType: "DISTANCE", durationValue: 1.5, distanceUnit: "miles", intensity: "WARMUP" },
+        {
+          kind: "repeat",
+          repeatCount: 8,
+          legs: [
+            { title: "Interval", durationType: "DISTANCE", durationValue: 400, distanceUnit: "meters", intensity: "INTERVAL" },
+          ],
+        },
+        { kind: "leg", title: "Cooldown", durationType: "DISTANCE", durationValue: 1, distanceUnit: "miles", intensity: "COOLDOWN" },
+      ],
+    },
   });
   assert.equal(miles, 4.5);
 });
 
 test("catalogueWarmupWorkCooldownMiles repeats a block", () => {
   const miles = catalogueWarmupWorkCooldownMiles({
-    ...base,
-    warmupMiles: 1,
-    cooldownMiles: 1,
-    segmentPaceDist: {
-      layout: "blockRepeat",
-      segments: [
-        { distanceMeters: 400, paceOffsetSecPerMile: -20 },
-        { distanceMeters: 400, paceOffsetSecPerMile: 40 },
+    workoutType: "Intervals",
+    workoutBody: {
+      version: 1,
+      items: [
+        { kind: "leg", title: "Warmup", durationType: "DISTANCE", durationValue: 1, distanceUnit: "miles", intensity: "WARMUP" },
+        {
+          kind: "repeat",
+          repeatCount: 6,
+          legs: [
+            { title: "Interval", durationType: "DISTANCE", durationValue: 400, distanceUnit: "meters", intensity: "INTERVAL" },
+            { title: "Recovery", durationType: "DISTANCE", durationValue: 400, distanceUnit: "meters", intensity: "RECOVERY" },
+          ],
+        },
+        { kind: "leg", title: "Cooldown", durationType: "DISTANCE", durationValue: 1, distanceUnit: "miles", intensity: "COOLDOWN" },
       ],
-      repeatCount: 6,
     },
   });
   assert.equal(miles, 5);
@@ -43,11 +47,21 @@ test("catalogueWarmupWorkCooldownMiles repeats a block", () => {
 
 test("catalogueWarmupWorkCooldownMiles uses legacy reps when segments are empty", () => {
   const miles = catalogueWarmupWorkCooldownMiles({
-    ...base,
-    warmupMiles: 1.5,
-    cooldownMiles: 1.5,
-    workBaseReps: 6,
-    workBaseRepMeters: 800,
+    workoutType: "Intervals",
+    workoutBody: {
+      version: 1,
+      items: [
+        { kind: "leg", title: "Warmup", durationType: "DISTANCE", durationValue: 1.5, distanceUnit: "miles", intensity: "WARMUP" },
+        {
+          kind: "repeat",
+          repeatCount: 6,
+          legs: [
+            { title: "Interval", durationType: "DISTANCE", durationValue: 800, distanceUnit: "meters", intensity: "INTERVAL" },
+          ],
+        },
+        { kind: "leg", title: "Cooldown", durationType: "DISTANCE", durationValue: 1.5, distanceUnit: "miles", intensity: "COOLDOWN" },
+      ],
+    },
   });
   assert.equal(miles, 6);
 });

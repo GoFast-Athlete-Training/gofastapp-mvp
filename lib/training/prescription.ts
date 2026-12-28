@@ -4,7 +4,18 @@
  * for standalone generate routes (no DB catalogue row).
  */
 
-import type { workout_catalogue, WorkoutType } from "@prisma/client";
+import type { WorkoutType } from "@prisma/client";
+import type { LegacyCatalogueShape } from "@/lib/training/catalogue-legacy-to-workout-body";
+import { parseWorkoutBody } from "@/lib/training/workout-body-parse";
+import { prescribeFromWorkoutBody } from "@/lib/training/prescribe-workout-body";
+
+export type CataloguePrescribeEntry = LegacyCatalogueShape & {
+  workoutType: WorkoutType;
+  paceAnchor?: string;
+  workoutBody?: unknown;
+  title?: string;
+  name?: string;
+};
 import {
   getTrainingPaces,
   paceTargetFromSecondsPerMile,
@@ -38,6 +49,7 @@ import {
 export type WorkoutStep = {
   stepOrder: number;
   title: string;
+  intensity?: "WARMUP" | "COOLDOWN" | "ACTIVE" | "RECOVERY" | "INTERVAL" | null;
   durationType: "DISTANCE" | "TIME";
   durationValue: number;
   targets?: Array<{ type: string; valueLow?: number; valueHigh?: number }>;
@@ -138,7 +150,7 @@ export function effectiveMpFraction(
 
 /** Goal-MP prescription always resolves to a numeric pace (never conversational / OPEN). */
 function mpPaceSecPerMile(params: {
-  entry: workout_catalogue;
+  entry: CataloguePrescribeEntry;
   fitnessAnchorSec: number;
   racePaceSecPerMile: number | null;
 }): number {
@@ -412,7 +424,7 @@ function parseTempoBlockRepeatPayload(v: unknown): TempoBlockRepeatPayload | nul
 }
 
 function buildSustainedWorkoutBlock(params: {
-  entry: workout_catalogue;
+  entry: CataloguePrescribeEntry;
   totalMiles: number;
   anchorSecondsPerMile: number;
   title: string;
@@ -464,7 +476,7 @@ function buildSustainedWorkoutBlock(params: {
 }
 
 export function prescribe(params: {
-  entry: workout_catalogue;
+  entry: CataloguePrescribeEntry;
   scheduleMiles: number;
   anchorSecondsPerMile: number;
   racePaceSecondsPerMile?: number | null;
@@ -487,6 +499,38 @@ export function prescribe(params: {
     presetPaceNudgeSecPerMile = 0,
   } = params;
   const totalMiles = scheduleMiles;
+  const declared = parseWorkoutBody(entry.workoutBody);
+  if (declared) {
+    let body = declared;
+    if (
+      entry.workoutType === "Easy" &&
+      easyWorkPaceOffsetOverrideSecPerMile != null &&
+      Number.isFinite(easyWorkPaceOffsetOverrideSecPerMile)
+    ) {
+      body = {
+        ...declared,
+        items: declared.items.map((item) =>
+          item.kind === "leg" &&
+          item.intensity !== "WARMUP" &&
+          item.intensity !== "COOLDOWN"
+            ? { ...item, paceOffsetSecPerMile: easyWorkPaceOffsetOverrideSecPerMile }
+            : item
+        ),
+      };
+    }
+    return prescribeFromWorkoutBody({
+      entry: {
+        workoutType: entry.workoutType as WorkoutType,
+      },
+      body,
+      scheduleMiles: totalMiles,
+      anchorSecondsPerMile,
+      racePaceSecondsPerMile,
+      paceAdjuster,
+      presetPaceNudgeSecPerMile,
+    });
+  }
+
   const type = entry.workoutType as WorkoutType;
   const paceCtx = buildPaceCtx({
     anchorSecondsPerMile,
@@ -1003,8 +1047,8 @@ export function prescribe(params: {
 
     if (isIntervalWorkSegmentList(ij)) {
       const flatRepRecovery = betweenRepRecoveryForMaterialization({
-        recoveryDurationSeconds: entry.recoveryDurationSeconds,
-        recoveryDistanceMeters: entry.recoveryDistanceMeters,
+        recoveryDurationSeconds: entry.recoveryDurationSeconds ?? null,
+        recoveryDistanceMeters: entry.recoveryDistanceMeters ?? null,
       });
       const warmupM = entry.warmupMiles ?? round(totalMiles * 0.15, 2);
       const cooldownM = entry.cooldownMiles ?? round(totalMiles * 0.15, 2);
@@ -1085,8 +1129,8 @@ export function prescribe(params: {
   const reps = entry.workBaseReps ?? 6;
   const repMiles = (entry.workBaseRepMeters ?? 800) / 1609.34;
   const legacyRepRecovery = betweenRepRecoveryForMaterialization({
-    recoveryDurationSeconds: entry.recoveryDurationSeconds,
-    recoveryDistanceMeters: entry.recoveryDistanceMeters,
+    recoveryDurationSeconds: entry.recoveryDurationSeconds ?? null,
+    recoveryDistanceMeters: entry.recoveryDistanceMeters ?? null,
   });
   const warmupM = entry.warmupMiles ?? round(totalMiles * 0.15, 2);
   const cooldownM = entry.cooldownMiles ?? round(totalMiles * 0.15, 2);

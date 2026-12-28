@@ -84,7 +84,7 @@ export async function getAppNotificationFeed(params: {
         appnotificationReminderSentAt: true,
         appnotificationReminderDeliveredAt: true,
         Athlete: { select: { firstName: true } },
-        workout_catalogue: { select: { name: true } },
+        workout_catalogue: { select: { title: true } },
       },
     }),
     prisma.workouts.findMany({
@@ -143,7 +143,7 @@ export async function getAppNotificationFeed(params: {
     }
 
     const workoutTitle =
-      planned.workout_catalogue?.name?.trim() || planned.title?.trim() || 'Workout';
+      planned.workout_catalogue?.title?.trim() || planned.title?.trim() || 'Workout';
 
     const facts = {
       firstName: planned.Athlete?.firstName ?? 'there',

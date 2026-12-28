@@ -10,6 +10,7 @@ export type SegmentLike = {
   recoveryDurationType?: string | null;
   recoveryDurationValue?: number | null;
   title?: string;
+  intensity?: string | null;
   targets?: unknown;
 };
 
@@ -347,12 +348,17 @@ export function segmentHasPaceTarget(seg: SegmentLike): boolean {
 }
 
 /** Pair detection for merging repeat work + following recovery (same rules as grouping). */
+function isRecoverySegment(seg: SegmentLike): boolean {
+  if ((seg.intensity ?? "").toUpperCase() === "RECOVERY") return true;
+  return isRecoveryTitle(seg.title ?? "");
+}
+
 export function isPairRecovery(work: SegmentLike, maybeRecovery: SegmentLike): boolean {
   const reps = work.repeatCount != null && work.repeatCount > 1 ? work.repeatCount : 1;
   return (
     reps > 1 &&
-    isRecoveryTitle(maybeRecovery.title ?? "") &&
-    !isRecoveryTitle(work.title ?? "") &&
+    isRecoverySegment(maybeRecovery) &&
+    !isRecoverySegment(work) &&
     (maybeRecovery.repeatCount == null || maybeRecovery.repeatCount <= 1)
   );
 }

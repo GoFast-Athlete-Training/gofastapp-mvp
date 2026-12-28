@@ -30,16 +30,19 @@ export async function GET(request: NextRequest) {
       });
       return NextResponse.json({
         success: true,
-        item: row,
+        item: row ? { ...row, name: row.title } : row,
         matched: Boolean(row),
       });
     }
 
     const items = await prisma.workout_catalogue.findMany({
       where: publishedCatalogueWhere(),
-      orderBy: [{ workoutType: "asc" }, { name: "asc" }],
+      orderBy: [{ workoutType: "asc" }, { title: "asc" }],
     });
-    return NextResponse.json({ success: true, items });
+    return NextResponse.json({
+      success: true,
+      items: items.map((row) => ({ ...row, name: row.title })),
+    });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Server error";
     console.error("GET /api/training/catalogue", e);
@@ -67,7 +70,7 @@ export async function POST(request: NextRequest) {
     }
     const d = parsed.data;
     delete d.slug;
-    const slug = await allocateUniqueCatalogueSlug(d.name);
+    const slug = await allocateUniqueCatalogueSlug(d.title);
     const now = new Date();
     const item = await prisma.workout_catalogue.create({
       data: {

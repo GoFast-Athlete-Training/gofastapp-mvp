@@ -3,14 +3,9 @@ export type CatalogueBrowseItem = {
   name: string;
   description: string | null;
   workoutType: string;
-  workBaseReps: number | null;
-  workBaseRepMeters: number | null;
-  workBaseMiles: number | null;
-  warmupMiles: number | null;
-  cooldownMiles: number | null;
+  workoutBody?: unknown;
+  paceAnchor?: string | null;
   authorType?: string | null;
   authorId?: string | null;
   publishingStatus?: string | null;
-  recoveryDistanceMeters: number | null;
-  recoveryDurationSeconds: number | null;
 };

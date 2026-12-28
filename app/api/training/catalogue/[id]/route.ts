@@ -25,7 +25,7 @@ export async function GET(request: NextRequest, ctx: RouteCtx) {
     if (!item) {
       return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
     }
-    return NextResponse.json({ success: true, item });
+    return NextResponse.json({ success: true, item: { ...item, name: item.title } });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Server error";
     console.error("GET /api/training/catalogue/[id]", e);

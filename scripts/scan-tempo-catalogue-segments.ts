@@ -7,7 +7,6 @@
  */
 
 import { prisma } from "../lib/prisma";
-import { segmentPaceDistUsesDistanceMeters } from "../lib/training/catalogue-segment-distance";
 
 function readArg(name: string): string | null {
   const prefix = `--${name}=`;
@@ -22,15 +21,15 @@ async function main() {
     where: { workoutType: "Tempo" },
     select: {
       id: true,
-      name: true,
-      segmentPaceDist: true,
+      title: true,
+      workoutBody: true,
     },
-    orderBy: { name: "asc" },
+    orderBy: { title: "asc" },
   });
 
   const flagged = rows.filter((r) => {
-    if (nameFilter && !r.name.toLowerCase().includes(nameFilter)) return false;
-    return segmentPaceDistUsesDistanceMeters(r.segmentPaceDist);
+    if (nameFilter && !r.title.toLowerCase().includes(nameFilter)) return false;
+    return JSON.stringify(r.workoutBody ?? {}).includes("meters");
   });
 
   console.info("[scan-tempo-catalogue] tempo catalogue rows", {
@@ -43,8 +42,8 @@ async function main() {
     console.log(
       JSON.stringify({
         id: row.id,
-        name: row.name,
-        segmentPaceDist: row.segmentPaceDist,
+        name: row.title,
+        workoutBody: row.workoutBody,
       })
     );
   }

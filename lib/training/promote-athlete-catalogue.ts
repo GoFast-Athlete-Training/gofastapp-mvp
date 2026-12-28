@@ -29,39 +29,15 @@ function catalogueRowData(
 ): Prisma.workout_catalogueCreateInput {
   return {
     id: newEntityId(),
-    name: source.name,
+    title: source.title,
     runSubType: source.runSubType,
     slug: opts.slug,
     description: source.description,
     workoutType: source.workoutType,
-    segmentPaceDist:
-      source.segmentPaceDist === null
+    workoutBody:
+      source.workoutBody === null
         ? undefined
-        : (source.segmentPaceDist as Prisma.InputJsonValue),
-    warmupFraction: source.warmupFraction,
-    workFraction: source.workFraction,
-    cooldownFraction: source.cooldownFraction,
-    workBaseReps: source.workBaseReps,
-    workBaseRepMeters: source.workBaseRepMeters,
-    recoveryDistanceMeters: source.recoveryDistanceMeters,
-    recoveryDurationSeconds: source.recoveryDurationSeconds,
-    warmupMiles: source.warmupMiles,
-    warmupPaceOffsetSecPerMile: source.warmupPaceOffsetSecPerMile,
-    cooldownMiles: source.cooldownMiles,
-    cooldownPaceOffsetSecPerMile: source.cooldownPaceOffsetSecPerMile,
-    workBaseMiles: source.workBaseMiles,
-    workPaceOffsetSecPerMile: source.workPaceOffsetSecPerMile,
-    workBasePaceOffsetSecPerMile: source.workBasePaceOffsetSecPerMile,
-    recoveryPaceOffsetSecPerMile: source.recoveryPaceOffsetSecPerMile,
-    paceAnchor: source.paceAnchor,
-    mpFraction: source.mpFraction,
-    mpBlockPosition: source.mpBlockPosition,
-    mpBlockProgression: source.mpBlockProgression,
-    mpTotalMiles: source.mpTotalMiles,
-    mpPaceOffsetSecPerMile: source.mpPaceOffsetSecPerMile,
-    intendedHeartRateZone: source.intendedHeartRateZone,
-    intendedHRBpmLow: source.intendedHRBpmLow,
-    intendedHRBpmHigh: source.intendedHRBpmHigh,
+        : (source.workoutBody as Prisma.InputJsonValue),
     aerobicCoefficient: source.aerobicCoefficient,
     intensityCoefficient: source.intensityCoefficient,
     intensitySustainCoefficient: source.intensitySustainCoefficient,
@@ -106,14 +82,14 @@ export async function promoteAthleteCatalogueToStaff(sourceId: string): Promise<
   }
 
   const existingStaff = await findStaffCatalogueByNameAndType(
-    source.name,
+    source.title,
     source.workoutType
   );
   if (existingStaff) {
     throw new Error("DUPLICATE_STAFF_NAME");
   }
 
-  const slug = await allocateUniqueCatalogueSlug(source.name);
+  const slug = await allocateUniqueCatalogueSlug(source.title);
   const promoteNote = `Promoted from user catalogue ${source.id} (${athleteLabel})`;
   const notes = source.notes?.trim()
     ? `${source.notes.trim()}\n${promoteNote}`

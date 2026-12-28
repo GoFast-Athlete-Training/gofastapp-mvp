@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { allocateUniquePhaseSlug } from "@/lib/training/allocate-unique-phase-slug";
 import { assertStaffBearerAuth } from "@/lib/training/training-engine-auth";
 
 function configId(body: Record<string, unknown>, key: string): string | null {
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
     orderBy: { updatedAt: "desc" },
     select: {
       id: true,
+      slug: true,
       name: true,
       description: true,
       longRunConfigId: true,
@@ -52,7 +54,8 @@ export async function POST(request: NextRequest) {
   const data = phaseData(body);
   if (!id) {
     try {
-      const row = await prisma.phase_preset.create({ data });
+      const slug = await allocateUniquePhaseSlug(data.name);
+      const row = await prisma.phase_preset.create({ data: { ...data, slug } });
       return NextResponse.json({ success: true, phasePreset: row });
     } catch {
       return NextResponse.json(
@@ -63,9 +66,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const existing = await prisma.phase_preset.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+    const slug = existing?.slug ?? (await allocateUniquePhaseSlug(data.name));
     const row = await prisma.phase_preset.upsert({
       where: { id },
-      create: { id, ...data },
+      create: { id, slug, ...data },
       update: data,
     });
     return NextResponse.json({ success: true, phasePreset: row });

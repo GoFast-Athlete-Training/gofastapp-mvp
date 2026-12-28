@@ -112,6 +112,7 @@ export interface WorkoutSegment {
   workoutId: string;
   stepOrder: number;
   title: string;
+  intensity?: string | null;
   durationType: "DISTANCE" | "TIME";
   durationValue: number; // Miles (if DISTANCE) or minutes (if TIME)
   targets?: Array<{
@@ -178,7 +179,10 @@ function isCollapsedCycleRecoveryLeg(work: WorkoutSegment, next: WorkoutSegment)
   if ((work.repeatCount ?? 0) <= 1) return false;
   if ((next.repeatCount ?? 1) > 1) return false;
   if (work.durationType !== next.durationType) return false;
-  if (isRecoveryTitle(work.title ?? "")) return false;
+  if ((work.intensity ?? "").toUpperCase() === "RECOVERY" || isRecoveryTitle(work.title ?? "")) {
+    return false;
+  }
+  if ((next.intensity ?? "").toUpperCase() === "RECOVERY") return true;
   const nt = (next.title ?? "").trim().toLowerCase();
   if (isRecoveryTitle(next.title ?? "")) return true;
   return nt === "easy" || nt.includes("steady") || nt.includes("jog");
@@ -204,6 +208,7 @@ function syntheticRecoverySegment(work: WorkoutSegment): WorkoutSegment {
     workoutId: work.workoutId,
     stepOrder: work.stepOrder,
     title: "Recovery",
+    intensity: "RECOVERY",
     durationType: t === "TIME" ? "TIME" : "DISTANCE",
     durationValue: v,
     paceTargetEncodingVersion: work.paceTargetEncodingVersion,
@@ -266,7 +271,7 @@ function buildSegmentStep(stepOrder: number, segment: WorkoutSegment): GarminWor
   const step: GarminWorkoutStep = {
     stepOrder,
     type: "WorkoutStep",
-    intensity: mapIntensityFromTitle(segment.title),
+    intensity: mapIntensityFromStored(segment.intensity, segment.title),
     description: segment.title,
     durationType: segment.durationType === "DISTANCE" 
       ? GarminDurationType.DISTANCE 
@@ -362,16 +367,19 @@ function mapWorkoutTypeToSport(workoutType: string): GarminSport {
   }
 }
 
-/**
- * Map segment title to intensity (smart guess from title)
- */
-function mapIntensityFromTitle(title: string): GarminIntensity {
+/** Map stored body intensity to Garmin. Title sniffing is a last resort for old rows. */
+function mapIntensityFromStored(
+  intensity: string | null | undefined,
+  title: string
+): GarminIntensity {
+  const stored = (intensity ?? "").trim().toUpperCase();
+  if (stored === "WARMUP") return GarminIntensity.WARMUP;
+  if (stored === "COOLDOWN") return GarminIntensity.COOLDOWN;
+  if (stored === "RECOVERY") return GarminIntensity.RECOVERY;
+  if (stored === "INTERVAL") return GarminIntensity.INTERVAL;
+  if (stored === "ACTIVE") return GarminIntensity.ACTIVE;
+
   const lower = title.toLowerCase();
-
-  if (/\bwork\b/.test(lower) || /\bmain\b/.test(lower)) {
-    return GarminIntensity.ACTIVE;
-  }
-
   if (lower.includes("warmup") || lower.includes("warm-up")) {
     return GarminIntensity.WARMUP;
   }
@@ -387,6 +395,5 @@ function mapIntensityFromTitle(title: string): GarminIntensity {
   if (lower.includes("interval") || lower.includes("repeat")) {
     return GarminIntensity.INTERVAL;
   }
-
   return GarminIntensity.ACTIVE;
 }

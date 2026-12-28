@@ -1,5 +1,5 @@
 /**
- * Load workout_catalogue.name rows for plan schedule catalogueWorkoutId references.
+ * Load workout_catalogue.title rows for plan schedule catalogueWorkoutId references.
  */
 
 import { prisma } from "@/lib/prisma";
@@ -16,12 +16,12 @@ export async function loadCatalogueTitleById(
 
   const rows = await prisma.workout_catalogue.findMany({
     where: { id: { in: unique } },
-    select: { id: true, name: true },
+    select: { id: true, title: true },
   });
 
   const out: Record<string, string> = {};
   for (const r of rows) {
-    out[r.id] = r.name;
+    out[r.id] = r.title;
   }
   return out;
 }

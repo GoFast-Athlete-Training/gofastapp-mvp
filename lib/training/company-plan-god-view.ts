@@ -44,17 +44,8 @@ function dateKeyFor(planStartDate: Date, weekNumber: number, dow: number): strin
 
 const catalogueSelect = {
   id: true,
-  name: true,
-  paceAnchor: true,
-  segmentPaceDist: true,
-  workBaseReps: true,
-  workBaseRepMeters: true,
-  workBaseMiles: true,
-  workBasePaceOffsetSecPerMile: true,
-  workPaceOffsetSecPerMile: true,
-  recoveryDistanceMeters: true,
-  recoveryDurationSeconds: true,
-  recoveryPaceOffsetSecPerMile: true,
+  title: true,
+  workoutBody: true,
 } as const;
 
 function narrativeLine(narrative: string | null): string | null {
@@ -118,7 +109,7 @@ export async function loadCompanyPlanGodWeeks(plan: {
   for (const row of planned) {
     if (row.catalogueWorkoutId) catalogueIds.add(row.catalogueWorkoutId);
   }
-  const catalogueById = new Map<string, CataloguePrescriptionInput & { id: string; name: string }>();
+  const catalogueById = new Map<string, CataloguePrescriptionInput & { id: string; title: string }>();
   if (catalogueIds.size > 0) {
     const rows = await prisma.workout_catalogue.findMany({
       where: { id: { in: [...catalogueIds] } },
@@ -145,7 +136,7 @@ export async function loadCompanyPlanGodWeeks(plan: {
       const row = plannedByDay.get(dateKey) ?? null;
       const catalogueId = row?.catalogueWorkoutId ?? scheduled?.catalogueWorkoutId ?? null;
       const catalogue = catalogueId ? catalogueById.get(catalogueId) ?? null : null;
-      const catalogueName = catalogue?.name ?? null;
+      const catalogueName = catalogue?.title ?? null;
       const prescription = catalogue ? cataloguePrescriptionLine(catalogue) : null;
       const steps =
         prescription ??

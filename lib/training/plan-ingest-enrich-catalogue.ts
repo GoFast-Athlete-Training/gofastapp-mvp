@@ -54,7 +54,7 @@ export async function enrichWeekDaysWithCatalogue(params: {
       const row = catalogue.find((c) => c.id === day.catalogueWorkoutId);
       byDateKey[dateKey] = {
         catalogueWorkoutId: day.catalogueWorkoutId,
-        catalogueName: row?.name ?? null,
+        catalogueName: row?.title ?? null,
         approximateMatch: false,
         missingCatalogue: false,
       };
@@ -92,7 +92,7 @@ export async function enrichWeekDaysWithCatalogue(params: {
 export function catalogueListForOpenAiPrompt(catalogue: IngestCataloguePick[]): unknown[] {
   return catalogue.map((c) => ({
     id: c.id,
-    name: c.name,
+    name: c.title,
     workoutType: c.workoutType,
     slug: c.slug,
   }));

@@ -40,7 +40,14 @@ export function resolveCataloguePaceSecPerMile(params: {
   mpAnchorSecPerMile?: number | null;
   ctx: PaceResolutionContext;
 }): number | null {
-  const { legacyOffsetSecPerMile, mpAnchorSecPerMile, ctx } = params;
+  const { legacyOffsetSecPerMile, ctx } = params;
+  const key = (params.paceKey ?? "").trim().toLowerCase().replace(/[\s_-]/g, "");
+  const keyIsMp = key === "marathonpace" || key === "mp" || key === "goalracepace";
+  const mpAnchorSecPerMile =
+    params.mpAnchorSecPerMile ??
+    (keyIsMp
+      ? ctx.racePaceSecPerMile ?? null
+      : null);
   const adj = ctx.typeAdjusterSecPerMile;
   const presetNudge =
     ctx.presetNudgeSecPerMile != null && Number.isFinite(ctx.presetNudgeSecPerMile)
@@ -49,7 +56,9 @@ export function resolveCataloguePaceSecPerMile(params: {
   const base =
     mpAnchorSecPerMile != null
       ? mpAnchorSecPerMile
-      : ctx.fitnessAnchorSecPerMile;
+      : keyIsMp
+        ? resolveAnchorSecPerMile("goalRacePace", ctx)
+        : ctx.fitnessAnchorSecPerMile;
   if (legacyOffsetSecPerMile != null && Number.isFinite(legacyOffsetSecPerMile)) {
     return Math.max(1, base + legacyOffsetSecPerMile + presetNudge + adj);
   }

@@ -186,7 +186,7 @@ test("selectPlannedWorkoutCandidate matches Saturday long run by catalogue push 
     estimatedDistanceInMeters: 19.6 * 1609.34,
     workoutType: "LongRun",
     dayAssigned: "Saturday",
-    workout_catalogue: { name: "Long Run", workBasePaceOffsetSecPerMile: null },
+    workout_catalogue: { title: "Long Run", workoutBody: null },
   };
   const result = selectPlannedWorkoutCandidate({
     planCandidates: [longRunWorkout as never],
@@ -305,7 +305,7 @@ test("Wednesday Easy 7.7 mi auto-match eligible via title and same day", () => {
     workoutType: "Easy",
     dayAssigned: "Wednesday",
     planId: "plan-1",
-    workout_catalogue: { name: "Easy Run", workBasePaceOffsetSecPerMile: null },
+    workout_catalogue: { title: "Easy Run", workoutBody: null },
   };
   const result = selectPlannedWorkoutCandidate({
     planCandidates: [wedEasy as never],

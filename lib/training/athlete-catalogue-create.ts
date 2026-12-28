@@ -2,10 +2,10 @@ import type { WorkoutType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bodyToCatalogueRow } from "@/lib/training/catalogue-row";
 import { newEntityId } from "@/lib/training/new-entity-id";
-import { PACE_ANCHOR_CURRENT_BUILDUP } from "@/lib/training/goal-pace-calculator";
 import { parseWorkoutType } from "@/lib/training/catalogue-row";
 import { allocateUniqueCatalogueSlug } from "@/lib/training/allocate-unique-catalogue-slug";
 import { USER_GENERATED_STATUS } from "@/lib/gofast-publishing";
+import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
 
 const ALLOWED_TYPES = new Set<WorkoutType>([
   "Easy",
@@ -28,23 +28,13 @@ export type CreateAthleteCatalogueInput = {
 
 export const athleteCatalogueBrowseSelect = {
   id: true,
-  name: true,
+  title: true,
   description: true,
   workoutType: true,
-  workBaseReps: true,
-  workBaseRepMeters: true,
+  workoutBody: true,
   authorType: true,
   authorId: true,
   publishingStatus: true,
-  recoveryDistanceMeters: true,
-  recoveryDurationSeconds: true,
-  warmupMiles: true,
-  cooldownMiles: true,
-  warmupPaceOffsetSecPerMile: true,
-  cooldownPaceOffsetSecPerMile: true,
-  workBaseMiles: true,
-  workPaceOffsetSecPerMile: true,
-  workBasePaceOffsetSecPerMile: true,
 } as const;
 
 export function defaultFieldsForType(workoutType: AthleteCatalogueWorkoutType) {
@@ -109,9 +99,9 @@ export function defaultFieldsForType(workoutType: AthleteCatalogueWorkoutType) {
 }
 
 export async function createAthleteCatalogueWorkout(input: CreateAthleteCatalogueInput) {
-  const name = input.name.trim();
-  if (!name) {
-    throw new Error("Workout name is required");
+  const title = input.name.trim();
+  if (!title) {
+    throw new Error("Workout title is required");
   }
   if (!ALLOWED_TYPES.has(input.workoutType)) {
     throw new Error("Unsupported workout type for athlete catalogue");
@@ -120,15 +110,15 @@ export async function createAthleteCatalogueWorkout(input: CreateAthleteCatalogu
   const description = input.description?.trim() || null;
 
   const existing = await prisma.workout_catalogue.findFirst({
-    where: athleteLibraryWhere(input.athleteId, { name, workoutType: input.workoutType }),
+    where: athleteLibraryWhere(input.athleteId, { title, workoutType: input.workoutType }),
     select: { id: true },
   });
   if (existing) {
-    throw new Error("You already have a workout with this name");
+    throw new Error("You already have a workout with this title");
   }
 
   const now = new Date();
-  const slug = await allocateUniqueCatalogueSlug(name);
+  const slug = await allocateUniqueCatalogueSlug(title);
   const authorship = {
     authorType: "ATHLETE" as const,
     authorId: input.athleteId,
@@ -140,7 +130,7 @@ export async function createAthleteCatalogueWorkout(input: CreateAthleteCatalogu
   if (input.parsedFields && Object.keys(input.parsedFields).length > 0) {
     const merged = {
       ...input.parsedFields,
-      name,
+      title,
       workoutType: input.workoutType,
       description: description ?? input.parsedFields.description ?? null,
     };
@@ -157,25 +147,26 @@ export async function createAthleteCatalogueWorkout(input: CreateAthleteCatalogu
     const defaults = defaultFieldsForType(input.workoutType);
     rowData = {
       id: newEntityId(),
-      name,
+      title,
       description,
       workoutType: input.workoutType,
       ...authorship,
-      paceAnchor: PACE_ANCHOR_CURRENT_BUILDUP,
-      mpBlockProgression: "flat",
+      workoutBody: legacyCatalogueToWorkoutBody({
+        workoutType: input.workoutType,
+        ...defaults,
+      }),
       updatedAt: now,
-      ...defaults,
     };
   }
 
   if (!("id" in rowData) || !rowData.id) {
     rowData.id = newEntityId();
   }
-  if (!("paceAnchor" in rowData) || !rowData.paceAnchor) {
-    rowData.paceAnchor = PACE_ANCHOR_CURRENT_BUILDUP;
-  }
-  if (!("mpBlockProgression" in rowData) || !rowData.mpBlockProgression) {
-    rowData.mpBlockProgression = "flat";
+  if (!("workoutBody" in rowData) || !rowData.workoutBody) {
+    rowData.workoutBody = legacyCatalogueToWorkoutBody({
+      workoutType: input.workoutType,
+      ...defaultFieldsForType(input.workoutType),
+    });
   }
 
   return prisma.workout_catalogue.create({
@@ -186,10 +177,10 @@ export async function createAthleteCatalogueWorkout(input: CreateAthleteCatalogu
 
 /** Upsert athlete catalogue row by name + type (library save from builder). */
 export async function upsertAthleteCatalogueWorkout(input: CreateAthleteCatalogueInput) {
-  const name = input.name.trim();
-  if (!name) throw new Error("Workout name is required");
+  const title = input.name.trim();
+  if (!title) throw new Error("Workout title is required");
   const existing = await prisma.workout_catalogue.findFirst({
-    where: athleteLibraryWhere(input.athleteId, { name, workoutType: input.workoutType }),
+    where: athleteLibraryWhere(input.athleteId, { title, workoutType: input.workoutType }),
     select: { id: true },
   });
   if (existing) {
@@ -198,7 +189,7 @@ export async function upsertAthleteCatalogueWorkout(input: CreateAthleteCatalogu
     if (input.parsedFields && Object.keys(input.parsedFields).length > 0) {
       const merged = {
         ...input.parsedFields,
-        name,
+        title,
         workoutType: input.workoutType,
         description: description ?? input.parsedFields.description ?? null,
       };
@@ -223,7 +214,7 @@ export async function upsertAthleteCatalogueWorkout(input: CreateAthleteCatalogu
 export function athleteLibraryWhere(
   athleteId: string,
   extra?: {
-    name?: string;
+    title?: string;
     workoutType?: WorkoutType;
     id?: string;
   }

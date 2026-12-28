@@ -8,10 +8,14 @@ import {
   estimateCatalogueWorkoutMiles,
   type CatalogueMileEstimateInput,
 } from "@/lib/training/catalogue-mile-estimate";
+import {
+  workoutBodyHasBookends,
+  workoutBodyHasRepeatOrSegments,
+} from "@/lib/training/catalogue-body-miles";
 
 export type IngestCataloguePick = CatalogueMileEstimateInput & {
   id: string;
-  name: string;
+  title: string;
   slug: string | null;
 };
 
@@ -44,11 +48,10 @@ function hintSuggestsStructuredWork(hint: string): boolean {
 }
 
 function rowHasStructuredWork(row: IngestCataloguePick): boolean {
-  const wu = Number(row.warmupMiles);
-  const cd = Number(row.cooldownMiles);
-  if (Number.isFinite(wu) && wu > 0 && Number.isFinite(cd) && cd > 0) return true;
-  if (Array.isArray(row.segmentPaceDist) && row.segmentPaceDist.length > 0) return true;
-  return false;
+  return (
+    workoutBodyHasBookends(row.workoutBody) ||
+    workoutBodyHasRepeatOrSegments(row.workoutBody)
+  );
 }
 
 export function pickClosestCatalogueEntry(params: {
@@ -74,7 +77,7 @@ export function pickClosestCatalogueEntry(params: {
     let score = Math.abs(est - targetMi);
     if (structuredHint && !rowHasStructuredWork(row)) score += 4;
     if (structuredHint && rowHasStructuredWork(row)) score -= 1;
-    if (hint && row.name && hint.toLowerCase().includes(row.name.toLowerCase().slice(0, 12))) {
+    if (hint && row.title && hint.toLowerCase().includes(row.title.toLowerCase().slice(0, 12))) {
       score -= 2;
     }
     if (score < bestScore) {
@@ -90,7 +93,7 @@ export function pickClosestCatalogueEntry(params: {
   const approximateMatch = bestScore > 1.5 || structuredHint;
   return {
     catalogueWorkoutId: best.id,
-    catalogueName: best.name,
+    catalogueName: best.title,
     approximateMatch,
   };
 }
@@ -101,16 +104,11 @@ export async function loadCompanyCatalogueForIngest(): Promise<IngestCataloguePi
     where: publishedCatalogueWhere(),
     select: {
       id: true,
-      name: true,
+      title: true,
       slug: true,
       workoutType: true,
-      segmentPaceDist: true,
-      warmupMiles: true,
-      cooldownMiles: true,
-      workBaseMiles: true,
-      workBaseReps: true,
-      workBaseRepMeters: true,
+      workoutBody: true,
     },
-    orderBy: [{ workoutType: "asc" }, { name: "asc" }],
+    orderBy: [{ workoutType: "asc" }, { title: "asc" }],
   });
 }

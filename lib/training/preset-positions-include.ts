@@ -5,17 +5,11 @@
 
 export const catalogueSelectForGeneration = {
   id: true,
-  name: true,
+  title: true,
   description: true,
   workoutType: true,
   slug: true,
-  paceAnchor: true,
-  segmentPaceDist: true,
-  warmupMiles: true,
-  cooldownMiles: true,
-  workBaseMiles: true,
-  workBaseReps: true,
-  workBaseRepMeters: true,
+  workoutBody: true,
 } as const;
 
 export const positionsInclude = {

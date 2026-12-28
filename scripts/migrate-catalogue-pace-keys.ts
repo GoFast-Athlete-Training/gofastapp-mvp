@@ -114,27 +114,74 @@ function migrateSegmentPaceDist(
   return { next: out as Prisma.InputJsonValue, changed: totalChanged };
 }
 
+function migrateWorkoutBody(
+  raw: unknown,
+  workoutType: WorkoutType
+): { next: Prisma.InputJsonValue; changed: number } | null {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const body = raw as { items?: unknown };
+  if (!Array.isArray(body.items)) return null;
+  const bodyItems = body.items;
+  let changed = 0;
+  const items = bodyItems.map((item, index) => {
+    if (item == null || typeof item !== "object" || Array.isArray(item)) return item;
+    const row = { ...(item as Record<string, unknown>) };
+    if (row.kind === "repeat" && Array.isArray(row.legs)) {
+      const repeatLegs = row.legs;
+      const legs = repeatLegs.map((leg, legIndex) => {
+        if (leg == null || typeof leg !== "object" || Array.isArray(leg)) return leg;
+        const next = { ...(leg as Record<string, unknown>) };
+        const existingKey = typeof next.paceKey === "string" ? next.paceKey.trim() : "";
+        if (existingKey && CANONICAL_KEYS.has(existingKey)) return next;
+        const offset = Number(next.paceOffsetSecPerMile);
+        if (!Number.isFinite(offset)) return next;
+        next.paceKey = inferPaceKey(offset, workoutType, {
+          isRecovery: next.intensity === "RECOVERY",
+          segmentIndex: legIndex,
+          segmentCount: repeatLegs.length,
+        });
+        changed++;
+        return next;
+      });
+      return { ...row, legs };
+    }
+    const existingKey = typeof row.paceKey === "string" ? row.paceKey.trim() : "";
+    if (existingKey && CANONICAL_KEYS.has(existingKey)) return row;
+    const offset = Number(row.paceOffsetSecPerMile);
+    if (!Number.isFinite(offset)) return row;
+    row.paceKey = inferPaceKey(offset, workoutType, {
+      isRecovery: row.intensity === "RECOVERY" || row.intensity === "WARMUP" || row.intensity === "COOLDOWN",
+      segmentIndex: index,
+      segmentCount: bodyItems.length,
+    });
+    changed++;
+    return row;
+  });
+  if (changed === 0) return null;
+  return { next: { ...(raw as object), items } as Prisma.InputJsonValue, changed };
+}
+
 async function main(): Promise<void> {
   const apply = process.argv.includes("--apply");
   const rows = await prisma.workout_catalogue.findMany({
-    select: { id: true, name: true, workoutType: true, segmentPaceDist: true },
+    select: { id: true, title: true, workoutType: true, workoutBody: true },
   });
 
   let rowsTouched = 0;
   let segmentsTagged = 0;
 
   for (const row of rows) {
-    const migrated = migrateSegmentPaceDist(row.segmentPaceDist, row.workoutType);
+    const migrated = migrateWorkoutBody(row.workoutBody, row.workoutType);
     if (!migrated) continue;
     rowsTouched++;
     segmentsTagged += migrated.changed;
     console.log(
-      `[catalogue-pace-keys] ${apply ? "UPDATE" : "DRY-RUN"} ${row.name} (${row.workoutType}): +${migrated.changed} paceKey(s)`
+      `[catalogue-pace-keys] ${apply ? "UPDATE" : "DRY-RUN"} ${row.title} (${row.workoutType}): +${migrated.changed} paceKey(s)`
     );
     if (apply) {
       await prisma.workout_catalogue.update({
         where: { id: row.id },
-        data: { segmentPaceDist: migrated.next },
+        data: { workoutBody: migrated.next },
       });
     }
   }

@@ -205,12 +205,7 @@ async function swapPlanScheduleCatalogueDay(params: {
       select: {
         id: true,
         workoutType: true,
-        segmentPaceDist: true,
-        warmupMiles: true,
-        cooldownMiles: true,
-        workBaseMiles: true,
-        workBaseReps: true,
-        workBaseRepMeters: true,
+        workoutBody: true,
       },
     }),
     prisma.athlete.findUnique({

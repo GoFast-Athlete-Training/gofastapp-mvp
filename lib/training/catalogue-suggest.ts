@@ -26,14 +26,14 @@ function matchesTrainingIntent(trainingIntent: string[], needle: string): boolea
 function toSummary(row: {
   id: string;
   slug: string | null;
-  name: string;
+  title: string;
   workoutType: WorkoutType;
   trainingIntent: string[];
 }): CatalogueWorkoutSummary {
   return {
     id: row.id,
     slug: row.slug ?? "",
-    name: row.name,
+    name: row.title,
     workoutType: row.workoutType,
     trainingIntent: row.trainingIntent,
   };

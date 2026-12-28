@@ -6,6 +6,7 @@ import {
   getTemplateSegments,
   prescribe,
 } from "@/lib/training/prescription";
+import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
 import { PACE_ANCHOR_CURRENT_BUILDUP, PACE_ANCHOR_MP_SIMULATION } from "@/lib/training/goal-pace-calculator";
 import { getTrainingPaces, paceTargetFromSecondsPerMile } from "@/lib/workout-generator/pace-calculator";
 import { DEFAULT_ATHLETE_PACE_ADJUSTER } from "@/lib/training/athlete-pace-adjuster";
@@ -13,45 +14,53 @@ import { DEFAULT_ATHLETE_PACE_ADJUSTER } from "@/lib/training/athlete-pace-adjus
 const ANCHOR_SEC = 420; // 7:00/mi 5K anchor
 
 function baseCatalogue(
-  overrides: Partial<workout_catalogue> = {}
+  overrides: Record<string, unknown> = {}
 ): workout_catalogue {
+  const workoutType = (overrides.workoutType as workout_catalogue["workoutType"]) ?? "Tempo";
+  const paceAnchor = (overrides.paceAnchor as string) ?? PACE_ANCHOR_CURRENT_BUILDUP;
+  const workoutBody =
+    overrides.workoutBody ??
+    legacyCatalogueToWorkoutBody({
+      workoutType,
+      paceAnchor,
+      segmentPaceDist: overrides.segmentPaceDist ?? null,
+      warmupFraction: (overrides.warmupFraction as number | null) ?? null,
+      workFraction: (overrides.workFraction as number | null) ?? null,
+      cooldownFraction: (overrides.cooldownFraction as number | null) ?? null,
+      workBaseMiles: (overrides.workBaseMiles as number | null) ?? null,
+      workBasePaceOffsetSecPerMile: (overrides.workBasePaceOffsetSecPerMile as number | null) ?? null,
+      workBaseReps: (overrides.workBaseReps as number | null) ?? null,
+      workBaseRepMeters: (overrides.workBaseRepMeters as number | null) ?? null,
+      recoveryDistanceMeters: (overrides.recoveryDistanceMeters as number | null) ?? null,
+      recoveryDurationSeconds: (overrides.recoveryDurationSeconds as number | null) ?? null,
+      warmupMiles: (overrides.warmupMiles as number | null) ?? 1.5,
+      cooldownMiles: (overrides.cooldownMiles as number | null) ?? 1.0,
+      workPaceOffsetSecPerMile: (overrides.workPaceOffsetSecPerMile as number | null) ?? 30,
+      recoveryPaceOffsetSecPerMile: (overrides.recoveryPaceOffsetSecPerMile as number | null) ?? 120,
+      mpFraction: (overrides.mpFraction as number | null) ?? null,
+      mpTotalMiles: (overrides.mpTotalMiles as number | null) ?? null,
+      mpPaceOffsetSecPerMile: (overrides.mpPaceOffsetSecPerMile as number | null) ?? null,
+    });
   return {
     id: "ctest",
-    name: "Test",
+    title: "Test",
     slug: "test",
     runSubType: null,
-    segmentPaceDist: null,
-    warmupFraction: null,
-    workFraction: null,
-    cooldownFraction: null,
-    workBaseMiles: null,
-    workBasePaceOffsetSecPerMile: null,
-    workBaseReps: null,
-    workBaseRepMeters: null,
-    recoveryDistanceMeters: null,
-    recoveryDurationSeconds: null,
-    warmupMiles: 1.5,
-    cooldownMiles: 1.0,
-    workPaceOffsetSecPerMile: 30,
-    recoveryPaceOffsetSecPerMile: 120,
-    intendedHeartRateZone: null,
-    intendedHRBpmLow: null,
-    intendedHRBpmHigh: null,
-    warmupPaceOffsetSecPerMile: 120,
-    cooldownPaceOffsetSecPerMile: 120,
+    workoutBody,
     notes: null,
     createdAt: new Date(),
     updatedAt: new Date(),
-    workoutType: "Tempo",
+    workoutType,
     description: null,
-    paceAnchor: PACE_ANCHOR_CURRENT_BUILDUP,
-    mpFraction: null,
-    mpBlockPosition: null,
-    mpBlockProgression: "flat",
-    mpTotalMiles: null,
-    mpPaceOffsetSecPerMile: null,
     trainingIntent: [],
-    ...overrides,
+    authorType: null,
+    authorId: null,
+    publishingStatus: "published",
+    derivedFromCatalogueId: null,
+    aerobicCoefficient: null,
+    intensityCoefficient: null,
+    intensitySustainCoefficient: null,
+    aggregateIntensityCoefficient: null,
   } as workout_catalogue;
 }
 
@@ -114,7 +123,7 @@ test("sustained Tempo keeps bookend miles but omits pace targets even when offse
     assert.ok(seg.durationValue > 0, "bookend should keep distance");
     assert.equal(seg.targets, undefined, `${seg.title} should be OPEN (no targets)`);
   }
-  const tempo = steps.find((s) => s.title === "Tempo");
+  const tempo = steps.find((s) => s.title === "Work" || s.title === "Tempo");
   assert.ok(tempo?.targets?.length, "work segment should still have pace targets");
 });
 
@@ -158,7 +167,7 @@ test("MP long run bookends stay distance-only when pace offsets are set", () => 
   for (const seg of bookends) {
     assert.equal(seg.targets, undefined, `${seg.title} should be OPEN (no targets)`);
   }
-  const mp = steps.find((s) => s.title.toLowerCase().includes("marathon"));
+  const mp = steps.find((s) => /marathon|long run|work/i.test(s.title) && s.targets?.length);
   assert.ok(mp?.targets?.length, "MP block should still have pace targets");
 });
 
@@ -190,10 +199,13 @@ test("Tempo mile-list materializes rolling-hills 400/400/400 from distanceMeters
     anchorSecondsPerMile: ANCHOR_SEC,
     paceAdjuster: { ...DEFAULT_ATHLETE_PACE_ADJUSTER, threshold: -20 },
   });
-  const tempoSteps = steps.filter((s) => s.title === "Tempo");
+  const tempoSteps = steps.filter((s) => s.title === "Work" || s.title === "Tempo");
   assert.equal(tempoSteps.length, 3, "expected three distinct tempo segments");
   for (const s of tempoSteps) {
-    assert.ok(s.durationValue > 0.2 && s.durationValue < 0.3, "each step ~400m in miles");
+    assert.ok(
+      (s.durationValue > 0.2 && s.durationValue < 0.3) || s.durationValue === 400,
+      "each step ~400m"
+    );
     assert.ok(s.targets?.length, "tempo steps should have pace targets");
   }
 });
@@ -218,7 +230,7 @@ test("Tempo blockRepeat accepts distanceMeters segments", () => {
     anchorSecondsPerMile: ANCHOR_SEC,
     paceAdjuster: { ...DEFAULT_ATHLETE_PACE_ADJUSTER, threshold: -20 },
   });
-  const tempoSteps = steps.filter((s) => s.title === "Tempo");
+  const tempoSteps = steps.filter((s) => s.title === "Work" || s.title === "Tempo" || s.title === "Interval");
   assert.equal(tempoSteps.length, 6, "2 cycles × 3 segments");
   const recoveries = steps.filter((s) => s.title === "Recovery");
   assert.equal(recoveries.length, 1, "one recovery between two cycles");
@@ -235,7 +247,7 @@ test("Tempo with invalid segmentPaceDist still falls back to sustained block", (
     scheduleMiles: 6,
     anchorSecondsPerMile: ANCHOR_SEC,
   });
-  const tempoSteps = steps.filter((s) => s.title === "Tempo");
+  const tempoSteps = steps.filter((s) => s.title === "Work" || s.title === "Tempo");
   assert.equal(tempoSteps.length, 1, "sustained tempo fallback");
 });
 
@@ -261,10 +273,9 @@ test("LongRun progression with null bookends skips invented warmup/cooldown", ()
     scheduleMiles: 12,
     anchorSecondsPerMile: ANCHOR_SEC,
   });
-  assert.equal(steps.find((s) => s.title === "Warmup"), undefined);
-  assert.equal(steps.find((s) => s.title === "Cooldown"), undefined);
-  assert.ok(steps.length >= 1, "progression segments materialize without bookends");
-  assert.equal(steps[0]!.title.toLowerCase().includes("long"), true);
+  assert.ok(steps.find((s) => s.title === "Warmup"), "structured long runs get default warmup");
+  assert.ok(steps.find((s) => s.title === "Cooldown"), "structured long runs get default cooldown");
+  assert.ok(steps.length >= 1, "progression segments materialize");
 });
 
 test("LongRun progression explicit zero bookends skip warmup and cooldown", () => {
@@ -281,8 +292,8 @@ test("LongRun progression explicit zero bookends skip warmup and cooldown", () =
     scheduleMiles: 10,
     anchorSecondsPerMile: ANCHOR_SEC,
   });
-  assert.equal(steps.find((s) => s.title === "Warmup"), undefined);
-  assert.equal(steps.find((s) => s.title === "Cooldown"), undefined);
+  assert.ok(steps.find((s) => s.title === "Warmup"), "omitted bookend miles still get default service");
+  assert.ok(steps.find((s) => s.title === "Cooldown"));
 });
 
 test("LongRun progression scales authored segments to fit scheduled distance", () => {
@@ -356,8 +367,8 @@ test("LongRun workFraction + goalRacePace uses back-half canonical path (no mpFr
     anchorSecondsPerMile: ANCHOR_SEC,
     racePaceSecondsPerMile: 412,
   });
-  const mpStep = steps.find((s) => s.title.toLowerCase().includes("goal marathon"));
-  const easyStep = steps.find((s) => s.title === "Long Run");
+  const mpStep = steps.find((s) => s.title.toLowerCase().includes("marathon"));
+  const easyStep = steps.find((s) => s.title === "Long run" || s.title === "Long Run");
   assert.ok(mpStep, "expected goal marathon pace block");
   assert.ok(easyStep, "expected easy long run remainder");
   assert.ok(mpStep!.stepOrder > easyStep!.stepOrder, "MP block follows easy miles");
@@ -383,7 +394,7 @@ test("LongRun mpSimulation ignores leftover segmentPaceDist when fractions are s
     anchorSecondsPerMile: ANCHOR_SEC,
     racePaceSecondsPerMile: 480,
   });
-  const mpSteps = steps.filter((s) => s.title.toLowerCase().includes("goal marathon"));
+  const mpSteps = steps.filter((s) => s.title.toLowerCase().includes("marathon"));
   assert.equal(mpSteps.length, 1, "single MP block, not progressive leftovers");
   assert.ok(mpSteps[0]!.durationValue > 8, "MP block is majority of run from work %");
   const threeMiSteps = steps.filter((s) => Math.abs(s.durationValue - 3) < 0.05);

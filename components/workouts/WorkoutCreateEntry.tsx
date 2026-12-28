@@ -7,6 +7,7 @@ import api from "@/lib/api";
 import WorkoutShapeConfirmPanel from "@/components/training/WorkoutShapeConfirmPanel";
 import type { WorkoutShape } from "@/lib/training/workout-shape-service";
 import type { CatalogueBrowseItem } from "@/components/workouts/workout-create-types";
+import { estimateMilesFromWorkoutBody } from "@/lib/training/catalogue-body-miles";
 import {
   WORKOUT_SEGMENT_CSV_TEMPLATE,
   parseWorkoutSegmentsCsv,
@@ -238,11 +239,8 @@ export default function WorkoutCreateEntry(props: Props) {
   }, [path, loadMyLibrary]);
 
   const defaultMilesForItem = (item: CatalogueBrowseItem): number | undefined => {
-    const base = item.workBaseMiles ?? undefined;
-    if (base != null && base > 0) return base;
-    const wu = item.warmupMiles ?? 0;
-    const cd = item.cooldownMiles ?? 0;
-    if (wu + cd > 0) return wu + cd + 6;
+    const fromBody = estimateMilesFromWorkoutBody(item.workoutBody);
+    if (fromBody != null && fromBody > 0) return fromBody;
     return undefined;
   };
 

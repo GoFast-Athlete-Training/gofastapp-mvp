@@ -64,7 +64,7 @@ export async function activityHasPlausiblePlannedWorkoutNearby(
       workoutType: true,
       dayAssigned: true,
       planId: true,
-      workout_catalogue: { select: { name: true } },
+      workout_catalogue: { select: { title: true } },
     },
   });
 
@@ -93,7 +93,7 @@ export async function activityHasPlausiblePlannedWorkoutNearby(
         workoutType: planned.workoutType,
         dayAssigned: planned.dayAssigned,
         planId: planned.planId,
-        catalogueName: planned.workout_catalogue?.name ?? null,
+        catalogueName: planned.workout_catalogue?.title ?? null,
       },
       activity: activityInput,
     });

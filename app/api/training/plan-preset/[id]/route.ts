@@ -4,7 +4,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseRaceWeekDayMiles } from "@/lib/training/apply-preset-owned-phase";
-import { normalizeSlug } from "@/lib/training/plan-entity-slugs";
 import {
   serializeStaffPlanPreset,
   staffPlanPresetInclude,
@@ -66,12 +65,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
   const data: Record<string, unknown> = {};
   if (typeof body.title === "string") {
-    const title = body.title.trim();
-    data.title = title;
-    if (title) {
-      const nextSlug = normalizeSlug(title).slice(0, 80);
-      if (nextSlug) data.slug = nextSlug;
-    }
+    data.title = body.title.trim();
   }
   if (typeof body.description === "string") data.description = body.description.trim();
   if (body.description === null) data.description = null;
@@ -95,6 +89,15 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   }
   if (typeof body.coachIntent === "string") data.coachIntent = body.coachIntent.trim();
   if (body.coachIntent === null) data.coachIntent = null;
+  if (typeof body.objectiveOfPlan === "string") data.objectiveOfPlan = body.objectiveOfPlan.trim();
+  if (body.objectiveOfPlan === null) data.objectiveOfPlan = null;
+  for (const key of ["tempoIdealDow", "intervalIdealDow", "longRunDefaultDow"] as const) {
+    if (!(key in body)) continue;
+    if (typeof body[key] === "number" && Number.isFinite(body[key])) {
+      const dow = Math.round(body[key]);
+      if (dow >= 1 && dow <= 7) data[key] = dow;
+    }
+  }
   if ("personaId" in body) {
     data.personaId =
       typeof body.personaId === "string" && body.personaId.trim() ? body.personaId.trim() : null;

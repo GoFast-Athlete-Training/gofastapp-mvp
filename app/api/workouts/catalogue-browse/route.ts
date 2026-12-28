@@ -27,11 +27,13 @@ export async function GET(request: NextRequest) {
         auth.athlete.id,
         wtRaw && wtRaw.length > 0 ? { workoutType: wtRaw as WorkoutType } : {}
       ),
-      orderBy: [{ publishingStatus: "asc" }, { name: "asc" }],
+      orderBy: [{ publishingStatus: "asc" }, { title: "asc" }],
       select: athleteCatalogueBrowseSelect,
     });
 
-    return NextResponse.json({ items });
+    return NextResponse.json({
+      items: items.map((row) => ({ ...row, name: row.title })),
+    });
   } catch (e: unknown) {
     console.error("GET /api/workouts/catalogue-browse", e);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

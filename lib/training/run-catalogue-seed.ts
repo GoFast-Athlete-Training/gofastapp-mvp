@@ -1,9 +1,9 @@
 import type { PrismaClient } from "@prisma/client";
-import { Prisma } from "@prisma/client";
 import { newEntityId } from "@/lib/training/new-entity-id";
 import { generateCatalogueSlug } from "@/lib/training/catalogue-slug";
 import { SEED_CATALOGUE_ROWS } from "@/lib/training/catalogue-seed-rows";
 import { findStaffCatalogueByNameAndType } from "@/lib/training/staff-catalogue-lookup";
+import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
 
 export async function runCatalogueSeed(prisma: PrismaClient): Promise<{
   created: number;
@@ -21,31 +21,7 @@ export async function runCatalogueSeed(prisma: PrismaClient): Promise<{
       slug,
       runSubType: row.runSubType ?? null,
       description: row.description,
-      segmentPaceDist:
-        row.segmentPaceDist === null
-          ? Prisma.JsonNull
-          : (row.segmentPaceDist as Prisma.InputJsonValue),
-      warmupFraction: row.warmupFraction,
-      workFraction: row.workFraction,
-      cooldownFraction: row.cooldownFraction,
-      paceAnchor: row.paceAnchor,
-      mpFraction: row.mpFraction,
-      mpTotalMiles: row.mpTotalMiles,
-      mpPaceOffsetSecPerMile: row.mpPaceOffsetSecPerMile,
-      mpBlockPosition: row.mpBlockPosition,
-      mpBlockProgression: row.mpBlockProgression,
-      workBaseReps: row.workBaseReps,
-      workBaseRepMeters: row.workBaseRepMeters,
-      workBaseMiles: row.workBaseMiles,
-      recoveryDistanceMeters: row.recoveryDistanceMeters,
-      recoveryDurationSeconds: row.recoveryDurationSeconds ?? null,
-      warmupMiles: row.warmupMiles,
-      warmupPaceOffsetSecPerMile: row.warmupPaceOffsetSecPerMile,
-      cooldownMiles: row.cooldownMiles,
-      cooldownPaceOffsetSecPerMile: row.cooldownPaceOffsetSecPerMile,
-      workPaceOffsetSecPerMile: row.workPaceOffsetSecPerMile,
-      workBasePaceOffsetSecPerMile: row.workBasePaceOffsetSecPerMile,
-      recoveryPaceOffsetSecPerMile: row.recoveryPaceOffsetSecPerMile,
+      workoutBody: legacyCatalogueToWorkoutBody(row) as object,
       notes: row.notes,
       updatedAt: now,
     };
@@ -60,12 +36,9 @@ export async function runCatalogueSeed(prisma: PrismaClient): Promise<{
       await prisma.workout_catalogue.create({
         data: {
           id: newEntityId(),
-          name: row.name,
+          title: row.name,
           workoutType: row.workoutType,
           ...data,
-          intendedHeartRateZone: null,
-          intendedHRBpmLow: null,
-          intendedHRBpmHigh: null,
         },
       });
       created++;

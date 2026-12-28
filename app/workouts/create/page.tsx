@@ -25,6 +25,7 @@ import WorkoutCreateEntry, {
   type CreateEntryPath,
 } from "@/components/workouts/WorkoutCreateEntry";
 import type { CatalogueBrowseItem } from "@/components/workouts/workout-create-types";
+import { estimateMilesFromWorkoutBody, summarizeWorkoutBody } from "@/lib/training/catalogue-body-miles";
 import type { WorkoutStep } from "@/lib/training/prescription";
 import {
   formatSegmentDistance,
@@ -271,30 +272,8 @@ type EditingTarget =
   | { kind: "interval-leg"; index: number; legIndex: number };
 
 function catalogueCardSubtitle(item: CatalogueBrowseItem): string {
-  if (
-    (item.workoutType === "Easy" ||
-      item.workoutType === "LongRun" ||
-      item.workoutType === "Race" ||
-      item.workoutType === "Tempo") &&
-    item.workBaseMiles != null &&
-    item.workBaseMiles > 0
-  ) {
-    const bits = [`${item.workBaseMiles} mi`];
-    if (item.warmupMiles != null && item.warmupMiles > 0) bits.push(`${item.warmupMiles} WU`);
-    if (item.cooldownMiles != null && item.cooldownMiles > 0) bits.push(`${item.cooldownMiles} CD`);
-    return bits.join(" · ");
-  }
-  if (item.workoutType === "Intervals") {
-    const reps = item.workBaseReps ?? "?";
-    const meters = item.workBaseRepMeters ?? "?";
-    const bits = [`${reps}×${meters}m`];
-    if (item.recoveryDurationSeconds != null && item.recoveryDurationSeconds > 0) {
-      bits.push(`${item.recoveryDurationSeconds}s jog`);
-    } else if (item.recoveryDistanceMeters != null && item.recoveryDistanceMeters > 0) {
-      bits.push(`${item.recoveryDistanceMeters}m jog`);
-    }
-    return bits.join(" · ");
-  }
+  const lines = summarizeWorkoutBody(item.workoutBody);
+  if (lines.length > 0) return lines.join(" · ");
   const d = item.description?.trim();
   if (d && d.length > 0) return d.length > 96 ? `${d.slice(0, 96)}…` : d;
   return item.workoutType;
@@ -717,8 +696,9 @@ function CreateWorkoutPageInner() {
       const parsedMi = parseFloat(templateDistanceMi.trim());
       if (Number.isFinite(parsedMi) && parsedMi > 0 && parsedMi <= 500) {
         payload.totalMiles = parsedMi;
-      } else if (item.workBaseMiles != null && item.workBaseMiles > 0) {
-        payload.totalMiles = item.workBaseMiles;
+      } else {
+        const fromBody = estimateMilesFromWorkoutBody(item.workoutBody);
+        if (fromBody != null && fromBody > 0) payload.totalMiles = fromBody;
       }
     }
     const { data } = await api.post<GoFastGenResponse>("workouts/gofast-generate", payload);

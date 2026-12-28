@@ -2,6 +2,11 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import {
+  loadPhasePresetWorkoutsHydrated,
+  parsePhaseImprintBody,
+  savePhasePresetImprintFromEditor,
+} from "@/lib/training/phase-preset-workouts-api";
 import { assertStaffBearerAuth } from "@/lib/training/training-engine-auth";
 
 type Params = { params: Promise<{ id: string }> };
@@ -25,7 +30,8 @@ export async function GET(request: NextRequest, { params }: Params) {
   const { id } = await params;
   const row = await prisma.phase_preset.findUnique({ where: { id }, include });
   if (!row) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
-  return NextResponse.json({ success: true, phasePreset: row });
+  const workouts = await loadPhasePresetWorkoutsHydrated(id);
+  return NextResponse.json({ success: true, phasePreset: { ...row, workouts } });
 }
 
 export async function PATCH(request: NextRequest, { params }: Params) {
@@ -43,9 +49,22 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const value = configId(body, key);
     if (value !== undefined) data[key] = value;
   }
+
+  if ("workouts" in body) {
+    const parsed = parsePhaseImprintBody(body.workouts);
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
+    }
+    const saved = await savePhasePresetImprintFromEditor(id, parsed.workouts);
+    if (!saved.ok) {
+      return NextResponse.json({ success: false, errors: saved.errors }, { status: 400 });
+    }
+  }
+
   try {
     const row = await prisma.phase_preset.update({ where: { id }, data, include });
-    return NextResponse.json({ success: true, phasePreset: row });
+    const workouts = await loadPhasePresetWorkoutsHydrated(id);
+    return NextResponse.json({ success: true, phasePreset: { ...row, workouts } });
   } catch {
     return NextResponse.json({ success: false, error: "Phase preset not found" }, { status: 404 });
   }

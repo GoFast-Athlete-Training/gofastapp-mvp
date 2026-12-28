@@ -33,17 +33,19 @@ export async function GET(request: NextRequest) {
         ...(q
           ? {
               OR: [
-                { name: { contains: q, mode: "insensitive" } },
+                { title: { contains: q, mode: "insensitive" } },
                 { description: { contains: q, mode: "insensitive" } },
               ],
             }
           : {}),
       },
-      orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
+      orderBy: [{ updatedAt: "desc" }, { title: "asc" }],
       select: athleteCatalogueBrowseSelect,
     });
 
-    return NextResponse.json({ items });
+    return NextResponse.json({
+      items: items.map((row) => ({ ...row, name: row.title })),
+    });
   } catch (e: unknown) {
     console.error("GET /api/workouts/athlete-catalogue", e);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

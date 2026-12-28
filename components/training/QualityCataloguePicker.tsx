@@ -135,7 +135,7 @@ export function QualityCataloguePicker({
   function appendCatalogueItem(item: QualityCatalogueItem) {
     setCatalogue((prev) => {
       const next = [...prev.filter((c) => c.id !== item.id), item];
-      return next.sort((a, b) => a.name.localeCompare(b.name));
+      return next.sort((a, b) => a.title.localeCompare(b.title));
     });
   }
 
@@ -165,7 +165,7 @@ export function QualityCataloguePicker({
         for (const item of data.created!) {
           byId.set(item.id, item);
         }
-        return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+        return [...byId.values()].sort((a, b) => a.title.localeCompare(b.title));
       });
       setRecommendedIds((prev) => [...new Set([...prev, ...newIds])]);
     } catch (e) {
@@ -332,7 +332,7 @@ export function QualityCataloguePicker({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-gray-900">{item.name}</span>
+                    <span className="text-sm font-semibold text-gray-900">{item.title}</span>
                     {recommended ? (
                       <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-purple-800">
                         Recommended

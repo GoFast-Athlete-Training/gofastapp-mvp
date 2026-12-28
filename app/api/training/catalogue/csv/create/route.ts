@@ -49,11 +49,11 @@ export async function POST(request: NextRequest) {
     const created: string[] = [];
     await prisma.$transaction(async (tx) => {
       for (const d of parsedRows) {
-        const dup = await findStaffCatalogueByNameAndType(d.name, d.workoutType, tx);
+        const dup = await findStaffCatalogueByNameAndType(d.title, d.workoutType, tx);
         if (dup) {
-          throw new Error(`Duplicate published name+type: ${d.name} (${d.workoutType})`);
+          throw new Error(`Duplicate published title+type: ${d.title} (${d.workoutType})`);
         }
-        const slug = await allocateUniqueCatalogueSlug(d.name, tx);
+        const slug = await allocateUniqueCatalogueSlug(d.title, tx);
         const row = await tx.workout_catalogue.create({
           data: {
             id: newEntityId(),

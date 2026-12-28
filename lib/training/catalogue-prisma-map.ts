@@ -7,39 +7,13 @@ export function catalogueRowToPrismaWrite(
 ): Prisma.workout_catalogueUncheckedCreateInput {
   const includeSlug = opts?.includeSlug !== false;
   return {
-    name: d.name,
+    title: d.title,
     runSubType: d.runSubType,
     ...(includeSlug && d.slug !== undefined ? { slug: d.slug } : {}),
     description: d.description,
     workoutType: d.workoutType,
-    segmentPaceDist:
-      d.segmentPaceDist === null
-        ? Prisma.JsonNull
-        : (d.segmentPaceDist as Prisma.InputJsonValue),
-    warmupFraction: d.warmupFraction,
-    workFraction: d.workFraction,
-    cooldownFraction: d.cooldownFraction,
-    paceAnchor: d.paceAnchor,
-    mpFraction: d.mpFraction,
-    mpBlockPosition: d.mpBlockPosition,
-    mpBlockProgression: d.mpBlockProgression,
-    workBaseReps: d.workBaseReps,
-    workBaseRepMeters: d.workBaseRepMeters,
-    recoveryDistanceMeters: d.recoveryDistanceMeters,
-    recoveryDurationSeconds: d.recoveryDurationSeconds,
-    warmupMiles: d.warmupMiles,
-    warmupPaceOffsetSecPerMile: d.warmupPaceOffsetSecPerMile,
-    cooldownMiles: d.cooldownMiles,
-    cooldownPaceOffsetSecPerMile: d.cooldownPaceOffsetSecPerMile,
-    workBaseMiles: d.workBaseMiles,
-    workPaceOffsetSecPerMile: d.workPaceOffsetSecPerMile,
-    workBasePaceOffsetSecPerMile: d.workBasePaceOffsetSecPerMile,
-    recoveryPaceOffsetSecPerMile: d.recoveryPaceOffsetSecPerMile,
-    mpTotalMiles: d.mpTotalMiles,
-    mpPaceOffsetSecPerMile: d.mpPaceOffsetSecPerMile,
-    intendedHeartRateZone: d.intendedHeartRateZone,
-    intendedHRBpmLow: d.intendedHRBpmLow,
-    intendedHRBpmHigh: d.intendedHRBpmHigh,
+    workoutBody:
+      d.workoutBody == null ? Prisma.JsonNull : (d.workoutBody as Prisma.InputJsonValue),
     notes: d.notes,
     ...(d.trainingIntent !== undefined ? { trainingIntent: d.trainingIntent } : {}),
     ...(d.aerobicCoefficient !== undefined ? { aerobicCoefficient: d.aerobicCoefficient } : {}),

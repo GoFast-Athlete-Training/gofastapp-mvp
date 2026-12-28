@@ -53,7 +53,7 @@ type ConfigPosition = {
   cyclePosition: number;
   distributionWeight: number;
   catalogueWorkoutId: string | null;
-  workout_catalogue?: { name: string; description?: string | null; workoutType: string } | null;
+  workout_catalogue?: { title: string; name?: string; description?: string | null; workoutType: string } | null;
 };
 
 type AthletePresetApi = AthletePresetIngestResult & {
@@ -1225,7 +1225,7 @@ export function AthletePresetBuilder({
           <RotationOrderList
             items={lrOrder.map((pos) => ({
               id: pos.id,
-              title: pos.workout_catalogue?.name ?? "Long run",
+              title: pos.workout_catalogue?.title ?? "Long run",
               subtitle: weightPercent(pos.distributionWeight),
             }))}
             onReorder={reorderLr}

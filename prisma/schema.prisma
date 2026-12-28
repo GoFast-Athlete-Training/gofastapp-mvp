@@ -2987,6 +2987,8 @@ model training_plan_preset {
 /// Four run-type slots shared by every phase. No phase column and no miles.
 model phase_preset {
   id          String  @id @default(cuid())
+  /// URL-safe kebab-case, unique. Prod assigns this on create. Plan CSV keys off slug.
+  slug        String  @unique
   name        String
   description String?
 
@@ -3721,7 +3723,8 @@ model plan_custom_workouts {
 /// publishingStatus is the boundary. ownerAthleteId / ownerCoachId were dropped: authorship is authorType + authorId.
 model workout_catalogue {
   id                           String      @id @default(cuid())
-  name                         String
+  /// Workout title shown to staff and athletes (e.g. "Rolling 400s").
+  title                        String
   /// Free-text sub-type the user types in the app (not a hardcoded select / DB enum). Services look up by this; `slug` (below) is optional kebab normalisation and fallback.
   runSubType                   String?
   /// URL-safe kebab-case, unique when set. Prod assigns this on create and promote. Clients do not edit it.
@@ -3730,41 +3733,6 @@ model workout_catalogue {
   workoutType                  WorkoutType
   /// Universal workout body (ordered legs + repeat blocks). SOT for materialize / Garmin / analysis.
   workoutBody                  Json?
-  /// JSON: per-segment pace + distance (mile ladders, block-repeat, interval ladders, etc.)
-  segmentPaceDist              Json?
-  /// Long-run MP-simulation: shares of total scheduled distance (0–1 each; remainder can be unallocated easy)
-  warmupFraction               Float?
-  workFraction                 Float?
-  cooldownFraction             Float?
-  /// Fixed-rep work (Intervals): number of reps.
-  workBaseReps                 Int?
-  /// Fixed-rep work: meters per rep (e.g. 800).
-  workBaseRepMeters            Int?
-  recoveryDistanceMeters       Int?
-  /// Timed jog between reps (flat ladder / legacy repeats). Seconds; when positive, overrides distance-based recovery when materializing.
-  recoveryDurationSeconds      Int?
-  warmupMiles                  Float?
-  warmupPaceOffsetSecPerMile   Int?
-  cooldownMiles                Float?
-  cooldownPaceOffsetSecPerMile Int?
-  /// Sustained work distance (SpeedDuration / Tempo main block), miles.
-  workBaseMiles                Float?
-  /// Pace offset for easy / long-easy / tempo sustained block (sec/mi vs 5K anchor).
-  workPaceOffsetSecPerMile     Int?
-  /// Pace offset for each work rep (sec/mi vs 5K anchor).
-  workBasePaceOffsetSecPerMile Int?
-  recoveryPaceOffsetSecPerMile Int?
-  paceAnchor                   String      @default("currentBuildup")
-  /// Legacy: fraction of long run at MP when mpTotalMiles not set.
-  mpFraction                   Float?
-  mpBlockPosition              String?
-  mpBlockProgression           String      @default("flat")
-  mpTotalMiles                 Float?
-  /// Pace offset for the MP block (sec/mi vs 5K anchor).
-  mpPaceOffsetSecPerMile       Int?
-  intendedHeartRateZone        String?
-  intendedHRBpmLow             Int?
-  intendedHRBpmHigh            Int?
   notes                        String?
   /// Optional purpose sentences (AI, manual, CSV); coaching context downstream.
   trainingIntent               String[]    @default([])
@@ -3883,6 +3851,8 @@ model planned_workout_segments {
   plannedWorkoutId          String
   stepOrder                 Int
   title                     String
+  /// Garmin intensity mapper: WARMUP | COOLDOWN | ACTIVE | RECOVERY | INTERVAL
+  intensity                 String?
   durationType              String
   durationValue             Float
   targets                   Json?
@@ -4048,7 +4018,9 @@ model workout_segments {
   id               String            @id @default(cuid())
   workoutId        String
   stepOrder        Int               // Order in workout (1, 2, 3...)
-  title            String            // e.g., "Warmup", "Main Set", "Cooldown", "Interval"
+  title            String            // Human segment title, e.g. "600 strong"
+  /// Garmin intensity mapper: WARMUP | COOLDOWN | ACTIVE | RECOVERY | INTERVAL
+  intensity        String?
   // Duration
   durationType     String            // "DISTANCE" or "TIME"
   durationValue    Float             // Miles (if DISTANCE) or minutes (if TIME)

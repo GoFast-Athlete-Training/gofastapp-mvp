@@ -21,7 +21,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const workoutMatchInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
-  workout_catalogue: { select: { workBasePaceOffsetSecPerMile: true, name: true } },
+  workout_catalogue: { select: { workoutBody: true, title: true } },
   garmin_detail_activity: {
     select: {
       id: true,
@@ -155,7 +155,7 @@ export async function GET(request: NextRequest, ctx: Ctx) {
           garminDetailActivityId: plannedDetail.garminDetailActivityId,
           garmin_detail_activity: plannedDetail.garmin_detail_activity,
           workout_catalogue: plannedDetail.workout_catalogue
-            ? { name: plannedDetail.workout_catalogue.name }
+            ? { title: plannedDetail.workout_catalogue.title }
             : null,
         }
       : null);
@@ -224,7 +224,7 @@ export async function GET(request: NextRequest, ctx: Ctx) {
         workoutType: matchTarget.workoutType,
         dayAssigned: matchTarget.dayAssigned,
         planId: matchTarget.planId,
-        catalogueName: matchTarget.workout_catalogue?.name ?? null,
+        catalogueName: matchTarget.workout_catalogue?.title ?? null,
       },
       activities: runningActivities.map((a) => ({
         id: a.id,

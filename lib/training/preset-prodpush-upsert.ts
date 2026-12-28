@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma, type WorkoutType } from "@prisma/client";
+import { allocateUniquePhaseSlug } from "@/lib/training/allocate-unique-phase-slug";
 import type { TrainingManagePresetForGenerate } from "@/lib/training/fetch-training-manage-preset-for-generate";
+import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
 
 export type PresetProdPushBody = {
   plan: Record<string, unknown>;
@@ -62,36 +64,35 @@ function workoutCatalogueScalars(raw: Record<string, unknown>, slug: string | nu
     : [];
 
   return {
-    name: str(raw.name) ?? "Workout",
+    title: str(raw.title) ?? str(raw.name) ?? "Workout",
     runSubType: str(raw.runSubType) ?? null,
     slug,
     description: str(raw.description) ?? null,
     workoutType,
-    segmentPaceDist: (raw.segmentPaceDist as Prisma.InputJsonValue) ?? undefined,
-    warmupFraction: num(raw.warmupFraction) ?? null,
-    workFraction: num(raw.workFraction) ?? null,
-    cooldownFraction: num(raw.cooldownFraction) ?? null,
-    workBaseReps: num(raw.workBaseReps) ?? null,
-    workBaseRepMeters: num(raw.workBaseRepMeters) ?? null,
-    recoveryDistanceMeters: num(raw.recoveryDistanceMeters) ?? null,
-    recoveryDurationSeconds: num(raw.recoveryDurationSeconds) ?? null,
-    warmupMiles: num(raw.warmupMiles) ?? null,
-    warmupPaceOffsetSecPerMile: num(raw.warmupPaceOffsetSecPerMile) ?? null,
-    cooldownMiles: num(raw.cooldownMiles) ?? null,
-    cooldownPaceOffsetSecPerMile: num(raw.cooldownPaceOffsetSecPerMile) ?? null,
-    workBaseMiles: num(raw.workBaseMiles) ?? null,
-    workPaceOffsetSecPerMile: num(raw.workPaceOffsetSecPerMile) ?? null,
-    workBasePaceOffsetSecPerMile: num(raw.workBasePaceOffsetSecPerMile) ?? null,
-    recoveryPaceOffsetSecPerMile: num(raw.recoveryPaceOffsetSecPerMile) ?? null,
-    paceAnchor: str(raw.paceAnchor) ?? "currentBuildup",
-    mpFraction: num(raw.mpFraction) ?? null,
-    mpBlockPosition: str(raw.mpBlockPosition) ?? null,
-    mpBlockProgression: str(raw.mpBlockProgression) ?? "flat",
-    mpTotalMiles: num(raw.mpTotalMiles) ?? null,
-    mpPaceOffsetSecPerMile: num(raw.mpPaceOffsetSecPerMile) ?? null,
-    intendedHeartRateZone: str(raw.intendedHeartRateZone) ?? null,
-    intendedHRBpmLow: num(raw.intendedHRBpmLow) ?? null,
-    intendedHRBpmHigh: num(raw.intendedHRBpmHigh) ?? null,
+    workoutBody:
+      raw.workoutBody != null
+        ? (raw.workoutBody as Prisma.InputJsonValue)
+        : (legacyCatalogueToWorkoutBody({
+            workoutType,
+            paceAnchor: str(raw.paceAnchor) ?? "currentBuildup",
+            segmentPaceDist: raw.segmentPaceDist,
+            warmupFraction: num(raw.warmupFraction) ?? null,
+            workFraction: num(raw.workFraction) ?? null,
+            cooldownFraction: num(raw.cooldownFraction) ?? null,
+            workBaseReps: num(raw.workBaseReps) ?? null,
+            workBaseRepMeters: num(raw.workBaseRepMeters) ?? null,
+            recoveryDistanceMeters: num(raw.recoveryDistanceMeters) ?? null,
+            recoveryDurationSeconds: num(raw.recoveryDurationSeconds) ?? null,
+            warmupMiles: num(raw.warmupMiles) ?? null,
+            cooldownMiles: num(raw.cooldownMiles) ?? null,
+            workBaseMiles: num(raw.workBaseMiles) ?? null,
+            workPaceOffsetSecPerMile: num(raw.workPaceOffsetSecPerMile) ?? null,
+            workBasePaceOffsetSecPerMile: num(raw.workBasePaceOffsetSecPerMile) ?? null,
+            recoveryPaceOffsetSecPerMile: num(raw.recoveryPaceOffsetSecPerMile) ?? null,
+            mpFraction: num(raw.mpFraction) ?? null,
+            mpTotalMiles: num(raw.mpTotalMiles) ?? null,
+            mpPaceOffsetSecPerMile: num(raw.mpPaceOffsetSecPerMile) ?? null,
+          }) as unknown as Prisma.InputJsonValue),
     notes: str(raw.notes) ?? null,
     trainingIntent,
   };
@@ -402,9 +403,19 @@ async function upsertPhasePresetRow(tx: Tx, raw: Record<string, unknown>): Promi
     tempoConfigId: rotations.tempoConfigId ?? str(raw.tempoConfigId) ?? null,
     easyConfigId: rotations.easyConfigId ?? str(raw.easyConfigId) ?? null,
   };
+  const existing = await tx.phase_preset.findUnique({
+    where: { id },
+    select: { slug: true },
+  });
+  const requestedSlug = str(raw.slug);
+  const slug =
+    existing?.slug ??
+    (requestedSlug
+      ? requestedSlug
+      : await allocateUniquePhaseSlug(name, tx));
   await tx.phase_preset.upsert({
     where: { id },
-    create: { id, ...data },
+    create: { id, slug, ...data },
     update: data,
   });
   return id;

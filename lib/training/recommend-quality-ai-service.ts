@@ -20,22 +20,14 @@ export type RecommendQualityInput = {
 
 export type RecommendQualityCreatedItem = {
   id: string;
-  name: string;
+  title: string;
+  name?: string;
   description: string | null;
   workoutType: string;
-  workBaseReps: number | null;
-  workBaseRepMeters: number | null;
+  workoutBody: unknown;
   authorId: string | null;
   authorType: string | null;
-  recoveryDistanceMeters: number | null;
-  recoveryDurationSeconds: number | null;
-  warmupMiles: number | null;
-  cooldownMiles: number | null;
-  warmupPaceOffsetSecPerMile: number | null;
-  cooldownPaceOffsetSecPerMile: number | null;
-  workBaseMiles: number | null;
-  workPaceOffsetSecPerMile: number | null;
-  workBasePaceOffsetSecPerMile: number | null;
+  publishingStatus: string;
 };
 
 export type RecommendQualityResult = {
@@ -77,7 +69,10 @@ function normalizeProposedEntry(
   raw: Record<string, unknown>,
   workoutType: "Tempo" | "Intervals"
 ): { name: string; parsedFields: Record<string, unknown> } | null {
-  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  const name =
+    (typeof raw.title === "string" && raw.title.trim()) ||
+    (typeof raw.name === "string" && raw.name.trim()) ||
+    "";
   if (!name) return null;
 
   const payload =
@@ -91,7 +86,7 @@ function normalizeProposedEntry(
 
   const merged = normalizeCatalogueAiFields({
     ...payload,
-    name,
+    title: name,
     workoutType,
     description:
       typeof raw.description === "string"
@@ -157,7 +152,7 @@ export async function recommendQualityCatalogueForPreset(
     where: athleteCatalogueBrowseWhere(input.athleteId, {
       workoutType: input.workoutType,
     }),
-    orderBy: [{ publishingStatus: "asc" }, { name: "asc" }],
+    orderBy: [{ publishingStatus: "asc" }, { title: "asc" }],
     select: athleteCatalogueBrowseSelect,
   });
 
@@ -192,10 +187,10 @@ Output JSON:
 {
   "proposedEntries": [
     {
-      "name": string,
+      "title": string,
       "description": string | null,
       "rationale": string,
-      "draftCataloguePayload": { ... full catalogue row fields ... }
+      "draftCataloguePayload": { title, workoutType, workoutBody, coefficients }
     }
   ],
   "warnings": string[]
@@ -203,12 +198,12 @@ Output JSON:
 
 Rules:
 - Propose exactly ${createCount} NEW ${input.workoutType} workouts tailored to the athlete profile.
-- draftCataloguePayload must use catalogue ai-parse field conventions (warmupMiles, workBaseMiles, workBaseReps, segmentPaceDist, pace offsets in sec/mi vs 5K, etc.).
+- draftCataloguePayload must include title, workoutType, and workoutBody with named steps (never title "Work"). Each step has duration, paceOffsetSecPerMile, HR, and intensity (WARMUP|COOLDOWN|ACTIVE|RECOVERY|INTERVAL). Repeats keep repeatCount.
 - workoutType must be "${input.workoutType}" for every entry.
-- Do NOT invent database IDs. Do NOT copy existing catalogue names verbatim.
+- Do NOT invent database IDs. Do NOT copy existing catalogue titles verbatim.
 - Complement gaps in the catalogue — e.g. if staff has steady tempo and rolling 400s, propose 2-1-2 tempo, longer sustained blocks, or pyramid intervals the athlete doesn't already have.
 - Elite/ambitious athletes can get more aggressive structures; finish/conservative athletes get simpler progressions.
-- paceAnchor: "currentBuildup" unless marathon-pace tempo is clearly appropriate.`;
+- Marathon-pace work uses paceKey "marathonPace" on the step.`;
 
   const userPayload = {
     workoutType: input.workoutType,
@@ -234,18 +229,10 @@ Rules:
       },
     },
     existingCatalogue: catalogueRows.map((c) => ({
-      name: c.name,
+      title: c.title,
       description: c.description,
       isStaff: c.publishingStatus === "published",
-      workBaseReps: c.workBaseReps,
-      workBaseRepMeters: c.workBaseRepMeters,
-      workBaseMiles: c.workBaseMiles,
-      warmupMiles: c.warmupMiles,
-      cooldownMiles: c.cooldownMiles,
-      warmupPaceOffsetSecPerMile: c.warmupPaceOffsetSecPerMile,
-      cooldownPaceOffsetSecPerMile: c.cooldownPaceOffsetSecPerMile,
-      workPaceOffsetSecPerMile: c.workPaceOffsetSecPerMile,
-      workBasePaceOffsetSecPerMile: c.workBasePaceOffsetSecPerMile,
+      workoutBody: c.workoutBody,
     })),
   };
 
@@ -300,7 +287,7 @@ Rules:
           c.authorType === "ATHLETE" &&
           c.authorId === input.athleteId
       )
-      .map((c) => c.name.toLowerCase())
+      .map((c) => c.title.toLowerCase())
   );
 
   const created: RecommendQualityCreatedItem[] = [];
@@ -323,7 +310,7 @@ Rules:
             ? entry.parsedFields.description
             : null,
         workoutType: input.workoutType,
-        parsedFields: { ...entry.parsedFields, name },
+        parsedFields: { ...entry.parsedFields, title: name },
       });
       created.push(item);
     } catch (e) {
