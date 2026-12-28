@@ -2995,10 +2995,18 @@ model phase_preset {
   tempoConfigId     String?
   easyConfigId      String?
 
+  /// Ordered catalogue refs per run type (slug or id); mirrored from junction on write.
+  easyRotation       Json?
+  tempoRotation      Json?
+  intervalsRotation  Json?
+  longRunRotation    Json?
+
   longRunConfig   long_run_config?  @relation("PhaseLongRun", fields: [longRunConfigId], references: [id], onDelete: SetNull)
   intervalsConfig intervals_config? @relation("PhaseIntervals", fields: [intervalsConfigId], references: [id], onDelete: SetNull)
   tempoConfig     tempo_config?     @relation("PhaseTempo", fields: [tempoConfigId], references: [id], onDelete: SetNull)
   easyConfig      easy_config?      @relation("PhaseEasy", fields: [easyConfigId], references: [id], onDelete: SetNull)
+
+  phase_preset_workouts phase_preset_workout[]
 
   presetsAsBaseBuild   training_plan_preset[] @relation("PresetBaseBuildPhase")
   presetsAsBuildToPeak training_plan_preset[] @relation("PresetBuildToPeakPhase")
@@ -3012,6 +3020,21 @@ model phase_preset {
   @@index([intervalsConfigId])
   @@index([tempoConfigId])
   @@index([easyConfigId])
+}
+
+/// Phase imprint: ordered catalogue workouts per run type (selection SOT with rotation JSON).
+model phase_preset_workout {
+  id                 String           @id @default(cuid())
+  phasePresetId      String
+  runType            WorkoutType
+  sortOrder          Int
+  catalogueWorkoutId String
+  phase_preset       phase_preset     @relation(fields: [phasePresetId], references: [id], onDelete: Cascade)
+  workout_catalogue  workout_catalogue @relation(fields: [catalogueWorkoutId], references: [id], onDelete: Restrict)
+
+  @@unique([phasePresetId, runType, sortOrder])
+  @@index([phasePresetId])
+  @@index([catalogueWorkoutId])
 }
 
 /// Build phase mirror (Training Manage build_preset).
@@ -3705,6 +3728,8 @@ model workout_catalogue {
   slug                         String?     @unique
   description                  String?
   workoutType                  WorkoutType
+  /// Universal workout body (ordered legs + repeat blocks). SOT for materialize / Garmin / analysis.
+  workoutBody                  Json?
   /// JSON: per-segment pace + distance (mile ladders, block-repeat, interval ladders, etc.)
   segmentPaceDist              Json?
   /// Long-run MP-simulation: shares of total scheduled distance (0–1 each; remainder can be unallocated easy)
@@ -3767,6 +3792,7 @@ model workout_catalogue {
   easy_config_positions       easy_config_position[]
   athlete_tempo_config_positions     athlete_tempo_config_position[]
   athlete_intervals_config_positions athlete_intervals_config_position[]
+  phase_preset_workouts       phase_preset_workout[]
 
   @@index([workoutType])
   @@index([authorType, authorId])

@@ -1,4 +1,5 @@
 import type { Prisma, WorkoutType } from "@prisma/client";
+import { parseWorkoutBody } from "@/lib/training/workout-body-parse";
 
 const WORKOUT_TYPES: WorkoutType[] = [
   "Easy",
@@ -161,6 +162,7 @@ export type CatalogueRowInput = {
   runSubType: string | null;
   description: string | null;
   workoutType: WorkoutType;
+  workoutBody?: Prisma.InputJsonValue | null;
   segmentPaceDist: Prisma.InputJsonValue | null;
   warmupFraction: number | null;
   workFraction: number | null;
@@ -318,6 +320,26 @@ export function bodyToCatalogueRow(body: Record<string, unknown>): {
 
   const trainingIntent = parseTrainingIntentBody(body);
 
+  let workoutBody: Prisma.InputJsonValue | null = null;
+  if (Object.prototype.hasOwnProperty.call(body, "workoutBody")) {
+    const raw = body.workoutBody;
+    if (raw === null || raw === undefined || raw === "") {
+      workoutBody = null;
+    } else if (typeof raw === "string") {
+      try {
+        const parsed = parseWorkoutBody(JSON.parse(raw));
+        if (!parsed) return { ok: false, error: "workoutBody JSON is invalid" };
+        workoutBody = parsed as unknown as Prisma.InputJsonValue;
+      } catch {
+        return { ok: false, error: "workoutBody must be valid JSON" };
+      }
+    } else {
+      const parsed = parseWorkoutBody(raw);
+      if (!parsed) return { ok: false, error: "workoutBody is invalid" };
+      workoutBody = parsed as unknown as Prisma.InputJsonValue;
+    }
+  }
+
   return {
     ok: true,
     data: {
@@ -326,6 +348,9 @@ export function bodyToCatalogueRow(body: Record<string, unknown>): {
       description:
         typeof body.description === "string" ? body.description.trim() || null : null,
       workoutType: wt,
+      ...(workoutBody !== null || Object.prototype.hasOwnProperty.call(body, "workoutBody")
+        ? { workoutBody }
+        : {}),
       segmentPaceDist: wj.value,
       warmupFraction: warmupF,
       workFraction: workF,

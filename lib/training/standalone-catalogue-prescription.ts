@@ -5,6 +5,10 @@
 import type { workout_catalogue } from "@prisma/client";
 import { parsePaceToSecondsPerMile } from "@/lib/workout-generator/pace-calculator";
 import { prescribe, type WorkoutStep } from "./prescription";
+import {
+  prescribeFromWorkoutBody,
+  resolveCatalogueWorkoutBody,
+} from "./prescribe-workout-body";
 import { resolveGoalRacePace } from "./goal-pace-calculator";
 import {
   parseAthletePaceAdjuster,
@@ -75,17 +79,30 @@ export function prescribeCatalogueEntry(params: {
 
   const paceAdjuster = parseAthletePaceAdjuster(params.athlete);
 
+  const body = resolveCatalogueWorkoutBody(params.entry);
+  const steps = body
+    ? prescribeFromWorkoutBody({
+        entry: params.entry,
+        body,
+        scheduleMiles: params.scheduleMiles,
+        anchorSecondsPerMile: anchors.anchorSecPerMile,
+        racePaceSecondsPerMile: anchors.goalRacePaceSecPerMile,
+        paceAdjuster,
+        presetPaceNudgeSecPerMile: params.presetPaceNudgeSecPerMile ?? 0,
+      })
+    : prescribe({
+        entry: params.entry,
+        scheduleMiles: params.scheduleMiles,
+        anchorSecondsPerMile: anchors.anchorSecPerMile,
+        racePaceSecondsPerMile: anchors.goalRacePaceSecPerMile,
+        planCycleIndex: params.planCycleIndex ?? null,
+        easyWorkPaceOffsetOverrideSecPerMile: null,
+        paceAdjuster,
+        presetPaceNudgeSecPerMile: params.presetPaceNudgeSecPerMile ?? 0,
+      });
+
   return {
-    steps: prescribe({
-      entry: params.entry,
-      scheduleMiles: params.scheduleMiles,
-      anchorSecondsPerMile: anchors.anchorSecPerMile,
-      racePaceSecondsPerMile: anchors.goalRacePaceSecPerMile,
-      planCycleIndex: params.planCycleIndex ?? null,
-      easyWorkPaceOffsetOverrideSecPerMile: null,
-      paceAdjuster,
-      presetPaceNudgeSecPerMile: params.presetPaceNudgeSecPerMile ?? 0,
-    }),
+    steps,
     goalRacePaceSecPerMile: anchors.goalRacePaceSecPerMile,
   };
 }

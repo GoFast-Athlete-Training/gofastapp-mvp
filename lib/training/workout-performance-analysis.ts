@@ -1304,7 +1304,10 @@ export function computeWorkoutPerformanceAnalysis(
     (s) => s.actualPaceSecPerMile != null || (s.segment_laps?.length ?? 0) > 0
   );
 
-  const requiresDetail = requiresDetailForTargetAnalysis(workout.workoutType);
+  const requiresDetail = requiresDetailForTargetAnalysis(
+    workout.workoutType,
+    workout.segments
+  );
   const requiresPaceForPace = true;
   const requiresSegmentLevel = requiresSegmentLevelPaceForPace(
     workout.workoutType,

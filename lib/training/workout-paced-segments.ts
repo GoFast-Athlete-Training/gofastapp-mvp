@@ -51,7 +51,7 @@ export function requiresSegmentLevelPaceForPace(
   workoutType: string,
   segments: PacedSegmentInput[]
 ): boolean {
-  if (requiresDetailForTargetAnalysis(workoutType)) return true;
+  if (requiresDetailForTargetAnalysis(workoutType, segments)) return true;
   const pacedWorkSegments = segments.filter(
     (seg) =>
       isWorkSegmentTitle(seg.title) &&

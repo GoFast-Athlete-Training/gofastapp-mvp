@@ -4,6 +4,8 @@ import { phaseWeekRowsFromLegacyTaper } from "@/lib/training/phase-week-pins";
 import { parseRaceWeekSlots } from "@/lib/training/race-week-slots";
 import { parseTaperWeekSlots } from "@/lib/training/taper-week-slots";
 import type { TrainingManagePresetForGenerate } from "@/lib/training/fetch-training-manage-preset-for-generate";
+import { loadPhaseImprintRotations } from "@/lib/training/phase-preset-imprint";
+import type { OwnedPhasePreset } from "@/lib/training/apply-preset-owned-phase";
 
 const rotationInclude = {
   include: {
@@ -136,8 +138,9 @@ export async function loadPresetForGenerateFromProd(
       : null,
   };
 
-  function ownedPhase(
+  async function ownedPhase(
     phase: {
+      id: string;
       longRunConfigId: string | null;
       easyConfigId: string | null;
       tempoConfigId: string | null;
@@ -147,9 +150,10 @@ export async function loadPresetForGenerateFromProd(
       tempoConfig: Parameters<typeof mapRotation>[0];
       intervalsConfig: Parameters<typeof mapRotation>[0];
     } | null,
-  ): OwnedPhasePreset | null {
+  ): Promise<OwnedPhasePreset | null> {
     if (!phase) return null;
-    return {
+    const imprint = await loadPhaseImprintRotations(phase.id);
+    const base = {
       longRunConfigId: phase.longRunConfigId,
       easyConfigId: phase.easyConfigId,
       tempoConfigId: phase.tempoConfigId,
@@ -158,6 +162,14 @@ export async function loadPresetForGenerateFromProd(
       easyConfig: mapRotation(phase.easyConfig),
       tempoConfig: mapRotation(phase.tempoConfig),
       intervalsConfig: mapRotation(phase.intervalsConfig),
+    };
+    if (!imprint) return base;
+    return {
+      ...base,
+      longRunConfig: imprint.longRunConfig ?? base.longRunConfig,
+      easyConfig: imprint.easyConfig ?? base.easyConfig,
+      tempoConfig: imprint.tempoConfig ?? base.tempoConfig,
+      intervalsConfig: imprint.intervalsConfig ?? base.intervalsConfig,
     };
   }
 
@@ -176,9 +188,9 @@ export async function loadPresetForGenerateFromProd(
     taperWeek2LongRunMiles: row.taperWeek2LongRunMiles,
     raceWeekDayMiles: row.raceWeekDayMiles,
     raceWeekMiles: row.raceWeekMiles,
-    baseBuildPhase: ownedPhase(row.baseBuildPhasePreset),
-    buildToPeakPhase: ownedPhase(row.buildToPeakPhasePreset),
-    taperPhase: ownedPhase(row.taperPhasePreset),
-    raceWeekPhase: ownedPhase(row.raceWeekPhasePreset),
+    baseBuildPhase: await ownedPhase(row.baseBuildPhasePreset),
+    buildToPeakPhase: await ownedPhase(row.buildToPeakPhasePreset),
+    taperPhase: await ownedPhase(row.taperPhasePreset),
+    raceWeekPhase: await ownedPhase(row.raceWeekPhasePreset),
   });
 }

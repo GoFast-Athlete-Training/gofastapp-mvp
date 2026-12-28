@@ -9,6 +9,7 @@ import { splitPlanWeekPhases } from "@/lib/training/plan-week-phase-split";
 import { mapPositionRow } from "@/lib/training/plan-generate-presets-loader";
 import type { RunTypePosition } from "@/lib/training/run-type-config-shared";
 import { catalogueIdForRotation } from "@/lib/training/run-type-config-shared";
+import { phaseWeekCycleIndex } from "@/lib/training/phase-preset-imprint";
 import { dateForDayInWeek } from "@/lib/training/plan-schedule-dates";
 import { addDaysUtc, utcDateOnly, ymdFromDate } from "@/lib/training/plan-utils";
 import { WorkoutType as WT } from "@prisma/client";
@@ -149,25 +150,42 @@ export function applyBuildCatalogueRotationsForWeeks(input: {
   easyPositions: readonly RunTypePosition[];
 }): void {
   const weeks = new Set(input.weekNumbers);
+  const sortedPhaseWeeks = [...input.weekNumbers].sort((a, b) => a - b);
   for (const week of input.planSchedule) {
     if (!weeks.has(week.weekNumber)) continue;
-    const cycleBase = week.weekNumber - 1;
+    const phaseWeekIndex = sortedPhaseWeeks.indexOf(week.weekNumber);
+    const cycleBase =
+      phaseWeekIndex >= 0
+        ? phaseWeekIndex
+        : Math.max(0, week.weekNumber - 1);
     for (const d of week.days) {
       if (d.workoutType === "LongRun") {
-        const cyclePos = cycleBase % Math.max(1, input.longRunPositions.length);
+        const cyclePos = phaseWeekCycleIndex(
+          cycleBase,
+          input.longRunPositions.length
+        );
         const id = catalogueIdForRotation(input.longRunPositions, cyclePos);
         if (id) {
           d.catalogueWorkoutId = id;
           d.planCycleIndex = cyclePos;
         }
       } else if (d.workoutType === "Tempo") {
-        const id = catalogueIdForRotation(input.tempoPositions, cycleBase);
+        const id = catalogueIdForRotation(
+          input.tempoPositions,
+          phaseWeekCycleIndex(cycleBase, input.tempoPositions.length)
+        );
         if (id) d.catalogueWorkoutId = id;
       } else if (d.workoutType === "Intervals") {
-        const id = catalogueIdForRotation(input.intervalsPositions, cycleBase);
+        const id = catalogueIdForRotation(
+          input.intervalsPositions,
+          phaseWeekCycleIndex(cycleBase, input.intervalsPositions.length)
+        );
         if (id) d.catalogueWorkoutId = id;
       } else if (d.workoutType === "Easy") {
-        const id = catalogueIdForRotation(input.easyPositions, cycleBase);
+        const id = catalogueIdForRotation(
+          input.easyPositions,
+          phaseWeekCycleIndex(cycleBase, input.easyPositions.length)
+        );
         if (id) d.catalogueWorkoutId = id;
       }
     }

@@ -35,6 +35,7 @@ export const CATALOGUE_EXPORT_COLUMNS = [
   "intendedHRBpmHigh",
   "notes",
   "trainingIntent",
+  "workoutBody",
   "segmentPaceDist",
   "warmupFraction",
   "workFraction",
@@ -54,8 +55,9 @@ function cellValue(row: workout_catalogue, col: (typeof CATALOGUE_EXPORT_COLUMNS
   if (col === "trainingIntent") {
     return (row.trainingIntent ?? []).join(" | ");
   }
-  if (col === "segmentPaceDist") {
-    return row.segmentPaceDist == null ? "" : JSON.stringify(row.segmentPaceDist);
+  if (col === "segmentPaceDist" || col === "workoutBody") {
+    const v = row[col as "segmentPaceDist" | "workoutBody"];
+    return v == null ? "" : JSON.stringify(v);
   }
   const v = row[col as keyof workout_catalogue];
   if (v === null || v === undefined) return "";
@@ -124,6 +126,14 @@ export function csvRecordToCatalogueBody(
     if (k === "id" || k === "slug" || k === "authorType" || k === "authorId") continue;
     if (k === "publishingStatus" || k === "derivedFromCatalogueId") continue;
     if (v === "") continue;
+    if (k === "workoutBody" || k === "segmentPaceDist") {
+      try {
+        body[k] = JSON.parse(v) as unknown;
+      } catch {
+        body[k] = v;
+      }
+      continue;
+    }
     if (k === "trainingIntent") {
       body.trainingIntent = v.includes("|")
         ? v.split("|").map((s) => s.trim()).filter(Boolean)

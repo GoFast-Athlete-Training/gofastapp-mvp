@@ -4,7 +4,7 @@
 
 import type { WorkoutType } from "@prisma/client";
 
-export type PlanWeekPhaseKey = "B" | "T" | "RW";
+export type PlanWeekPhaseKey = "B" | "P" | "T" | "RW";
 
 /** One prescribed day inside a plan week */
 export type PlanDaySchedule = {
