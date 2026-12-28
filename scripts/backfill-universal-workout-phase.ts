@@ -9,11 +9,10 @@ import { syncPhasePresetImprint, type PhaseWorkoutSelection } from "../lib/train
 const prisma = new PrismaClient();
 
 async function backfillCatalogueBodies() {
-  const rows = await prisma.workout_catalogue.findMany({
-    where: { workoutBody: { equals: null } },
-  });
+  const rows = await prisma.workout_catalogue.findMany();
   let n = 0;
   for (const row of rows) {
+    if (row.workoutBody != null) continue;
     const body = legacyCatalogueToWorkoutBody(row);
     if (!body) continue;
     await prisma.workout_catalogue.update({

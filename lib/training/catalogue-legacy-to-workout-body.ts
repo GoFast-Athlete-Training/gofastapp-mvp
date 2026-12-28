@@ -1,5 +1,9 @@
 import type { workout_catalogue } from "@prisma/client";
-import type { WorkoutBodyItem, WorkoutBodyV1 } from "@/lib/training/workout-body-types";
+import type {
+  WorkoutBodyItem,
+  WorkoutBodyV1,
+  WorkoutLegIntensity,
+} from "@/lib/training/workout-body-types";
 import { WORKOUT_BODY_VERSION } from "@/lib/training/workout-body-types";
 import { isTempoWorkSegmentList } from "@/lib/training/catalogue-segment-distance";
 
@@ -182,16 +186,26 @@ export function legacyCatalogueToWorkoutBody(
     }
     const seg = entry.segmentPaceDist;
     if (isTempoWorkSegmentList(seg)) {
-      const blockLegs = seg.map((s, i) => ({
-        kind: "leg" as const,
-        title: s.title?.trim() || (i === 0 ? "Work" : "Recovery"),
-        durationType: "DISTANCE" as const,
-        durationValue: Number(s.miles) || 0,
-        distanceUnit: "miles" as const,
-        paceOffsetSecPerMile:
-          s.paceOffsetSecPerMile ?? (i === 0 ? entry.workPaceOffsetSecPerMile : entry.recoveryPaceOffsetSecPerMile),
-        intensity: (i % 2 === 0 ? "ACTIVE" : "RECOVERY") as const,
-      }));
+      const blockLegs = seg.map((s, i) => {
+        const row = s as typeof s & { title?: string };
+        const titleFromRow =
+          typeof row.title === "string" && row.title.trim()
+            ? row.title.trim()
+            : i === 0
+              ? "Work"
+              : "Recovery";
+        return {
+          kind: "leg" as const,
+          title: titleFromRow,
+          durationType: "DISTANCE" as const,
+          durationValue: Number(s.miles) || 0,
+          distanceUnit: "miles" as const,
+          paceOffsetSecPerMile:
+            s.paceOffsetSecPerMile ??
+            (i === 0 ? entry.workPaceOffsetSecPerMile : entry.recoveryPaceOffsetSecPerMile),
+          intensity: (i % 2 === 0 ? "ACTIVE" : "RECOVERY") as WorkoutLegIntensity,
+        };
+      });
       const repeatCount = entry.workBaseReps && entry.workBaseReps >= 2 ? entry.workBaseReps : 1;
       if (repeatCount >= 2 && blockLegs.length >= 2) {
         items.push({ kind: "repeat", repeatCount, legs: blockLegs });

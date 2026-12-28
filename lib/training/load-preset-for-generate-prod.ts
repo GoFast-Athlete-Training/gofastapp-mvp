@@ -5,7 +5,6 @@ import { parseRaceWeekSlots } from "@/lib/training/race-week-slots";
 import { parseTaperWeekSlots } from "@/lib/training/taper-week-slots";
 import type { TrainingManagePresetForGenerate } from "@/lib/training/fetch-training-manage-preset-for-generate";
 import { loadPhaseImprintRotations } from "@/lib/training/phase-preset-imprint";
-import type { OwnedPhasePreset } from "@/lib/training/apply-preset-owned-phase";
 
 const rotationInclude = {
   include: {
