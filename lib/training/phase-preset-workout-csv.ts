@@ -7,19 +7,19 @@ import {
   type PhaseWorkoutSelection,
 } from "@/lib/training/phase-preset-imprint";
 
-export const PHASE_WORKOUT_CSV_HEADER = "runType,slug,order";
+export const PHASE_WORKOUT_CSV_HEADER = "runType,title,order";
 
 /** @deprecated use PHASE_WORKOUT_CSV_HEADER */
 export const PHASE_WORKOUT_CSV_HEADERS = ["runType", "order", "workoutSlug"] as const;
 
 export const PHASE_WORKOUT_CSV_TEMPLATE = [
   "# Return only CSV (header + rows). No markdown fences or commentary.",
-  "# slug must exist on the published catalogue legend in the LLM packet.",
+  "# title must match a published catalogue workout. Do not invent slugs.",
   "# runType: Easy | Tempo | Intervals | LongRun",
   PHASE_WORKOUT_CSV_HEADER,
-  "Easy,easy-45-current-buildup,1",
-  "Tempo,tempo-cruise-20,1",
-  "LongRun,long-run-easy-16,1",
+  "Easy,Easy Run,1",
+  "Tempo,Steady Tempo,1",
+  "LongRun,Easy Long Run,1",
 ].join("\n");
 
 function escapeCsvCell(value: string): string {
@@ -58,6 +58,7 @@ function parseCsvLine(line: string): string[] {
 export type PhaseWorkoutCsvRow = {
   runType: WorkoutType;
   order: number;
+  title: string;
   slug: string;
 };
 
@@ -68,8 +69,8 @@ export function extractPhaseWorkoutLlmCsv(text: string): string {
     const cells = parseCsvLine(line.trim());
     return (
       cells.includes("runType") &&
-      cells.some((c) => c === "slug" || c === "workoutSlug") &&
-      cells.includes("order")
+      cells.includes("order") &&
+      cells.some((c) => c === "title" || c === "name" || c === "slug" || c === "workoutSlug")
     );
   });
   if (start < 0) return text.trim();
@@ -91,9 +92,10 @@ export function parsePhaseWorkoutCsv(text: string): {
   const headers = parseCsvLine(lines[0]!);
   const runTypeIdx = headers.indexOf("runType");
   const orderIdx = headers.indexOf("order");
+  const titleIdx = headers.findIndex((h) => h === "title" || h === "name");
   const slugIdx = headers.findIndex((h) => h === "slug" || h === "workoutSlug");
-  if (runTypeIdx < 0 || orderIdx < 0 || slugIdx < 0) {
-    return { rows: [], errors: ["Header must include runType, slug, order"] };
+  if (runTypeIdx < 0 || orderIdx < 0 || (titleIdx < 0 && slugIdx < 0)) {
+    return { rows: [], errors: ["Header must include runType, title, order"] };
   }
   const rows: PhaseWorkoutCsvRow[] = [];
   const orderSeen = new Set<string>();
@@ -101,7 +103,8 @@ export function parsePhaseWorkoutCsv(text: string): {
     const cells = parseCsvLine(lines[i]!);
     const runType = parseWorkoutType(cells[runTypeIdx]);
     const order = Number(cells[orderIdx]);
-    const slug = cells[slugIdx]?.trim();
+    const title = titleIdx >= 0 ? cells[titleIdx]?.trim() ?? "" : "";
+    const slug = slugIdx >= 0 ? cells[slugIdx]?.trim() ?? "" : "";
     if (!runType) {
       errors.push(`Row ${i + 1}: invalid runType`);
       continue;
@@ -110,8 +113,8 @@ export function parsePhaseWorkoutCsv(text: string): {
       errors.push(`Row ${i + 1}: order must be a positive integer`);
       continue;
     }
-    if (!slug) {
-      errors.push(`Row ${i + 1}: slug required`);
+    if (!title && !slug) {
+      errors.push(`Row ${i + 1}: title required`);
       continue;
     }
     const orderKey = `${runType}:${Math.floor(order)}`;
@@ -120,7 +123,7 @@ export function parsePhaseWorkoutCsv(text: string): {
       continue;
     }
     orderSeen.add(orderKey);
-    rows.push({ runType, order: Math.floor(order), slug });
+    rows.push({ runType, order: Math.floor(order), title, slug });
   }
   return { rows, errors };
 }
@@ -128,6 +131,7 @@ export function parsePhaseWorkoutCsv(text: string): {
 export type PhaseWorkoutCsvPreviewRow = {
   runType: WorkoutType;
   order: number;
+  title: string;
   slug: string;
   catalogueWorkoutId: string | null;
   name: string | null;
@@ -148,50 +152,75 @@ export async function previewPhaseWorkoutCsv(text: string): Promise<PhaseWorkout
     errors.push("No data rows");
   }
 
-  const slugs = [...new Set(parsed.rows.map((r) => r.slug))];
-  const catalogue = slugs.length
-    ? await prisma.workout_catalogue.findMany({
-        where: publishedCatalogueWhere({ slug: { in: slugs } }),
-        select: { id: true, slug: true, title: true, workoutType: true },
-      })
-    : [];
+  const catalogue = await prisma.workout_catalogue.findMany({
+    where: publishedCatalogueWhere(),
+    select: { id: true, slug: true, title: true, workoutType: true },
+  });
 
-  const bySlug = new Map(catalogue.map((c) => [c.slug!, c]));
+  const bySlug = new Map(catalogue.filter((c) => c.slug).map((c) => [c.slug!, c]));
+  const byTitleType = new Map<string, typeof catalogue>();
+  const byTitle = new Map<string, typeof catalogue>();
+  for (const c of catalogue) {
+    const titleKey = c.title.trim().toLowerCase();
+    const typeKey = `${c.workoutType}:${titleKey}`;
+    const typeList = byTitleType.get(typeKey) ?? [];
+    typeList.push(c);
+    byTitleType.set(typeKey, typeList);
+    const titleList = byTitle.get(titleKey) ?? [];
+    titleList.push(c);
+    byTitle.set(titleKey, titleList);
+  }
 
   const rows: PhaseWorkoutCsvPreviewRow[] = parsed.rows.map((row) => {
-    const cat = bySlug.get(row.slug);
-    if (!cat) {
-      errors.push(`Unknown catalogue slug: ${row.slug}`);
+    const titleKey = row.title.trim().toLowerCase();
+    const titleTypeMatches = row.title
+      ? byTitleType.get(`${row.runType}:${titleKey}`) ?? []
+      : [];
+    const titleMatches = row.title ? byTitle.get(titleKey) ?? [] : [];
+    let cat =
+      row.title && titleTypeMatches.length === 1
+        ? titleTypeMatches[0]
+        : row.title && titleTypeMatches.length === 0 && titleMatches.length === 1
+          ? titleMatches[0]
+          : !row.title && row.slug
+            ? bySlug.get(row.slug)
+            : undefined;
+    if (row.title && titleTypeMatches.length > 1) {
+      errors.push(`Ambiguous catalogue title: ${row.title} (${row.runType})`);
       return {
         runType: row.runType,
         order: row.order,
+        title: row.title,
         slug: row.slug,
         catalogueWorkoutId: null,
         name: null,
         catalogueWorkoutType: null,
-        error: "Unknown slug",
+        error: "Ambiguous title",
       };
     }
-    if (!cat.slug) {
-      errors.push(`Catalogue row missing slug: ${cat.title}`);
+    if (!cat) {
+      const label = row.title || row.slug;
+      errors.push(`Unknown catalogue workout: ${label}`);
       return {
         runType: row.runType,
         order: row.order,
+        title: row.title,
         slug: row.slug,
-        catalogueWorkoutId: cat.id,
-        name: cat.title,
-        catalogueWorkoutType: cat.workoutType,
-        error: "Missing slug on catalogue row",
+        catalogueWorkoutId: null,
+        name: null,
+        catalogueWorkoutType: null,
+        error: row.title ? "Unknown title" : "Unknown slug",
       };
     }
     if (cat.workoutType !== row.runType) {
       errors.push(
-        `${row.slug}: catalogue type ${cat.workoutType} does not match runType ${row.runType}`,
+        `${cat.title}: catalogue type ${cat.workoutType} does not match runType ${row.runType}`,
       );
       return {
         runType: row.runType,
         order: row.order,
-        slug: row.slug,
+        title: cat.title,
+        slug: cat.slug ?? "",
         catalogueWorkoutId: cat.id,
         name: cat.title,
         catalogueWorkoutType: cat.workoutType,
@@ -201,7 +230,8 @@ export async function previewPhaseWorkoutCsv(text: string): Promise<PhaseWorkout
     return {
       runType: row.runType,
       order: row.order,
-      slug: row.slug,
+      title: cat.title,
+      slug: cat.slug ?? "",
       catalogueWorkoutId: cat.id,
       name: cat.title,
       catalogueWorkoutType: cat.workoutType,
@@ -243,13 +273,12 @@ export async function exportPhaseWorkoutCsv(phasePresetId: string): Promise<stri
   const rows = await prisma.phase_preset_workout.findMany({
     where: { phasePresetId },
     orderBy: [{ runType: "asc" }, { sortOrder: "asc" }],
-    include: { workout_catalogue: { select: { slug: true } } },
+    include: { workout_catalogue: { select: { title: true } } },
   });
   const lines = [PHASE_WORKOUT_CSV_HEADER];
   for (const r of rows) {
-    const slug = r.workout_catalogue.slug ?? "";
     lines.push(
-      [r.runType, escapeCsvCell(slug), String(r.sortOrder)].join(","),
+      [r.runType, escapeCsvCell(r.workout_catalogue.title), String(r.sortOrder)].join(","),
     );
   }
   return lines.join("\n");
@@ -264,12 +293,12 @@ export async function buildPhaseWorkoutLlmPacket(phasePresetId: string): Promise
     prisma.phase_preset_workout.findMany({
       where: { phasePresetId },
       orderBy: [{ runType: "asc" }, { sortOrder: "asc" }],
-      include: { workout_catalogue: { select: { slug: true, title: true } } },
+      include: { workout_catalogue: { select: { title: true } } },
     }),
     prisma.workout_catalogue.findMany({
-      where: publishedCatalogueWhere({ slug: { not: null } }),
+      where: publishedCatalogueWhere(),
       orderBy: [{ workoutType: "asc" }, { title: "asc" }],
-      select: { slug: true, title: true, workoutType: true },
+      select: { title: true, workoutType: true },
     }),
   ]);
 
@@ -280,14 +309,13 @@ export async function buildPhaseWorkoutLlmPacket(phasePresetId: string): Promise
   const currentLines = imprintRows.map((r) =>
     [
       r.runType,
-      escapeCsvCell(r.workout_catalogue.slug ?? ""),
-      String(r.sortOrder),
       escapeCsvCell(r.workout_catalogue.title),
+      String(r.sortOrder),
     ].join(","),
   );
 
   const legendLines = catalogue.map((c) =>
-    [escapeCsvCell(c.slug!), escapeCsvCell(c.title), c.workoutType].join(","),
+    [escapeCsvCell(c.title), c.workoutType].join(","),
   );
 
   return [
@@ -295,15 +323,16 @@ export async function buildPhaseWorkoutLlmPacket(phasePresetId: string): Promise
     `# phasePresetId=${phase.id}`,
     "# Return ONLY CSV with header:",
     `# ${PHASE_WORKOUT_CSV_HEADER}`,
-    "# Use slug values from CATALOGUE REFERENCE only. Do not invent slugs.",
-    "# runType must match catalogue workoutType for that slug.",
+    "# Use title values from CATALOGUE REFERENCE only. Do not invent slugs.",
+    "# The server owns slug generation from the catalogue title.",
+    "# runType must match catalogue workoutType for that title.",
     "",
-    "# CURRENT PHASE WORKOUTS (runType,slug,order,name)",
-    "runType,slug,order,name",
+    "# CURRENT PHASE WORKOUTS (runType,title,order)",
+    "runType,title,order",
     ...(currentLines.length ? currentLines : ["# (empty — add rows below)"]),
     "",
     "# CATALOGUE REFERENCE (published staff SOT)",
-    "slug,name,workoutType",
+    "title,workoutType",
     ...legendLines,
   ].join("\n");
 }

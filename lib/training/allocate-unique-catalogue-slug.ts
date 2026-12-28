@@ -14,7 +14,7 @@ export async function allocateUniqueCatalogueSlug(
       select: { id: true },
     })
   ) {
-    slug = `${base}-${n}`;
+    slug = `${base.slice(0, 70)}-${n}`;
     n += 1;
   }
   return slug;

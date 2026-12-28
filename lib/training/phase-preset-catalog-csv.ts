@@ -94,22 +94,7 @@ export async function createPhaseCatalogRows(
       errors.push({ index: i, error: "name is required" });
       continue;
     }
-    const requested = record.slug?.trim() ? normalizePhaseSlugInput(record.slug) : "";
-    if (record.slug?.trim() && !requested) {
-      errors.push({ index: i, error: "slug must be lowercase kebab-case" });
-      continue;
-    }
-    if (requested) {
-      const taken = await prisma.phase_preset.findUnique({
-        where: { slug: requested },
-        select: { id: true },
-      });
-      if (taken) {
-        errors.push({ index: i, error: `slug “${requested}” is already used` });
-        continue;
-      }
-    }
-    const slug = requested || (await allocateUniquePhaseSlug(name));
+    const slug = await allocateUniquePhaseSlug(name);
     await prisma.phase_preset.create({
       data: {
         slug,

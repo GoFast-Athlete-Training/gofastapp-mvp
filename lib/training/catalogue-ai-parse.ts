@@ -33,6 +33,8 @@ export function normalizeCatalogueAiFields(
     if (typeof f.name === "string" && f.name.trim()) f.title = f.name.trim();
   }
   delete f.name;
+  delete f.slug;
+  delete f.id;
   delete f.paceAnchor;
   delete f.intendedHeartRateZone;
   delete f.intendedHRBpmLow;
