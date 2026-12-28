@@ -109,7 +109,12 @@ async function upsertWorkoutCatalogue(tx: Tx, raw: Record<string, unknown>): Pro
   const scalars = workoutCatalogueScalars(raw, slug);
   await tx.workout_catalogue.upsert({
     where: { id },
-    create: { id, ...scalars },
+    create: {
+      id,
+      ...scalars,
+      authorType: "STAFF",
+      publishingStatus: "published",
+    },
     update: scalars,
   });
   return id;

@@ -7,6 +7,8 @@ import {
   athleteCatalogueBrowseSelect,
   defaultFieldsForType,
 } from "@/lib/training/athlete-catalogue-create";
+import { allocateUniqueCatalogueSlug } from "@/lib/training/allocate-unique-catalogue-slug";
+import { USER_GENERATED_STATUS } from "@/lib/gofast-publishing";
 
 const ALLOWED_TYPES = new Set<WorkoutType>(["Tempo", "Intervals"]);
 
@@ -18,12 +20,21 @@ export type CreateCoachCatalogueInput = {
   parsedFields?: Record<string, unknown>;
 };
 
-/** Browse select includes ownerCoachId when coach-owned. */
 export const coachCatalogueBrowseSelect = {
   ...athleteCatalogueBrowseSelect,
-  ownerAthleteId: true,
-  ownerCoachId: true,
 };
+
+export function coachLibraryWhere(
+  coachId: string,
+  extra?: { name?: string; workoutType?: WorkoutType; id?: string }
+) {
+  return {
+    publishingStatus: USER_GENERATED_STATUS,
+    authorType: "COACH" as const,
+    authorId: coachId,
+    ...extra,
+  };
+}
 
 export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInput) {
   const name = input.name.trim();
@@ -37,11 +48,7 @@ export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInp
   const description = input.description?.trim() || null;
 
   const existing = await prisma.workout_catalogue.findFirst({
-    where: {
-      name,
-      workoutType: input.workoutType,
-      ownerCoachId: input.coachId,
-    },
+    where: coachLibraryWhere(input.coachId, { name, workoutType: input.workoutType }),
     select: { id: true },
   });
   if (existing) {
@@ -49,6 +56,13 @@ export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInp
   }
 
   const now = new Date();
+  const slug = await allocateUniqueCatalogueSlug(name);
+  const authorship = {
+    authorType: "COACH" as const,
+    authorId: input.coachId,
+    publishingStatus: USER_GENERATED_STATUS,
+    slug,
+  };
   let rowData: Record<string, unknown>;
 
   if (input.parsedFields && Object.keys(input.parsedFields).length > 0) {
@@ -64,8 +78,7 @@ export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInp
     }
     rowData = {
       ...parsed.data,
-      ownerCoachId: input.coachId,
-      ownerAthleteId: null,
+      ...authorship,
       updatedAt: now,
     };
   } else {
@@ -75,8 +88,7 @@ export async function createCoachCatalogueWorkout(input: CreateCoachCatalogueInp
       name,
       description,
       workoutType: input.workoutType,
-      ownerCoachId: input.coachId,
-      ownerAthleteId: null,
+      ...authorship,
       paceAnchor: PACE_ANCHOR_CURRENT_BUILDUP,
       mpBlockProgression: "flat",
       updatedAt: now,

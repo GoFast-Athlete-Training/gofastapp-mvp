@@ -1,7 +1,9 @@
 import type { CatalogueRecommendRow } from "@/lib/training/recommend-quality-catalogue";
 
 export type QualityCatalogueItem = CatalogueRecommendRow & {
-  ownerAthleteId?: string | null;
+  authorId?: string | null;
+  authorType?: string | null;
+  publishingStatus?: string | null;
   workoutType?: string | null;
   warmupMiles?: number | null;
   warmupPaceOffsetSecPerMile?: number | null;

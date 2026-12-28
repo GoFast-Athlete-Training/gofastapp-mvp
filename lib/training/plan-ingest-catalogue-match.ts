@@ -3,6 +3,7 @@
  */
 
 import type { WorkoutType } from "@prisma/client";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
 import {
   estimateCatalogueWorkoutMiles,
   type CatalogueMileEstimateInput,
@@ -97,7 +98,7 @@ export function pickClosestCatalogueEntry(params: {
 export async function loadCompanyCatalogueForIngest(): Promise<IngestCataloguePick[]> {
   const { prisma } = await import("@/lib/prisma");
   return prisma.workout_catalogue.findMany({
-    where: { ownerAthleteId: null },
+    where: publishedCatalogueWhere(),
     select: {
       id: true,
       name: true,

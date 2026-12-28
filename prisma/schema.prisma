@@ -242,7 +242,6 @@ model Athlete {
   routes                  routes[]
   training_plans          training_plans[]
   athlete_presets         athlete_presets[]
-  athlete_owned_catalogue workout_catalogue[]
   workouts                workouts[]
   bike_workouts           bike_workout[]
   swim_workouts           swim_workout[]
@@ -959,7 +958,6 @@ model Coach {
   go_fast_companies   go_fast_companies      @relation(fields: [companyId], references: [id], onDelete: Cascade)
   clientAthletes      coach_client_athletes[]
   coach_presets       coach_presets[]
-  coach_owned_catalogue workout_catalogue[]
 
   @@map("coaches")
 }
@@ -1281,6 +1279,23 @@ model join_codes {
   run_crews run_crews @relation(fields: [runCrewId], references: [id], onDelete: Cascade)
 }
 
+/// Who wrote the row. Session actor only — never taken from the client body.
+enum GoFastAuthorType {
+  STAFF
+  ATHLETE
+  COACH
+}
+
+/// Visibility boundary on the universal row. Not a second table.
+/// usergenerated = athlete/coach library. draft = staff unpublished. published = global SOT.
+enum GoFastPublishingStatus {
+  draft
+  usergenerated
+  published
+}
+
+/// Product race SOT. Callers keep hitting this table.
+/// publishingStatus is the boundary. isActive was dropped: a race is usable because the row exists and isCancelled is false.
 model race_registry {
   id                      String                    @id
   name                    String
@@ -1307,7 +1322,12 @@ model race_registry {
   summaryPhrase           String?
   /// Canonical race distance in meters (aligned with Race Manage registrations).
   distanceMeters          Int?
-  isActive                Boolean                   @default(true)
+  /// Session actor kind. STAFF for hub-linked catalog rows. ATHLETE for athlete-created rows.
+  authorType              GoFastAuthorType?
+  /// Session actor id. Never taken from the client body.
+  authorId                String?
+  /// Discover reads published. Athlete create stamps usergenerated. Staff unpublish sets draft.
+  publishingStatus        GoFastPublishingStatus    @default(published)
   isCancelled             Boolean                   @default(false)
   isVirtual               Boolean                   @default(false)
   officialWebsiteUrl      String?
@@ -1381,7 +1401,7 @@ model race_registry {
   planned_workout_stamps   planned_workouts[]          @relation("PlannedWorkoutRaceRegistry")
 
   @@index([city, state])
-  @@index([isActive])
+  @@index([publishingStatus])
   @@index([raceDate])
   @@index([raceDay])
   @@index([slug])
@@ -3674,12 +3694,14 @@ model plan_custom_workouts {
 
 /// Coach-curated prescriptions: segment-mirrored fields (warmup / work base / cooldown).
 /// Pace offsets are sec/mile vs current 5K fitness unless paceAnchor is mpSimulation.
+/// Product catalogue SOT. Plan generate, materializer, CSV, staff editor, and athlete/coach libraries all hit this table.
+/// publishingStatus is the boundary. ownerAthleteId / ownerCoachId were dropped: authorship is authorType + authorId.
 model workout_catalogue {
   id                           String      @id @default(cuid())
   name                         String
   /// Free-text sub-type the user types in the app (not a hardcoded select / DB enum). Services look up by this; `slug` (below) is optional kebab normalisation and fallback.
   runSubType                   String?
-  /// URL-safe kebab-case, unique when set — derived or edited for stable joins; use when normalising or matching `runSubType`.
+  /// URL-safe kebab-case, unique when set. Prod assigns this on create and promote. Clients do not edit it.
   slug                         String?     @unique
   description                  String?
   workoutType                  WorkoutType
@@ -3721,12 +3743,20 @@ model workout_catalogue {
   notes                        String?
   /// Optional purpose sentences (AI, manual, CSV); coaching context downstream.
   trainingIntent               String[]    @default([])
-  /// Null = staff/Company catalogue. Set for athlete-authored rotation workouts (private to owner).
-  ownerAthleteId               String?
-  ownerAthlete                 Athlete?    @relation(fields: [ownerAthleteId], references: [id], onDelete: Cascade)
-  /// Coach-authored catalogue rows (private to coach; staff rows keep both null).
-  ownerCoachId                 String?
-  ownerCoach                   Coach?      @relation(fields: [ownerCoachId], references: [id], onDelete: Cascade)
+  /// Session actor kind. STAFF | ATHLETE | COACH. Never taken from the client body.
+  authorType                   GoFastAuthorType?
+  /// Session actor id. Never taken from the client body.
+  authorId                     String?
+  /// Staff/plan/CSV SOT reads published. Athlete and coach libraries are usergenerated. Staff unpublished work is draft.
+  publishingStatus             GoFastPublishingStatus @default(published)
+  /// Promote copies a usergenerated or draft row into a new published row on this same table. Source row stays.
+  derivedFromCatalogueId       String?
+  derivedFromCatalogue           workout_catalogue?  @relation("CataloguePromote", fields: [derivedFromCatalogueId], references: [id], onDelete: SetNull)
+  promotedCopies                 workout_catalogue[] @relation("CataloguePromote")
+  aerobicCoefficient             Float?
+  intensityCoefficient           Float?
+  intensitySustainCoefficient    Float?
+  aggregateIntensityCoefficient  Float?
   createdAt                    DateTime    @default(now())
   updatedAt                    DateTime    @updatedAt
   workouts                    workouts[]
@@ -3739,8 +3769,9 @@ model workout_catalogue {
   athlete_intervals_config_positions athlete_intervals_config_position[]
 
   @@index([workoutType])
-  @@index([ownerAthleteId])
-  @@index([ownerCoachId])
+  @@index([authorType, authorId])
+  @@index([publishingStatus])
+  @@index([derivedFromCatalogueId])
 }
 
 /// Prescribe-only plan day — segments live on planned_workout_segments until match spawns an instance.

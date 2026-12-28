@@ -1,5 +1,6 @@
 import { TrainingPlanLifecycle } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 import {
   buildRaceInfoPackets,
   trainingWeekContextFromPlan,
@@ -16,7 +17,7 @@ export async function loadRaceInfoPacketsForAthlete(
   athleteId: string
 ): Promise<RaceInfoPacketsResponse | null> {
   const race = await prisma.race_registry.findFirst({
-    where: { id: raceRegistryId, isActive: true },
+    where: publishedRaceWhere({ id: raceRegistryId }),
     include: {
       course_segments: {
         orderBy: { order: "asc" },
@@ -121,7 +122,7 @@ export async function loadRaceInfoPacketsForStaffView(
   raceRegistryId: string
 ): Promise<RaceInfoPacketsResponse | null> {
   const race = await prisma.race_registry.findFirst({
-    where: { id: raceRegistryId, isActive: true },
+    where: publishedRaceWhere({ id: raceRegistryId }),
     include: {
       course_segments: {
         orderBy: { order: "asc" },

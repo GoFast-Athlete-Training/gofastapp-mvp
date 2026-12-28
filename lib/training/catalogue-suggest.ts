@@ -1,5 +1,6 @@
 import type { WorkoutType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
 import { normalizeSlug } from "@/lib/training/plan-entity-slugs";
 
 export type CatalogueWorkoutSummary = {
@@ -42,10 +43,10 @@ export async function findCatalogueBySlug(slug: string, workoutType?: WorkoutTyp
   const normalized = normalizeSlug(slug);
   if (!normalized) return null;
   return prisma.workout_catalogue.findFirst({
-    where: {
+    where: publishedCatalogueWhere({
       slug: normalized,
       ...(workoutType ? { workoutType } : {}),
-    },
+    }),
   });
 }
 
@@ -64,10 +65,10 @@ export async function suggestCatalogueWorkouts(opts: {
 
   // trainingIntent is String[] — Prisma has no substring filter on array elements.
   const pool = await prisma.workout_catalogue.findMany({
-    where: {
+    where: publishedCatalogueWhere({
       workoutType: opts.workoutType,
       ...(exactRow ? { id: { not: exactRow.id } } : {}),
-    },
+    }),
     orderBy: { updatedAt: "desc" },
     take: 50,
   });

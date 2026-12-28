@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 
 /**
  * Resolve active race_registry for GoFastCompany races.id (companyRaceId).
@@ -7,20 +8,14 @@ import { prisma } from "@/lib/prisma";
 export async function resolveActiveRaceByCompanyRaceId(companyRaceId: string) {
   const id = companyRaceId.trim();
   let race = await prisma.race_registry.findFirst({
-    where: {
+    where: publishedRaceWhere({
       companyRaceId: id,
       parentRaceId: null,
-      isActive: true,
-      isCancelled: false,
-    },
+    }),
   });
   if (!race) {
     race = await prisma.race_registry.findFirst({
-      where: {
-        id,
-        isActive: true,
-        isCancelled: false,
-      },
+      where: publishedRaceWhere({ id }),
     });
   }
   return race;

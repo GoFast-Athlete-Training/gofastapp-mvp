@@ -1,7 +1,8 @@
 import type { Prisma, workout_catalogue } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { generateCatalogueSlug } from "@/lib/training/catalogue-slug";
+import { allocateUniqueCatalogueSlug } from "@/lib/training/allocate-unique-catalogue-slug";
 import { newEntityId } from "@/lib/training/new-entity-id";
+import { findStaffCatalogueByNameAndType } from "@/lib/training/staff-catalogue-lookup";
 
 export function athleteDisplayLabel(athlete: {
   firstName?: string | null;
@@ -16,25 +17,15 @@ export function athleteDisplayLabel(athlete: {
   return "athlete";
 }
 
-export async function uniqueStaffCatalogueSlug(baseName: string): Promise<string> {
-  const base = generateCatalogueSlug(baseName);
-  let slug = base;
-  let n = 2;
-  while (
-    await prisma.workout_catalogue.findFirst({
-      where: { slug, ownerAthleteId: null },
-      select: { id: true },
-    })
-  ) {
-    slug = `${base}-${n}`;
-    n += 1;
-  }
-  return slug;
-}
-
 function catalogueRowData(
   source: workout_catalogue,
-  opts: { slug: string; notes: string | null }
+  opts: {
+    slug: string;
+    notes: string | null;
+    authorType: workout_catalogue["authorType"];
+    authorId: string | null;
+    derivedFromCatalogueId: string;
+  }
 ): Prisma.workout_catalogueCreateInput {
   return {
     id: newEntityId(),
@@ -71,6 +62,14 @@ function catalogueRowData(
     intendedHeartRateZone: source.intendedHeartRateZone,
     intendedHRBpmLow: source.intendedHRBpmLow,
     intendedHRBpmHigh: source.intendedHRBpmHigh,
+    aerobicCoefficient: source.aerobicCoefficient,
+    intensityCoefficient: source.intensityCoefficient,
+    intensitySustainCoefficient: source.intensitySustainCoefficient,
+    aggregateIntensityCoefficient: source.aggregateIntensityCoefficient,
+    authorType: opts.authorType ?? undefined,
+    authorId: opts.authorId,
+    publishingStatus: "published",
+    derivedFromCatalogue: { connect: { id: opts.derivedFromCatalogueId } },
     notes: opts.notes,
     trainingIntent: source.trainingIntent,
     updatedAt: new Date(),
@@ -80,49 +79,53 @@ function catalogueRowData(
 export async function promoteAthleteCatalogueToStaff(sourceId: string): Promise<workout_catalogue> {
   const source = await prisma.workout_catalogue.findUnique({
     where: { id: sourceId },
-    include: {
-      ownerAthlete: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          gofastHandle: true,
-        },
-      },
-    },
   });
 
   if (!source) {
     throw new Error("NOT_FOUND");
   }
-  if (!source.ownerAthleteId) {
+  if (source.publishingStatus !== "usergenerated") {
     throw new Error("ALREADY_STAFF");
   }
+  if (!source.authorId || !source.authorType) {
+    throw new Error("NOT_FOUND");
+  }
 
-  const athleteLabel = source.ownerAthlete
-    ? athleteDisplayLabel(source.ownerAthlete)
-    : "athlete";
+  let athleteLabel = "user";
+  if (source.authorType === "ATHLETE") {
+    const athlete = await prisma.athlete.findUnique({
+      where: { id: source.authorId },
+      select: {
+        firstName: true,
+        lastName: true,
+        email: true,
+        gofastHandle: true,
+      },
+    });
+    if (athlete) athleteLabel = athleteDisplayLabel(athlete);
+  }
 
-  const existingStaff = await prisma.workout_catalogue.findFirst({
-    where: {
-      ownerAthleteId: null,
-      name: source.name,
-      workoutType: source.workoutType,
-    },
-    select: { id: true },
-  });
+  const existingStaff = await findStaffCatalogueByNameAndType(
+    source.name,
+    source.workoutType
+  );
   if (existingStaff) {
     throw new Error("DUPLICATE_STAFF_NAME");
   }
 
-  const slug = await uniqueStaffCatalogueSlug(source.name);
-  const promoteNote = `Promoted from athlete catalogue ${source.id} (${athleteLabel})`;
+  const slug = await allocateUniqueCatalogueSlug(source.name);
+  const promoteNote = `Promoted from user catalogue ${source.id} (${athleteLabel})`;
   const notes = source.notes?.trim()
     ? `${source.notes.trim()}\n${promoteNote}`
     : promoteNote;
 
   return prisma.workout_catalogue.create({
-    data: catalogueRowData(source, { slug, notes }),
+    data: catalogueRowData(source, {
+      slug,
+      notes,
+      authorType: source.authorType,
+      authorId: source.authorId,
+      derivedFromCatalogueId: source.id,
+    }),
   });
 }

@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
 
     const result = await prisma.race_registry.updateMany({
       where: { companyRaceId },
-      data: { isActive: false, updatedAt: new Date() },
+      data: { publishingStatus: "draft", updatedAt: new Date() },
     });
 
     return NextResponse.json(

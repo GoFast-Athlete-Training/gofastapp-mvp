@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 import { serializePublicShakeout } from "@/lib/race-hub-shakeout-utils";
 
 /**
@@ -20,7 +21,7 @@ export async function GET(
     }
 
     const registries = await prisma.race_registry.findMany({
-      where: { companyRaceId: id, isActive: true, isCancelled: false },
+      where: publishedRaceWhere({ companyRaceId: id }),
       select: { id: true },
     });
 

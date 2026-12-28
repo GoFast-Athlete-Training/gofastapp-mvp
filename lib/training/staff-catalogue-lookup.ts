@@ -1,13 +1,13 @@
 import type { Prisma, WorkoutType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
 
-/** Staff/Company catalogue row — ownerAthleteId is null. */
+/** Published staff/global catalogue row — plan CSV and materializer SOT. */
 export function staffCatalogueWhere(name: string, workoutType: WorkoutType) {
-  return {
+  return publishedCatalogueWhere({
     name,
     workoutType,
-    ownerAthleteId: null,
-  } satisfies Prisma.workout_catalogueWhereInput;
+  }) satisfies Prisma.workout_catalogueWhereInput;
 }
 
 export async function findStaffCatalogueByNameAndType(

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +24,10 @@ export async function GET(
     }
 
     const row = await prisma.race_registry.findFirst({
-      where: {
+      where: publishedRaceWhere({
         companyRaceId: id,
         parentRaceId: null,
-        isActive: true,
-        isCancelled: false,
-      },
+      }),
       select: { id: true },
     });
 

@@ -1,5 +1,6 @@
 import { Prisma, RaceCourseLegSport } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 
 export type ProdCourseSegmentInput = {
   id?: string | null;
@@ -19,7 +20,7 @@ const courseInclude = {
   segments: { orderBy: { order: "asc" as const } },
   legs: { orderBy: { legOrder: "asc" as const } },
   registries: {
-    where: { isActive: true, isCancelled: false },
+    where: publishedRaceWhere(),
     select: {
       id: true,
       name: true,

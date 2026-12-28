@@ -1,5 +1,6 @@
 import { Prisma, type WorkoutType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
 import {
   catalogueWarmupWorkCooldownMiles,
   estimateCatalogueWorkoutMiles,
@@ -200,7 +201,7 @@ async function swapPlanScheduleCatalogueDay(params: {
       select: { id: true, startDate: true, planSchedule: true },
     }),
     prisma.workout_catalogue.findFirst({
-      where: { id: params.catalogueWorkoutId, ownerAthleteId: null },
+      where: publishedCatalogueWhere({ id: params.catalogueWorkoutId }),
       select: {
         id: true,
         workoutType: true,

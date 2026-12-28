@@ -1,12 +1,16 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { assertStaffBearerAuth } from "@/lib/training/training-engine-auth";
+import {
+  assertStaffBearerAuth,
+  getForwardedStaffId,
+} from "@/lib/training/training-engine-auth";
 import { newEntityId } from "@/lib/training/new-entity-id";
 import { bodyToCatalogueRow } from "@/lib/training/catalogue-row";
-import { generateCatalogueSlug } from "@/lib/training/catalogue-slug";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
+import { allocateUniqueCatalogueSlug } from "@/lib/training/allocate-unique-catalogue-slug";
+import { catalogueRowToPrismaWrite } from "@/lib/training/catalogue-prisma-map";
 
 export async function GET(request: NextRequest) {
   const authErr = await assertStaffBearerAuth(request);
@@ -17,11 +21,12 @@ export async function GET(request: NextRequest) {
     const workoutType = request.nextUrl.searchParams.get("workoutType")?.trim();
     if (slug) {
       const row = await prisma.workout_catalogue.findFirst({
-        where: {
+        where: publishedCatalogueWhere({
           slug,
-          ownerAthleteId: null,
-          ...(workoutType ? { workoutType: workoutType as import("@prisma/client").WorkoutType } : {}),
-        },
+          ...(workoutType
+            ? { workoutType: workoutType as import("@prisma/client").WorkoutType }
+            : {}),
+        }),
       });
       return NextResponse.json({
         success: true,
@@ -31,7 +36,7 @@ export async function GET(request: NextRequest) {
     }
 
     const items = await prisma.workout_catalogue.findMany({
-      where: { ownerAthleteId: null },
+      where: publishedCatalogueWhere(),
       orderBy: [{ workoutType: "asc" }, { name: "asc" }],
     });
     return NextResponse.json({ success: true, items });
@@ -48,53 +53,30 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const authErr = await assertStaffBearerAuth(request);
   if (authErr) return authErr;
+  const staffId = getForwardedStaffId(request);
+  if (!staffId) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
+    delete body.slug;
     const parsed = bodyToCatalogueRow(body);
     if (!parsed.ok) {
       return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
     }
     const d = parsed.data;
+    delete d.slug;
+    const slug = await allocateUniqueCatalogueSlug(d.name);
     const now = new Date();
     const item = await prisma.workout_catalogue.create({
       data: {
         id: newEntityId(),
-        name: d.name,
-        runSubType: d.runSubType,
-        slug: d.slug ?? generateCatalogueSlug(d.name),
-        description: d.description,
-        workoutType: d.workoutType,
-        segmentPaceDist:
-          d.segmentPaceDist === null
-            ? Prisma.JsonNull
-            : (d.segmentPaceDist as Prisma.InputJsonValue),
-        warmupFraction: d.warmupFraction,
-        workFraction: d.workFraction,
-        cooldownFraction: d.cooldownFraction,
-        paceAnchor: d.paceAnchor,
-        mpFraction: d.mpFraction,
-        mpBlockPosition: d.mpBlockPosition,
-        mpBlockProgression: d.mpBlockProgression,
-        workBaseReps: d.workBaseReps,
-        workBaseRepMeters: d.workBaseRepMeters,
-        recoveryDistanceMeters: d.recoveryDistanceMeters,
-        recoveryDurationSeconds: d.recoveryDurationSeconds,
-        warmupMiles: d.warmupMiles,
-        warmupPaceOffsetSecPerMile: d.warmupPaceOffsetSecPerMile,
-        cooldownMiles: d.cooldownMiles,
-        cooldownPaceOffsetSecPerMile: d.cooldownPaceOffsetSecPerMile,
-        workBaseMiles: d.workBaseMiles,
-        workPaceOffsetSecPerMile: d.workPaceOffsetSecPerMile,
-        workBasePaceOffsetSecPerMile: d.workBasePaceOffsetSecPerMile,
-        recoveryPaceOffsetSecPerMile: d.recoveryPaceOffsetSecPerMile,
-        mpTotalMiles: d.mpTotalMiles,
-        mpPaceOffsetSecPerMile: d.mpPaceOffsetSecPerMile,
-        intendedHeartRateZone: d.intendedHeartRateZone,
-        intendedHRBpmLow: d.intendedHRBpmLow,
-        intendedHRBpmHigh: d.intendedHRBpmHigh,
-        notes: d.notes,
-        ...(d.trainingIntent !== undefined ? { trainingIntent: d.trainingIntent } : {}),
+        ...catalogueRowToPrismaWrite(d, { includeSlug: false }),
+        slug,
+        authorType: "STAFF",
+        authorId: staffId,
+        publishingStatus: "published",
         updatedAt: now,
       },
     });

@@ -12,7 +12,13 @@ const prisma = new PrismaClient();
 async function main() {
   const orphan = await prisma.race_registry.findUnique({
     where: { id: ORPHAN_ID },
-    select: { id: true, name: true, slug: true, isActive: true, companyRaceId: true },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      publishingStatus: true,
+      companyRaceId: true,
+    },
   });
 
   if (!orphan) {
@@ -33,7 +39,7 @@ async function main() {
 
   await prisma.race_registry.update({
     where: { id: ORPHAN_ID },
-    data: { isActive: false, updatedAt: new Date() },
+    data: { publishingStatus: "draft", updatedAt: new Date() },
   });
 
   console.log(

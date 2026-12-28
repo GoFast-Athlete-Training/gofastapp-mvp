@@ -17,6 +17,7 @@ import {
   prescribeCatalogueEntry,
   resolvePrescriptionAnchors,
 } from "@/lib/training/standalone-catalogue-prescription";
+import { athleteCatalogueBrowseWhere } from "@/lib/gofast-publishing";
 
 function formatPaceFromSecondsPerMile(secPerMile: number): string {
   const m = Math.floor(secPerMile / 60);
@@ -114,8 +115,8 @@ export async function POST(request: NextRequest) {
     const paces = getTrainingPaces(anchors.anchorSecPerMile);
 
     if (body.catalogueId?.trim()) {
-      const entry = await prisma.workout_catalogue.findUnique({
-        where: { id: body.catalogueId.trim() },
+      const entry = await prisma.workout_catalogue.findFirst({
+        where: athleteCatalogueBrowseWhere(athlete.id, { id: body.catalogueId.trim() }),
       });
       if (!entry) {
         return NextResponse.json({ error: "Catalogue workout not found" }, { status: 404 });

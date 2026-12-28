@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { calendarDateKeyFromDateInput } from "@/lib/city-run/city-run-zoned-format";
 import { isValidIanaTimezone } from "@/lib/city-run/normalize-event-timezone";
 import { inferRegionSlugFromCitySlug } from "@/lib/region-slug";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
     }
 
     const registries = await prisma.race_registry.findMany({
-      where: { companyRaceId, isActive: true },
+      where: publishedRaceWhere({ companyRaceId }),
       select: { id: true, timezone: true },
     });
 

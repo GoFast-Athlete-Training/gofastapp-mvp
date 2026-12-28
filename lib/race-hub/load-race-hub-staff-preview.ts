@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 import { isRaceRegistryUuid } from "@/lib/race-hub-urls";
 import { serializeHubShakeout } from "@/lib/race-hub-shakeout-utils";
 import { loadRaceInfoPacketsForStaffView } from "@/lib/races/load-race-info-packets";
@@ -52,31 +53,25 @@ export async function loadRaceHubStaffPreviewBySlug(
   const slug = rawSlug?.trim();
   if (!slug) return null;
 
-  const activeWhere = {
-    isActive: true,
-    isCancelled: false,
-  } as const;
-
   let race = isRaceRegistryUuid(slug)
     ? await prisma.race_registry.findFirst({
-        where: { id: slug, ...activeWhere },
+        where: publishedRaceWhere({ id: slug }),
         select: raceSelect,
       })
     : null;
 
   if (!race) {
     race = await prisma.race_registry.findFirst({
-      where: { slug, ...activeWhere },
+      where: publishedRaceWhere({ slug }),
       select: raceSelect,
     });
   }
 
   if (!race) {
     race = await prisma.race_registry.findFirst({
-      where: {
+      where: publishedRaceWhere({
         slug: { equals: slug, mode: "insensitive" },
-        ...activeWhere,
-      },
+      }),
       select: raceSelect,
     });
   }

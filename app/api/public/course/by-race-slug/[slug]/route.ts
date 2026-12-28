@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 import {
   loadProdCourseGraphForRegistry,
   serializePublicProdCourse,
@@ -26,11 +27,9 @@ export async function GET(
     }
 
     const race = await prisma.race_registry.findFirst({
-      where: {
+      where: publishedRaceWhere({
         slug: { equals: trimmed, mode: "insensitive" },
-        isActive: true,
-        isCancelled: false,
-      },
+      }),
       select: { id: true },
     });
     if (!race) {

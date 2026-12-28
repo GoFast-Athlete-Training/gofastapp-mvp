@@ -25,7 +25,8 @@ export type RecommendQualityCreatedItem = {
   workoutType: string;
   workBaseReps: number | null;
   workBaseRepMeters: number | null;
-  ownerAthleteId: string | null;
+  authorId: string | null;
+  authorType: string | null;
   recoveryDistanceMeters: number | null;
   recoveryDurationSeconds: number | null;
   warmupMiles: number | null;
@@ -85,7 +86,8 @@ function normalizeProposedEntry(
       : { ...raw };
 
   delete payload.id;
-  delete payload.ownerAthleteId;
+  delete payload.authorId;
+  delete payload.authorType;
 
   const merged = normalizeCatalogueAiFields({
     ...payload,
@@ -150,12 +152,12 @@ export async function recommendQualityCatalogueForPreset(
 
   const createCount = targetCreateCount(weeklyVolumeBand, progressionAggressiveness);
 
+  const { athleteCatalogueBrowseWhere } = await import("@/lib/gofast-publishing");
   const catalogueRows = await prisma.workout_catalogue.findMany({
-    where: {
+    where: athleteCatalogueBrowseWhere(input.athleteId, {
       workoutType: input.workoutType,
-      OR: [{ ownerAthleteId: null }, { ownerAthleteId: input.athleteId }],
-    },
-    orderBy: [{ ownerAthleteId: "asc" }, { name: "asc" }],
+    }),
+    orderBy: [{ publishingStatus: "asc" }, { name: "asc" }],
     select: athleteCatalogueBrowseSelect,
   });
 
@@ -234,7 +236,7 @@ Rules:
     existingCatalogue: catalogueRows.map((c) => ({
       name: c.name,
       description: c.description,
-      isStaff: c.ownerAthleteId == null,
+      isStaff: c.publishingStatus === "published",
       workBaseReps: c.workBaseReps,
       workBaseRepMeters: c.workBaseRepMeters,
       workBaseMiles: c.workBaseMiles,
@@ -292,7 +294,12 @@ Rules:
 
   const existingNames = new Set(
     catalogueRows
-      .filter((c) => c.ownerAthleteId === input.athleteId)
+      .filter(
+        (c) =>
+          c.publishingStatus === "usergenerated" &&
+          c.authorType === "ATHLETE" &&
+          c.authorId === input.athleteId
+      )
       .map((c) => c.name.toLowerCase())
   );
 

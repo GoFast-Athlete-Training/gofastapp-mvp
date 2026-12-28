@@ -5,9 +5,9 @@ import {
 } from './race-catalog-discoverability';
 
 describe('discoverCatalogWhere', () => {
-  it('requires active staff-promoted rows', () => {
+  it('requires published staff-promoted rows', () => {
     expect(discoverCatalogWhere()).toEqual({
-      isActive: true,
+      publishingStatus: 'published',
       isCancelled: false,
       companyRaceId: { not: null },
       sourceDiscoveryReady: true,
@@ -23,10 +23,10 @@ describe('discoverCatalogWhere', () => {
 });
 
 describe('userScopedRegistryWhere', () => {
-  it('marks personal rows as non-catalog', () => {
+  it('marks personal rows as user-generated', () => {
     expect(userScopedRegistryWhere()).toEqual({
-      companyRaceId: null,
-      isActive: false,
+      publishingStatus: 'usergenerated',
+      authorType: 'ATHLETE',
     });
   });
 });

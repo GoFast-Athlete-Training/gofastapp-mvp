@@ -1,10 +1,11 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertStaffBearerAuth } from "@/lib/training/training-engine-auth";
 import { bodyToCatalogueRow } from "@/lib/training/catalogue-row";
+import { catalogueRowToPrismaWrite } from "@/lib/training/catalogue-prisma-map";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -18,7 +19,9 @@ export async function GET(request: NextRequest, ctx: RouteCtx) {
   }
 
   try {
-    const item = await prisma.workout_catalogue.findUnique({ where: { id } });
+    const item = await prisma.workout_catalogue.findFirst({
+      where: publishedCatalogueWhere({ id }),
+    });
     if (!item) {
       return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
     }
@@ -43,51 +46,26 @@ export async function PUT(request: NextRequest, ctx: RouteCtx) {
   }
 
   try {
+    const existing = await prisma.workout_catalogue.findFirst({
+      where: publishedCatalogueWhere({ id }),
+    });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+    }
+
     const body = (await request.json()) as Record<string, unknown>;
+    delete body.slug;
     const parsed = bodyToCatalogueRow(body);
     if (!parsed.ok) {
       return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
     }
     const d = parsed.data;
+    delete d.slug;
     const now = new Date();
     const item = await prisma.workout_catalogue.update({
       where: { id },
       data: {
-        name: d.name,
-        runSubType: d.runSubType,
-        ...(d.slug !== undefined ? { slug: d.slug } : {}),
-        description: d.description,
-        workoutType: d.workoutType,
-        segmentPaceDist:
-          d.segmentPaceDist === null
-            ? Prisma.JsonNull
-            : (d.segmentPaceDist as Prisma.InputJsonValue),
-        warmupFraction: d.warmupFraction,
-        workFraction: d.workFraction,
-        cooldownFraction: d.cooldownFraction,
-        paceAnchor: d.paceAnchor,
-        mpFraction: d.mpFraction,
-        mpBlockPosition: d.mpBlockPosition,
-        mpBlockProgression: d.mpBlockProgression,
-        workBaseReps: d.workBaseReps,
-        workBaseRepMeters: d.workBaseRepMeters,
-        recoveryDistanceMeters: d.recoveryDistanceMeters,
-        recoveryDurationSeconds: d.recoveryDurationSeconds,
-        warmupMiles: d.warmupMiles,
-        warmupPaceOffsetSecPerMile: d.warmupPaceOffsetSecPerMile,
-        cooldownMiles: d.cooldownMiles,
-        cooldownPaceOffsetSecPerMile: d.cooldownPaceOffsetSecPerMile,
-        workBaseMiles: d.workBaseMiles,
-        workPaceOffsetSecPerMile: d.workPaceOffsetSecPerMile,
-        workBasePaceOffsetSecPerMile: d.workBasePaceOffsetSecPerMile,
-        recoveryPaceOffsetSecPerMile: d.recoveryPaceOffsetSecPerMile,
-        mpTotalMiles: d.mpTotalMiles,
-        mpPaceOffsetSecPerMile: d.mpPaceOffsetSecPerMile,
-        intendedHeartRateZone: d.intendedHeartRateZone,
-        intendedHRBpmLow: d.intendedHRBpmLow,
-        intendedHRBpmHigh: d.intendedHRBpmHigh,
-        notes: d.notes,
-        ...(d.trainingIntent !== undefined ? { trainingIntent: d.trainingIntent } : {}),
+        ...catalogueRowToPrismaWrite(d, { includeSlug: false }),
         updatedAt: now,
       },
     });
@@ -120,7 +98,14 @@ export async function DELETE(request: NextRequest, ctx: RouteCtx) {
   }
 
   try {
-    await prisma.workout_catalogue.delete({ where: { id } });
+    const existing = await prisma.workout_catalogue.findFirst({
+      where: publishedCatalogueWhere({ id }),
+      select: { id: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+    }
+    await prisma.workout_catalogue.delete({ where: { id: existing.id } });
     return NextResponse.json({ success: true });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Server error";

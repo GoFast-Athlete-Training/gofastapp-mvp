@@ -3,8 +3,11 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireCoachFromBearer } from "@/lib/training/assert-coach-bearer-auth";
-import { coachCatalogueBrowseSelect } from "@/lib/training/coach-catalogue-create";
-
+import {
+  coachCatalogueBrowseSelect,
+  coachLibraryWhere,
+} from "@/lib/training/coach-catalogue-create";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
 /** GET /api/coach/training/catalogue — staff shared + coach-owned. */
 export async function GET(request: NextRequest) {
   try {
@@ -15,12 +18,12 @@ export async function GET(request: NextRequest) {
 
     const [staff, mine] = await Promise.all([
       prisma.workout_catalogue.findMany({
-        where: { ownerAthleteId: null, ownerCoachId: null },
+        where: publishedCatalogueWhere(),
         orderBy: { name: "asc" },
         select: coachCatalogueBrowseSelect,
       }),
       prisma.workout_catalogue.findMany({
-        where: { ownerCoachId: auth.coach.id },
+        where: coachLibraryWhere(auth.coach.id),
         orderBy: { updatedAt: "desc" },
         select: coachCatalogueBrowseSelect,
       }),

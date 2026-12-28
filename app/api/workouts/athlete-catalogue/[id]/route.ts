@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
+import { athleteLibraryWhere } from "@/lib/training/athlete-catalogue-create";
 
 /**
  * DELETE /api/workouts/athlete-catalogue/[id]
@@ -20,7 +21,7 @@ export async function DELETE(
 
     const { id } = await params;
     const row = await prisma.workout_catalogue.findFirst({
-      where: { id, ownerAthleteId: auth.athlete.id },
+      where: athleteLibraryWhere(auth.athlete.id, { id }),
       select: { id: true },
     });
     if (!row) {

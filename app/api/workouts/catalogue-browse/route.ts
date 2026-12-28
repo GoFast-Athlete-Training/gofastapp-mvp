@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { athleteCatalogueBrowseSelect } from "@/lib/training/athlete-catalogue-create";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
+import { athleteCatalogueBrowseWhere } from "@/lib/gofast-publishing";
 import type { WorkoutType } from "@prisma/client";
 
 /**
@@ -22,11 +23,11 @@ export async function GET(request: NextRequest) {
     const wtRaw = searchParams.get("workoutType")?.trim();
 
     const items = await prisma.workout_catalogue.findMany({
-      where: {
-        ...(wtRaw && wtRaw.length > 0 ? { workoutType: wtRaw as WorkoutType } : {}),
-        OR: [{ ownerAthleteId: null }, { ownerAthleteId: auth.athlete.id }],
-      },
-      orderBy: [{ ownerAthleteId: "asc" }, { name: "asc" }],
+      where: athleteCatalogueBrowseWhere(
+        auth.athlete.id,
+        wtRaw && wtRaw.length > 0 ? { workoutType: wtRaw as WorkoutType } : {}
+      ),
+      orderBy: [{ publishingStatus: "asc" }, { name: "asc" }],
       select: athleteCatalogueBrowseSelect,
     });
 

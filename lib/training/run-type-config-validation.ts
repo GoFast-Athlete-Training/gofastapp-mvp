@@ -1,5 +1,6 @@
 import type { WorkoutType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
 import type { RunTypePositionInput } from "@/lib/training/run-type-config-parser";
 
 export const EASY_RUN_NOT_CONFIGURED =
@@ -65,7 +66,7 @@ export async function validateRunTypePositionsForSave(params: {
   const ids = params.rows.map((r) => r.catalogueWorkoutId!.trim());
   const uniqueIds = [...new Set(ids)];
   const found = await prisma.workout_catalogue.findMany({
-    where: { id: { in: uniqueIds } },
+    where: publishedCatalogueWhere({ id: { in: uniqueIds } }),
     select: { id: true, workoutType: true },
   });
   if (found.length !== uniqueIds.length) {

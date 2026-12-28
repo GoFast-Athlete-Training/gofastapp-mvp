@@ -8,7 +8,9 @@ export type CatalogueBrowseItem = {
   workBaseMiles: number | null;
   warmupMiles: number | null;
   cooldownMiles: number | null;
-  ownerAthleteId: string | null;
+  authorType?: string | null;
+  authorId?: string | null;
+  publishingStatus?: string | null;
   recoveryDistanceMeters: number | null;
   recoveryDurationSeconds: number | null;
 };

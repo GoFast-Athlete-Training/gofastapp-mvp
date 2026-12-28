@@ -305,7 +305,9 @@ export function QualityCataloguePicker({
           {catalogue.map((item) => {
             const checked = selectedIds.includes(item.id);
             const recommended = isRecommendedCatalogueId(recommendedIds, item.id);
-            const isOwn = Boolean(item.ownerAthleteId);
+            const isOwn =
+              item.publishingStatus === "usergenerated" &&
+              item.authorType === "ATHLETE";
             const disabled = !checked && atMax;
             const hasDetails = catalogueHasDetails(item);
             const detailsOpen = expandedDetails[item.id] ?? false;

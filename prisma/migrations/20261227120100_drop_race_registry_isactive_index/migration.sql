@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS "race_registry_isActive_idx";

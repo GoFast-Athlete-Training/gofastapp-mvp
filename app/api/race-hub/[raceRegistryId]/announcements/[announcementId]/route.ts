@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 import { getAthleteFromBearer } from "@/lib/race-container-auth";
 import { assertRaceAdmin } from "@/lib/race-container-membership";
 
@@ -30,7 +31,7 @@ export async function PUT(
     }
 
     const race = await prisma.race_registry.findFirst({
-      where: { id: rid, isActive: true },
+      where: publishedRaceWhere({ id: rid }),
     });
     if (!race) {
       return NextResponse.json({ error: "Race not found" }, { status: 404 });

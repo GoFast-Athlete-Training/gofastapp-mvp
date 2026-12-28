@@ -13,6 +13,7 @@ import {
   calendarDayWritePair,
   resolveRaceDayKey,
 } from "@/lib/plan-calendar-day";
+import { claimableRaceWhere } from "@/lib/gofast-publishing";
 
 const registrySelectForClaim = {
   id: true,
@@ -25,7 +26,7 @@ const registrySelectForClaim = {
   state: true,
   slug: true,
   logoUrl: true,
-  isActive: true,
+  publishingStatus: true,
   isCancelled: true,
 } as const;
 
@@ -104,11 +105,7 @@ export async function claimAthleteRace(params: {
   raceRegistryId: string;
 }): Promise<SerializedAthleteRace> {
   const race = await prisma.race_registry.findFirst({
-    where: {
-      id: params.raceRegistryId,
-      isActive: true,
-      isCancelled: false,
-    },
+    where: claimableRaceWhere(params.athleteId, params.raceRegistryId),
     select: registrySelectForClaim,
   });
   if (!race) {

@@ -6,6 +6,7 @@ import type { WorkoutType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   athleteCatalogueBrowseSelect,
+  athleteLibraryWhere,
   parseAthleteCatalogueWorkoutType,
   upsertAthleteCatalogueWorkout,
 } from "@/lib/training/athlete-catalogue-create";
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
 
     const items = await prisma.workout_catalogue.findMany({
       where: {
-        ownerAthleteId: auth.athlete.id,
+        ...athleteLibraryWhere(auth.athlete.id),
         ...(wtRaw && wtRaw.length > 0 ? { workoutType: wtRaw as WorkoutType } : {}),
         ...(q
           ? {

@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { publishedRaceWhere } from '@/lib/gofast-publishing';
 
 /** UTC midnight window for a calendar race date. */
 export function raceDateUtcWindow(raceDate: Date): { gte: Date; lt: Date } {
@@ -38,8 +39,10 @@ export async function findStaffPromotedRegistryByNameAndDate(
   name: string,
   raceDate: Date
 ) {
-  return findRegistryByNameAndDate(prisma, name, raceDate, {
-    companyRaceId: { not: null },
-    isActive: true,
-  });
+  return findRegistryByNameAndDate(
+    prisma,
+    name,
+    raceDate,
+    publishedRaceWhere({ companyRaceId: { not: null } })
+  );
 }

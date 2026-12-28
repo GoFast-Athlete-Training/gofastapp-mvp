@@ -191,6 +191,10 @@ export type CatalogueRowInput = {
   trainingIntent?: string[];
   /** Omitted in payload = leave existing value on update. */
   slug?: string | null;
+  aerobicCoefficient?: number | null;
+  intensityCoefficient?: number | null;
+  intensitySustainCoefficient?: number | null;
+  aggregateIntensityCoefficient?: number | null;
 };
 
 function pickNum(body: Record<string, unknown>, keys: string[]): number | null {
@@ -381,6 +385,18 @@ export function bodyToCatalogueRow(body: Record<string, unknown>): {
       notes: typeof body.notes === "string" ? body.notes.trim() || null : null,
       ...(trainingIntent !== undefined ? { trainingIntent } : {}),
       ...(slug !== undefined ? { slug } : {}),
+      ...(Object.prototype.hasOwnProperty.call(body, "aerobicCoefficient")
+        ? { aerobicCoefficient: num("aerobicCoefficient") }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(body, "intensityCoefficient")
+        ? { intensityCoefficient: num("intensityCoefficient") }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(body, "intensitySustainCoefficient")
+        ? { intensitySustainCoefficient: num("intensitySustainCoefficient") }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(body, "aggregateIntensityCoefficient")
+        ? { aggregateIntensityCoefficient: num("aggregateIntensityCoefficient") }
+        : {}),
     },
   };
 }

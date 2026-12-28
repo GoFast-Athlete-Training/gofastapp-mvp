@@ -5,8 +5,10 @@ import { prisma } from "@/lib/prisma";
 import { requireCoachFromBearer } from "@/lib/training/assert-coach-bearer-auth";
 import {
   coachCatalogueBrowseSelect,
+  coachLibraryWhere,
   createCoachCatalogueWorkout,
 } from "@/lib/training/coach-catalogue-create";
+import { publishedCatalogueWhere } from "@/lib/gofast-publishing";
 
 /** GET — coach-owned catalogue plus read-only shared staff rows. */
 export async function GET(request: NextRequest) {
@@ -18,12 +20,12 @@ export async function GET(request: NextRequest) {
 
     const [staff, mine] = await Promise.all([
       prisma.workout_catalogue.findMany({
-        where: { ownerAthleteId: null, ownerCoachId: null },
+        where: publishedCatalogueWhere(),
         orderBy: { name: "asc" },
         select: coachCatalogueBrowseSelect,
       }),
       prisma.workout_catalogue.findMany({
-        where: { ownerCoachId: auth.coach.id },
+        where: coachLibraryWhere(auth.coach.id),
         orderBy: { updatedAt: "desc" },
         select: coachCatalogueBrowseSelect,
       }),

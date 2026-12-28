@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isRaceRegistryUuid } from "@/lib/race-hub-urls";
+import { publishedRaceWhere } from "@/lib/gofast-publishing";
 
 const raceSelect = {
   id: true,
@@ -41,31 +42,25 @@ export async function GET(
       return NextResponse.json({ success: false, error: "slug required" }, { status: 400 });
     }
 
-    const activeWhere = {
-      isActive: true,
-      isCancelled: false,
-    } as const;
-
     let race = isRaceRegistryUuid(slug)
       ? await prisma.race_registry.findFirst({
-          where: { id: slug, ...activeWhere },
+          where: publishedRaceWhere({ id: slug }),
           select: raceSelect,
         })
       : null;
 
     if (!race) {
       race = await prisma.race_registry.findFirst({
-        where: { slug, ...activeWhere },
+        where: publishedRaceWhere({ slug }),
         select: raceSelect,
       });
     }
 
     if (!race) {
       race = await prisma.race_registry.findFirst({
-        where: {
+        where: publishedRaceWhere({
           slug: { equals: slug, mode: "insensitive" },
-          ...activeWhere,
-        },
+        }),
         select: raceSelect,
       });
     }
