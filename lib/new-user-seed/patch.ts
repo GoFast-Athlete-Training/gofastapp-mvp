@@ -28,8 +28,8 @@ function discoverability(v: unknown): ProfileDiscoverability | undefined {
   return undefined;
 }
 
-/** Staff recruitment PATCH — Prod Athlete scalars only (no firebase/email). */
-export function buildRecruitmentAthletePatch(
+/** Staff new-user-seed PATCH — Prod Athlete scalars only (no firebase/email). */
+export function buildNewUserSeedPatch(
   body: Record<string, unknown>
 ): Prisma.AthleteUpdateInput {
   const data: Prisma.AthleteUpdateInput = {};
@@ -126,7 +126,7 @@ export function buildRecruitmentAthletePatch(
   return data;
 }
 
-export const recruitmentAthleteSelect = {
+export const newUserSeedSelect = {
   id: true,
   firebaseId: true,
   email: true,
@@ -160,7 +160,7 @@ export const recruitmentAthleteSelect = {
   updatedAt: true,
 } as const;
 
-export const recruitmentAthleteRaceSelect = {
+export const newUserSeedRaceSelect = {
   id: true,
   raceRegistryId: true,
   name: true,

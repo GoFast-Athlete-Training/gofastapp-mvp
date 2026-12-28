@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
-import { imprintRecruitmentAthleteRace } from '@/lib/recruitment-athlete/imprint-race';
-import { recruitmentAthleteRaceSelect } from '@/lib/recruitment-athlete/patch';
+import { imprintNewUserSeedRace } from '@/lib/new-user-seed/imprint-race';
+import { newUserSeedRaceSelect } from '@/lib/new-user-seed/patch';
 import { assertStaffBearerAuth } from '@/lib/training/training-engine-auth';
 import { prisma } from '@/lib/prisma';
 import { NextRequest, NextResponse } from 'next/server';
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest, context: Params) {
     return NextResponse.json({ success: false, error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const result = await imprintRecruitmentAthleteRace({
+  const result = await imprintNewUserSeedRace({
     athleteId,
     raceRegistryId: typeof body.raceRegistryId === 'string' ? body.raceRegistryId : undefined,
     raceSlug: typeof body.raceSlug === 'string' ? body.raceSlug : undefined,
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest, context: Params) {
 
   const race = await prisma.athlete_races.findUnique({
     where: { id: result.race.id },
-    select: recruitmentAthleteRaceSelect,
+    select: newUserSeedRaceSelect,
   });
 
   return NextResponse.json({ success: true, race });

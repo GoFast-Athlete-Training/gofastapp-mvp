@@ -1,10 +1,10 @@
 export const dynamic = 'force-dynamic';
 
 import {
-  buildRecruitmentAthletePatch,
-  recruitmentAthleteRaceSelect,
-  recruitmentAthleteSelect,
-} from '@/lib/recruitment-athlete/patch';
+  buildNewUserSeedPatch,
+  newUserSeedRaceSelect,
+  newUserSeedSelect,
+} from '@/lib/new-user-seed/patch';
 import { assertStaffBearerAuth } from '@/lib/training/training-engine-auth';
 import { prisma } from '@/lib/prisma';
 import { NextRequest, NextResponse } from 'next/server';
@@ -19,7 +19,7 @@ export async function GET(_request: NextRequest, context: Params) {
   const { athleteId } = await context.params;
   const row = await prisma.athlete.findUnique({
     where: { id: athleteId },
-    select: recruitmentAthleteSelect,
+    select: newUserSeedSelect,
   });
   if (!row) {
     return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
@@ -28,7 +28,7 @@ export async function GET(_request: NextRequest, context: Params) {
   const athlete_races = await prisma.athlete_races.findMany({
     where: { athleteId: row.id },
     orderBy: { raceDate: 'asc' },
-    select: recruitmentAthleteRaceSelect,
+    select: newUserSeedRaceSelect,
   });
 
   return NextResponse.json({
@@ -37,7 +37,7 @@ export async function GET(_request: NextRequest, context: Params) {
   });
 }
 
-/** PATCH — scalar recruitment fields */
+/** PATCH — scalar seed fields */
 export async function PATCH(request: NextRequest, context: Params) {
   const authError = await assertStaffBearerAuth(request);
   if (authError) return authError;
@@ -58,7 +58,7 @@ export async function PATCH(request: NextRequest, context: Params) {
     return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
   }
 
-  const data = buildRecruitmentAthletePatch(body);
+  const data = buildNewUserSeedPatch(body);
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });
   }
@@ -83,13 +83,13 @@ export async function PATCH(request: NextRequest, context: Params) {
   const row = await prisma.athlete.update({
     where: { id: athleteId },
     data: { ...data, updatedAt: new Date() },
-    select: recruitmentAthleteSelect,
+    select: newUserSeedSelect,
   });
 
   const athlete_races = await prisma.athlete_races.findMany({
     where: { athleteId: row.id },
     orderBy: { raceDate: 'asc' },
-    select: recruitmentAthleteRaceSelect,
+    select: newUserSeedRaceSelect,
   });
 
   return NextResponse.json({

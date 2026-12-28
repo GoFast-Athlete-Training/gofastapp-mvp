@@ -3,19 +3,46 @@ export const dynamic = 'force-dynamic';
 import { GOFAST_COMPANY_ID } from '@/lib/goFastCompanyConfig';
 import { normalizeGoFastWithMeSlug } from '@/lib/gofast-with-me/gofast-with-me-url-service';
 import {
-  buildRecruitmentAthletePatch,
-  recruitmentAthleteRaceSelect,
-  recruitmentAthleteSelect,
-} from '@/lib/recruitment-athlete/patch';
+  buildNewUserSeedPatch,
+  newUserSeedRaceSelect,
+  newUserSeedSelect,
+} from '@/lib/new-user-seed/patch';
+import {
+  proposeAvailableGoFastHandle,
+  staffNewUserSeedListWhere,
+} from '@/lib/new-user-seed/propose-handle';
 import { assertStaffBearerAuth } from '@/lib/training/training-engine-auth';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 
-/** GET — list recruitment shells (no firebase) or ?gofastHandle= single row */
+async function hydrateSeedRow(athleteId: string) {
+  const row = await prisma.athlete.findFirst({
+    where: { id: athleteId, ...staffNewUserSeedListWhere },
+    select: newUserSeedSelect,
+  });
+  if (!row) return null;
+  const athlete_races = await prisma.athlete_races.findMany({
+    where: { athleteId: row.id },
+    orderBy: { raceDate: 'asc' },
+    select: newUserSeedRaceSelect,
+  });
+  return { ...row, athlete_races };
+}
+
+/** GET — list staff seeds, or ?gofastHandle= / ?athleteId= single row */
 export async function GET(request: NextRequest) {
   const authError = await assertStaffBearerAuth(request);
   if (authError) return authError;
+
+  const athleteId = request.nextUrl.searchParams.get('athleteId')?.trim();
+  if (athleteId) {
+    const row = await hydrateSeedRow(athleteId);
+    if (!row) {
+      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, row });
+  }
 
   const handle = normalizeGoFastWithMeSlug(
     request.nextUrl.searchParams.get('gofastHandle') ?? ''
@@ -23,8 +50,11 @@ export async function GET(request: NextRequest) {
 
   if (handle) {
     const row = await prisma.athlete.findFirst({
-      where: { gofastHandle: { equals: handle, mode: 'insensitive' } },
-      select: recruitmentAthleteSelect,
+      where: {
+        gofastHandle: { equals: handle, mode: 'insensitive' },
+        ...staffNewUserSeedListWhere,
+      },
+      select: newUserSeedSelect,
     });
     if (!row) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
@@ -32,7 +62,7 @@ export async function GET(request: NextRequest) {
     const athlete_races = await prisma.athlete_races.findMany({
       where: { athleteId: row.id },
       orderBy: { raceDate: 'asc' },
-      select: recruitmentAthleteRaceSelect,
+      select: newUserSeedRaceSelect,
     });
     return NextResponse.json({
       success: true,
@@ -41,16 +71,16 @@ export async function GET(request: NextRequest) {
   }
 
   const rows = await prisma.athlete.findMany({
-    where: { firebaseId: null },
+    where: staffNewUserSeedListWhere,
     orderBy: { updatedAt: 'desc' },
     take: 100,
-    select: recruitmentAthleteSelect,
+    select: newUserSeedSelect,
   });
 
   return NextResponse.json({ success: true, rows });
 }
 
-/** POST — create recruitment shell (no firebase/email) */
+/** POST — create seeded shell (no firebase/email) */
 export async function POST(request: NextRequest) {
   const authError = await assertStaffBearerAuth(request);
   if (authError) return authError;
@@ -62,22 +92,31 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const patch = buildRecruitmentAthletePatch(body);
-  const handle =
+  const patch = buildNewUserSeedPatch(body);
+  const requestedHandle =
     patch.gofastHandle && typeof patch.gofastHandle === 'string'
       ? patch.gofastHandle
       : normalizeGoFastWithMeSlug(String(body.gofastHandle ?? ''));
 
-  if (!handle) {
-    return NextResponse.json({ success: false, error: 'gofastHandle is required' }, { status: 400 });
-  }
+  const firstName =
+    typeof body.firstName === 'string' ? body.firstName : (patch.firstName as string | undefined);
+  const lastName =
+    typeof body.lastName === 'string' ? body.lastName : (patch.lastName as string | undefined);
 
-  const taken = await prisma.athlete.findFirst({
-    where: { gofastHandle: { equals: handle, mode: 'insensitive' } },
-    select: { id: true },
+  const handle = await proposeAvailableGoFastHandle({
+    gofastHandle: requestedHandle || null,
+    firstName,
+    lastName,
   });
-  if (taken) {
-    return NextResponse.json({ success: false, error: 'Handle taken' }, { status: 409 });
+
+  if (!handle) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Could not allocate handle — provide gofastHandle or first/last name',
+      },
+      { status: 400 }
+    );
   }
 
   const { gofastHandle: _ignoredHandle, ...patchScalars } = patch;
@@ -91,7 +130,7 @@ export async function POST(request: NextRequest) {
       isGoFastWithMe: false,
       ...patchScalars,
     } as Prisma.AthleteUncheckedCreateInput,
-    select: recruitmentAthleteSelect,
+    select: newUserSeedSelect,
   });
 
   return NextResponse.json({

@@ -14,7 +14,7 @@ const imprintSelect = {
   distanceLabel: true,
 } as const;
 
-export async function imprintRecruitmentAthleteRace(input: {
+export async function imprintNewUserSeedRace(input: {
   athleteId: string;
   raceRegistryId?: string;
   raceSlug?: string;
