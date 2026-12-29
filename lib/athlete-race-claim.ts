@@ -24,6 +24,7 @@ import {
   removeRaceTriggerMember,
   syncRaceTriggerMemberForAthleteRace,
 } from "@/lib/race-triggers-sync";
+import { alignAthleteGoalSnap } from "@/lib/align-athlete-goal-snap";
 
 export type AthleteRacePlanImpact = Awaited<ReturnType<typeof athleteRaceAffectsActivePlan>>;
 export type AthleteRaceImpactPreview = ReturnType<typeof previewPlanRaceCollision> | null;
@@ -113,6 +114,7 @@ export async function removeAthleteRaceWithSideEffects(params: {
 > {
   const existing = await getAthleteRaceForAthlete(params.athleteId, params.athleteRaceId);
   if (!existing) return { ok: false, reason: "not_found" };
+  const wasPrimary = existing.isPrimaryRace === true;
 
   const activePlan = await prisma.training_plans.findFirst({
     where: {
@@ -151,6 +153,10 @@ export async function removeAthleteRaceWithSideEffects(params: {
       role: "MEMBER",
     },
   });
+
+  if (wasPrimary) {
+    await alignAthleteGoalSnap(params.athleteId);
+  }
 
   return { ok: true };
 }

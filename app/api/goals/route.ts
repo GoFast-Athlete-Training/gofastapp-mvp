@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 import { createRaceGoal, listAthleteRaceGoals } from "@/lib/athlete-race-goal";
+import { clearStalePrimaryAthleteRaceIfNeeded } from "@/lib/athlete-race-lifecycle";
 
 async function athleteFromRequest(request: NextRequest) {
   const auth = await requireAthleteFromBearer(request);
@@ -17,6 +18,8 @@ export async function GET(request: NextRequest) {
   try {
     const { athlete, error } = await athleteFromRequest(request);
     if (error) return error;
+
+    await clearStalePrimaryAthleteRaceIfNeeded(athlete!.id);
 
     const goals = await listAthleteRaceGoals(athlete!.id);
     return NextResponse.json({ goals });

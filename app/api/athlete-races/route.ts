@@ -12,6 +12,7 @@ import {
   findActiveTrainingPlanForAthlete,
   hydrateAthleteRacesWithTrainingPlan,
 } from "@/lib/athlete-primary-race";
+import { clearStalePrimaryAthleteRaceIfNeeded } from "@/lib/athlete-race-lifecycle";
 
 async function athleteFromRequest(request: NextRequest) {
   const auth = await requireAthleteFromBearer(request);
@@ -26,6 +27,8 @@ export async function GET(request: NextRequest) {
   try {
     const { athlete, error } = await athleteFromRequest(request);
     if (error) return error;
+
+    await clearStalePrimaryAthleteRaceIfNeeded(athlete!.id);
 
     const [athleteRaces, activePlan] = await Promise.all([
       listAthleteRacesForAthlete(athlete!.id),

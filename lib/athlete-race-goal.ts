@@ -12,6 +12,7 @@ import {
 } from "@/lib/pace-utils";
 import { MOTIVATION_ICON_SLUGS } from "@/lib/goals-motivation-icons";
 import { claimAthleteRace, findAthleteRaceByRegistry } from "@/lib/athlete-races-service";
+import { goalStatusForRaceDate } from "@/lib/athlete-race-lifecycle";
 
 const MOTIVATION_ICON_SET = new Set<string>(MOTIVATION_ICON_SLUGS);
 
@@ -100,7 +101,7 @@ export function serializeGoalFromAthleteRace(row: AthleteRaceGoalRow) {
     goalPace5K: row.goalPace5K,
     targetByDate: row.raceDate,
     athleteRaceId: row.id,
-    status: "ACTIVE",
+    status: goalStatusForRaceDate(row.raceDate),
     whyGoal: row.whyGoal,
     successLooksLike: row.successLooksLike,
     completionFeeling: row.completionFeeling,
