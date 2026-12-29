@@ -9,7 +9,22 @@ import { firstWorkPaceOffset } from "@/lib/training/catalogue-body-miles";
 import { isMarathonPaceKey } from "@/lib/training/workout-body-types";
 
 function bodyHasMarathonPace(body: unknown): boolean {
-  if (!body || typeof body !== "object" || !("items" in body)) return false;
+  if (!body || typeof body !== "object") return false;
+  const blocks = (body as { workBlocks?: unknown }).workBlocks;
+  if (Array.isArray(blocks)) {
+    for (const block of blocks) {
+      if (!block || typeof block !== "object") continue;
+      const segments = (block as { segments?: unknown }).segments;
+      if (!Array.isArray(segments)) continue;
+      for (const seg of segments) {
+        if (seg && typeof seg === "object" && (seg as { goalRacePace?: unknown }).goalRacePace === true) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  if (!("items" in body)) return false;
   const items = (body as { items?: unknown }).items;
   if (!Array.isArray(items)) return false;
   for (const item of items) {

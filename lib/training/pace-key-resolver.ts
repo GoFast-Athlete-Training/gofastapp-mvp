@@ -27,6 +27,10 @@ function resolveAnchorSecPerMile(
 ): number {
   if (anchor === "current5k") return ctx.fitnessAnchorSecPerMile;
   if (anchor === "current10k") return tenKAnchorFromFiveK(ctx.fitnessAnchorSecPerMile);
+  if (anchor === "goalRacePace") {
+    if (ctx.racePaceSecPerMile != null) return ctx.racePaceSecPerMile;
+    return 0;
+  }
   if (ctx.racePaceSecPerMile != null) return ctx.racePaceSecPerMile;
   return getTrainingPaces(ctx.fitnessAnchorSecPerMile).marathon;
 }
@@ -53,19 +57,68 @@ export function resolveCataloguePaceSecPerMile(params: {
     ctx.presetNudgeSecPerMile != null && Number.isFinite(ctx.presetNudgeSecPerMile)
       ? ctx.presetNudgeSecPerMile
       : 0;
+  if (keyIsMp && ctx.racePaceSecPerMile == null && mpAnchorSecPerMile == null) {
+    return null;
+  }
   const base =
     mpAnchorSecPerMile != null
       ? mpAnchorSecPerMile
       : keyIsMp
         ? resolveAnchorSecPerMile("goalRacePace", ctx)
         : ctx.fitnessAnchorSecPerMile;
+  if (keyIsMp && base <= 0) return null;
   if (legacyOffsetSecPerMile != null && Number.isFinite(legacyOffsetSecPerMile)) {
     return Math.max(1, base + legacyOffsetSecPerMile + presetNudge + adj);
   }
-  if (mpAnchorSecPerMile != null) {
-    return Math.max(1, mpAnchorSecPerMile + presetNudge + adj);
+  if (mpAnchorSecPerMile != null || keyIsMp) {
+    return Math.max(1, base + presetNudge + adj);
   }
   return null;
+}
+
+/** Resolve pace from canonical WorkBlock segment keys (paceOffset vs goalRacePace). */
+export function resolveWorkoutSegmentPaceSecPerMile(params: {
+  segment: {
+    paceOffset?: number | null;
+    goalRacePace?: boolean;
+    paceKey?: string | null;
+    paceOffsetSecPerMile?: number | null;
+  };
+  ctx: PaceResolutionContext;
+}): number | null {
+  const { ctx, segment } = params;
+  const adj = ctx.typeAdjusterSecPerMile;
+  const presetNudge =
+    ctx.presetNudgeSecPerMile != null && Number.isFinite(ctx.presetNudgeSecPerMile)
+      ? ctx.presetNudgeSecPerMile
+      : 0;
+
+  const wantsGoal =
+    segment.goalRacePace === true ||
+    isMarathonPaceKey(segment.paceKey ?? null);
+
+  if (wantsGoal) {
+    if (ctx.racePaceSecPerMile == null || !Number.isFinite(ctx.racePaceSecPerMile)) {
+      return null;
+    }
+    return Math.max(1, ctx.racePaceSecPerMile + presetNudge + adj);
+  }
+
+  const offset =
+    segment.paceOffset ??
+    segment.paceOffsetSecPerMile ??
+    null;
+
+  if (offset != null && Number.isFinite(offset)) {
+    return Math.max(1, ctx.fitnessAnchorSecPerMile + offset + presetNudge + adj);
+  }
+
+  return null;
+}
+
+function isMarathonPaceKey(paceKey: string | null): boolean {
+  const k = (paceKey ?? "").trim().toLowerCase().replace(/[\s_-]/g, "");
+  return k === "marathonpace" || k === "mp" || k === "goalracepace" || k === "racepace";
 }
 
 export function buildPaceResolutionContext(params: {

@@ -261,6 +261,7 @@ export async function executePlanGenerate(params: {
     extraCatalogueIds.add(id);
   }
   const allCatalogueIds = [...new Set([...catalogueIds, ...extraCatalogueIds])];
+  // Miles distribution (catalogue estimatedMiles + repeatCount override + WU/CD) — future service; not wired in generate.
   const catalogueRowsFull: CatalogueGenerationRowSelection[] =
     allCatalogueIds.length > 0
       ? await prisma.workout_catalogue.findMany({

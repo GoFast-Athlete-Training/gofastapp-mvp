@@ -1,31 +1,54 @@
 import type { WorkoutType } from "@prisma/client";
-import type { WorkoutBodyV1, WorkoutBodyItem } from "@/lib/training/workout-body-types";
+import type { WorkoutBody, WorkoutBodySegment } from "@/lib/training/workout-body-types";
 
 const DEFAULT_BOOKEND_MILES = 1;
 
-function hasBookend(items: WorkoutBodyItem[], kind: "warmup" | "cooldown"): boolean {
-  return items.some((i) => {
-    if (i.kind !== "leg") return false;
-    if (i.intensity === (kind === "warmup" ? "WARMUP" : "COOLDOWN")) return true;
-    return kind === "warmup" ? /warmup/i.test(i.title) : /cooldown/i.test(i.title);
-  });
+function hasBookend(body: WorkoutBody, kind: "warmup" | "cooldown"): boolean {
+  for (const block of body.workBlocks) {
+    for (const seg of block.segments) {
+      if (seg.intensity === (kind === "warmup" ? "WARMUP" : "COOLDOWN")) return true;
+      if (kind === "warmup" ? /warmup/i.test(seg.title) : /cooldown/i.test(seg.title)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function bookendBlock(
+  title: "Warmup" | "Cooldown",
+  miles: number,
+  intensity: WorkoutBodySegment["intensity"]
+) {
+  const segment: WorkoutBodySegment = {
+    title,
+    durationType: "DISTANCE",
+    durationValue: miles,
+    distanceUnit: "miles",
+    intensity,
+  };
+  return {
+    title,
+    segments: [segment],
+    repeatCount: 1,
+  };
 }
 
 /**
- * Attach default warmup/cooldown legs for structured run types when catalogue omitted bookends.
+ * Attach default warmup/cooldown WorkBlocks for structured run types when catalogue omitted bookends.
  * Easy skips both services.
  */
 export function applyWarmupCooldownBookends(params: {
-  body: WorkoutBodyV1;
+  body: WorkoutBody;
   workoutType: WorkoutType;
   existingWarmupMiles?: number | null;
   existingCooldownMiles?: number | null;
-}): WorkoutBodyV1 {
+}): WorkoutBody {
   if (params.workoutType === "Easy" || params.workoutType === "Race") {
     return params.body;
   }
 
-  const items = [...params.body.items];
+  const workBlocks = [...params.body.workBlocks];
   const warmupM =
     params.existingWarmupMiles != null && params.existingWarmupMiles > 0
       ? params.existingWarmupMiles
@@ -35,26 +58,12 @@ export function applyWarmupCooldownBookends(params: {
       ? params.existingCooldownMiles
       : DEFAULT_BOOKEND_MILES;
 
-  if (!hasBookend(items, "warmup") && warmupM > 0) {
-    items.unshift({
-      kind: "leg",
-      title: "Warmup",
-      durationType: "DISTANCE",
-      durationValue: warmupM,
-      distanceUnit: "miles",
-      intensity: "WARMUP",
-    });
+  if (!hasBookend(params.body, "warmup") && warmupM > 0) {
+    workBlocks.unshift(bookendBlock("Warmup", warmupM, "WARMUP"));
   }
-  if (!hasBookend(items, "cooldown") && cooldownM > 0) {
-    items.push({
-      kind: "leg",
-      title: "Cooldown",
-      durationType: "DISTANCE",
-      durationValue: cooldownM,
-      distanceUnit: "miles",
-      intensity: "COOLDOWN",
-    });
+  if (!hasBookend(params.body, "cooldown") && cooldownM > 0) {
+    workBlocks.push(bookendBlock("Cooldown", cooldownM, "COOLDOWN"));
   }
 
-  return { ...params.body, items };
+  return { workBlocks };
 }

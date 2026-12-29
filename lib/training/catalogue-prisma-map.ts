@@ -24,5 +24,6 @@ export function catalogueRowToPrismaWrite(
     ...(d.aggregateIntensityCoefficient !== undefined
       ? { aggregateIntensityCoefficient: d.aggregateIntensityCoefficient }
       : {}),
+    ...(d.estimatedMiles !== undefined ? { estimatedMiles: d.estimatedMiles } : {}),
   };
 }

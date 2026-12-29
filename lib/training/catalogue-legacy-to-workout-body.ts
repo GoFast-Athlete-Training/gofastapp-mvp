@@ -1,11 +1,12 @@
 import type { WorkoutType } from "@prisma/client";
 import type {
+  WorkoutBody,
   WorkoutBodyItem,
   WorkoutBodyLeg,
-  WorkoutBodyV1,
   WorkoutLegIntensity,
 } from "@/lib/training/workout-body-types";
 import { WORKOUT_BODY_VERSION } from "@/lib/training/workout-body-types";
+import { parseWorkoutBody } from "@/lib/training/workout-body-parse";
 import { catalogueSegmentDistanceMiles } from "@/lib/training/catalogue-segment-distance";
 
 /** Legacy recipe fields used only for one-time convert and CSV import of old sheets. */
@@ -268,9 +269,33 @@ function scheduleWorkLeg(
  * Convert any legacy catalogue recipe into the universal body.
  * Always returns a body: bare rows become one schedule-mile work leg.
  */
+function finalizeLegacyItems(items: WorkoutBodyItem[]): WorkoutBody {
+  const body = parseWorkoutBody({ version: WORKOUT_BODY_VERSION, items });
+  if (!body) {
+    return {
+      workBlocks: [
+        {
+          title: "Main set",
+          segments: [
+            {
+              title: "Main set",
+              durationType: "DISTANCE",
+              durationValue: 1,
+              distanceUnit: "miles",
+              intensity: "ACTIVE",
+            },
+          ],
+          repeatCount: 1,
+        },
+      ],
+    };
+  }
+  return body;
+}
+
 export function legacyCatalogueToWorkoutBody(
   entry: LegacyCatalogueShape
-): WorkoutBodyV1 {
+): WorkoutBody {
   const items: WorkoutBodyItem[] = [];
   const type = entry.workoutType;
   const workPace = entry.workPaceOffsetSecPerMile ?? null;
@@ -330,7 +355,7 @@ export function legacyCatalogueToWorkoutBody(
       });
     }
     if (cd > 0) items.push(fractionBookend("Cooldown", cd, "COOLDOWN"));
-    return { version: WORKOUT_BODY_VERSION, items };
+    return finalizeLegacyItems(items);
   }
 
   pushMileBookends(items, entry);
@@ -357,7 +382,7 @@ export function legacyCatalogueToWorkoutBody(
       );
     }
     pushCooldown(items, entry);
-    return { version: WORKOUT_BODY_VERSION, items };
+    return finalizeLegacyItems(items);
   }
 
   if (Array.isArray(entry.segmentPaceDist) && entry.segmentPaceDist.length > 0) {
@@ -382,7 +407,7 @@ export function legacyCatalogueToWorkoutBody(
     }
     if (items.length > before) {
       pushCooldown(items, entry);
-      return { version: WORKOUT_BODY_VERSION, items };
+      return finalizeLegacyItems(items);
     }
   }
 
@@ -424,7 +449,7 @@ export function legacyCatalogueToWorkoutBody(
       recoveryDurationSeconds: entry.recoveryDurationSeconds ?? null,
     });
     pushCooldown(items, entry);
-    return { version: WORKOUT_BODY_VERSION, items };
+    return finalizeLegacyItems(items);
   }
 
   if (entry.workBaseMiles != null && entry.workBaseMiles > 0) {
@@ -438,7 +463,7 @@ export function legacyCatalogueToWorkoutBody(
       intensity: "ACTIVE",
     });
     pushCooldown(items, entry);
-    return { version: WORKOUT_BODY_VERSION, items };
+    return finalizeLegacyItems(items);
   }
 
   items.push(
@@ -449,5 +474,5 @@ export function legacyCatalogueToWorkoutBody(
     )
   );
   pushCooldown(items, entry);
-  return { version: WORKOUT_BODY_VERSION, items };
+  return finalizeLegacyItems(items);
 }

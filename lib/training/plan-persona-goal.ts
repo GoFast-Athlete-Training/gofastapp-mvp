@@ -40,7 +40,16 @@ export type PersonaUpsertInput = {
   estimated5kPerformanceRationale?: string | null;
   athletePersonaSummary?: string | null;
   trainingProfile?: PersonaTrainingProfile | null;
+  trainingExperienceScore?: number | null;
+  currentVolumeScore?: number | null;
+  currentSpeedScore?: number | null;
+  currentGoalAggressivenessScore?: number | null;
 };
+
+function clampPersonaScoreOrdinal(raw: number | null | undefined): number | null {
+  if (raw == null || !Number.isFinite(raw)) return null;
+  return Math.max(1, Math.min(5, Math.round(raw)));
+}
 
 export type GoalUpsertInput = {
   slug?: string | null;
@@ -116,6 +125,10 @@ export async function upsertPersonaBySlug(input: PersonaUpsertInput & { personaS
             : Prisma.JsonNull,
         }
       : {}),
+    trainingExperienceScore: clampPersonaScoreOrdinal(input.trainingExperienceScore),
+    currentVolumeScore: clampPersonaScoreOrdinal(input.currentVolumeScore),
+    currentSpeedScore: clampPersonaScoreOrdinal(input.currentSpeedScore),
+    currentGoalAggressivenessScore: clampPersonaScoreOrdinal(input.currentGoalAggressivenessScore),
   };
 
   return prisma.training_plan_persona.upsert({
@@ -142,6 +155,22 @@ export async function upsertPersonaBySlug(input: PersonaUpsertInput & { personaS
             trainingProfile: input.trainingProfile
               ? (input.trainingProfile as Prisma.InputJsonValue)
               : Prisma.JsonNull,
+          }
+        : {}),
+      ...(input.trainingExperienceScore !== undefined
+        ? { trainingExperienceScore: clampPersonaScoreOrdinal(input.trainingExperienceScore) }
+        : {}),
+      ...(input.currentVolumeScore !== undefined
+        ? { currentVolumeScore: clampPersonaScoreOrdinal(input.currentVolumeScore) }
+        : {}),
+      ...(input.currentSpeedScore !== undefined
+        ? { currentSpeedScore: clampPersonaScoreOrdinal(input.currentSpeedScore) }
+        : {}),
+      ...(input.currentGoalAggressivenessScore !== undefined
+        ? {
+            currentGoalAggressivenessScore: clampPersonaScoreOrdinal(
+              input.currentGoalAggressivenessScore
+            ),
           }
         : {}),
     },

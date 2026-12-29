@@ -72,6 +72,7 @@ function mergedBodyForPatch(
   if ("aggregateIntensityCoefficient" in sparse) {
     merged.aggregateIntensityCoefficient = sparse.aggregateIntensityCoefficient;
   }
+  if ("estimatedMiles" in sparse) merged.estimatedMiles = sparse.estimatedMiles;
   return merged;
 }
 
@@ -204,26 +205,28 @@ export const CATALOGUE_CSV_EXPLAINER = [
   "# Return only the CSV (header + data rows). No markdown fences or commentary.",
   "# Blank cell = leave stored value on import. Do not wipe fields with empty cells.",
   "# Do not invent id or slug. The server assigns slug from title on create.",
-  "# workoutBody = one JSON object per cell (single line). Every step needs a human title and intensity (WARMUP | COOLDOWN | ACTIVE | RECOVERY | INTERVAL).",
+  "# workoutBody = one JSON object per cell (single line): { workBlocks: [{ title, segments, repeatCount }] }. Segments use paceOffset (vs 5K) or goalRacePace: true.",
+  "# estimatedMiles = baseline work stimulus miles (exclude warmup/cooldown). Blank = leave stored value.",
   "# Match existing rows by id, then slug, then title + workoutType.",
   "# workoutType: Easy | Tempo | Intervals | LongRun | Race",
 ] as const;
 
 const EXAMPLE_WORKOUT_BODY = JSON.stringify({
-  version: 1,
-  items: [
+  workBlocks: [
     {
-      kind: "leg",
-      title: "Warmup",
-      durationType: "DISTANCE",
-      durationValue: 1,
-      distanceUnit: "miles",
-      paceOffsetSecPerMile: 60,
-      paceKey: "current5k",
-      intensity: "WARMUP",
-      intendedHeartRateZone: null,
-      intendedHRBpmLow: null,
-      intendedHRBpmHigh: null,
+      title: "Easy",
+      repeatCount: 1,
+      segments: [
+        {
+          title: "Easy",
+          durationType: "DISTANCE",
+          durationValue: 3,
+          distanceUnit: "miles",
+          paceOffset: 60,
+          intensity: "ACTIVE",
+          hrTargetBpm: null,
+        },
+      ],
     },
   ],
 });
@@ -240,7 +243,7 @@ export function catalogueCsvTemplate(): string {
     "",
     "",
     EXAMPLE_WORKOUT_BODY,
-    "",
+    "3",
     "",
     "",
     "",

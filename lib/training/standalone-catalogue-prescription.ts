@@ -10,6 +10,11 @@ import {
   resolveCatalogueWorkoutBody,
 } from "./prescribe-workout-body";
 import { resolveGoalRacePace } from "./goal-pace-calculator";
+import type { WorkoutBody } from "./workout-body-types";
+import {
+  workoutBodyRequiresFiveKPace,
+  workoutBodyRequiresGoalRacePace,
+} from "./workout-body-types";
 import {
   parseAthletePaceAdjuster,
   type AthletePaceAdjusterRow,
@@ -37,17 +42,28 @@ export type PrescriptionAnchors =
 
 export function resolvePrescriptionAnchors(
   athlete: PrescriptionAthleteContext,
-  goal: PrescriptionGoalContext | null
+  goal: PrescriptionGoalContext | null,
+  body?: WorkoutBody | null
 ): PrescriptionAnchors {
+  const needsFiveK = body ? workoutBodyRequiresFiveKPace(body) : true;
+  const needsGoalStamp = body ? workoutBodyRequiresGoalRacePace(body) : false;
   const fiveK = athlete.fiveKPace?.trim();
-  if (!fiveK) {
-    return { needsFiveKPace: true };
-  }
-  let anchorSecPerMile: number;
-  try {
-    anchorSecPerMile = parsePaceToSecondsPerMile(fiveK);
-  } catch {
-    return { needsFiveKPace: true };
+  let anchorSecPerMile = 0;
+  if (needsFiveK) {
+    if (!fiveK) {
+      return { needsFiveKPace: true };
+    }
+    try {
+      anchorSecPerMile = parsePaceToSecondsPerMile(fiveK);
+    } catch {
+      return { needsFiveKPace: true };
+    }
+  } else if (fiveK) {
+    try {
+      anchorSecPerMile = parsePaceToSecondsPerMile(fiveK);
+    } catch {
+      anchorSecPerMile = 0;
+    }
   }
 
   const goalRacePaceSecPerMile = goal
@@ -61,6 +77,15 @@ export function resolvePrescriptionAnchors(
       }).goalPaceSecPerMile
     : null;
 
+  if (
+    needsGoalStamp &&
+    (goalRacePaceSecPerMile == null || !Number.isFinite(goalRacePaceSecPerMile))
+  ) {
+    throw new Error(
+      "Plan goal race pace is missing; set a goal time on your race for goal-race-pace segments."
+    );
+  }
+
   return { anchorSecPerMile, goalRacePaceSecPerMile };
 }
 
@@ -72,19 +97,19 @@ export function prescribeCatalogueEntry(params: {
   planCycleIndex?: number | null;
   presetPaceNudgeSecPerMile?: number | null;
 }): { steps: WorkoutStep[]; goalRacePaceSecPerMile: number | null } {
-  const anchors = resolvePrescriptionAnchors(params.athlete, params.goal);
-  if ("needsFiveKPace" in anchors) {
-    throw new Error("Athlete.fiveKPace is missing; set 5K pace on your profile.");
-  }
-
-  const paceAdjuster = parseAthletePaceAdjuster(params.athlete);
-
   const body = resolveCatalogueWorkoutBody(params.entry);
   if (!body) {
     throw new Error(
       `Catalogue workout ${params.entry.id} has no workoutBody declaration.`
     );
   }
+
+  const anchors = resolvePrescriptionAnchors(params.athlete, params.goal, body);
+  if ("needsFiveKPace" in anchors) {
+    throw new Error("Athlete.fiveKPace is missing; set 5K pace on your profile.");
+  }
+
+  const paceAdjuster = parseAthletePaceAdjuster(params.athlete);
   const steps = prescribeFromWorkoutBody({
     entry: params.entry,
     body,

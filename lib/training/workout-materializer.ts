@@ -26,6 +26,8 @@ import {
   prescribeCatalogueEntry,
 } from "./standalone-catalogue-prescription";
 import { buildScheduleNativeWorkoutSteps } from "./schedule-native-workout-steps";
+import { resolveCatalogueWorkoutBody } from "./prescribe-workout-body";
+import { workoutBodyRequiresFiveKPace } from "./workout-body-types";
 
 export class MaterializeWorkoutError extends Error {
   constructor(message: string) {
@@ -231,6 +233,12 @@ async function buildPrescriptionSteps(params: {
   }
 
   const miles = scheduled.estimatedDistanceInMeters / 1609.34;
+  const catalogueBody = catalogueEntryForDay
+    ? resolveCatalogueWorkoutBody(catalogueEntryForDay)
+    : null;
+  const catalogueNeedsFiveK = catalogueBody
+    ? workoutBodyRequiresFiveKPace(catalogueBody)
+    : true;
 
   if (!catalogueEntryForDay) {
     if (!athleteFiveKPace) {
@@ -252,17 +260,19 @@ async function buildPrescriptionSteps(params: {
     return { steps: [], goalRacePaceSecPerMile: null };
   }
 
-  if (!athleteFiveKPace) {
+  if (catalogueNeedsFiveK && !athleteFiveKPace) {
     throw new MaterializeWorkoutError(
       "Athlete.fiveKPace is missing; set 5K pace on your profile."
     );
   }
 
+  // Miles distribution (catalogue estimatedMiles + repeatCount override + WU/CD allocation) — future service; not wired here.
+
   const prescribed = prescribeCatalogueEntry({
     entry: catalogueEntryForDay,
     scheduleMiles: miles,
     athlete: athleteContextFromRow({
-      fiveKPace: athleteFiveKPace,
+      fiveKPace: athleteFiveKPace ?? null,
       goalRacePace: athlete?.goalRacePace ?? null,
       paceAdjusterEasySecPerMile: athlete?.paceAdjusterEasySecPerMile ?? null,
       paceAdjusterLongRunSecPerMile: athlete?.paceAdjusterLongRunSecPerMile ?? null,

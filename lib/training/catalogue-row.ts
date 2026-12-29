@@ -67,6 +67,7 @@ export type CatalogueRowInput = {
   intensityCoefficient?: number | null;
   intensitySustainCoefficient?: number | null;
   aggregateIntensityCoefficient?: number | null;
+  estimatedMiles?: number | null;
 };
 
 function pickNum(body: Record<string, unknown>, keys: string[]): number | null {
@@ -218,6 +219,9 @@ export function bodyToCatalogueRow(body: Record<string, unknown>): {
         : {}),
       ...(Object.prototype.hasOwnProperty.call(body, "aggregateIntensityCoefficient")
         ? { aggregateIntensityCoefficient: num("aggregateIntensityCoefficient") }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(body, "estimatedMiles")
+        ? { estimatedMiles: num("estimatedMiles") }
         : {}),
     },
   };

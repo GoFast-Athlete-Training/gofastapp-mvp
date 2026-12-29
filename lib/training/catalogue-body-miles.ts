@@ -1,104 +1,94 @@
 import { parseWorkoutBody } from "@/lib/training/workout-body-parse";
-import type { WorkoutBodyLeg, WorkoutBodyV1 } from "@/lib/training/workout-body-types";
+import type { WorkoutBody, WorkoutBodySegment } from "@/lib/training/workout-body-types";
 
-function legMiles(leg: WorkoutBodyLeg): number {
-  if (leg.useScheduleMiles || (leg.fractionOfSchedule != null && leg.fractionOfSchedule > 0)) {
-    return 0;
-  }
-  if (leg.durationType === "TIME") return 0;
-  if (leg.distanceUnit === "meters") return leg.durationValue / 1609.34;
-  return Number.isFinite(leg.durationValue) ? leg.durationValue : 0;
+function segmentMiles(seg: WorkoutBodySegment): number {
+  if (seg.durationType === "TIME") return 0;
+  if (seg.distanceUnit === "meters") return seg.durationValue / 1609.34;
+  return Number.isFinite(seg.durationValue) ? seg.durationValue : 0;
 }
 
 export function estimateMilesFromWorkoutBody(json: unknown): number | null {
   const body = parseWorkoutBody(json);
   if (!body) return null;
   let total = 0;
-  let sawSchedule = false;
-  for (const item of body.items) {
-    if (item.kind === "repeat") {
-      const cycle = item.legs.reduce((sum, leg) => sum + legMiles(leg), 0);
-      total += cycle * item.repeatCount;
-      continue;
-    }
-    if (item.useScheduleMiles || (item.fractionOfSchedule != null && item.fractionOfSchedule > 0)) {
-      sawSchedule = true;
-      continue;
-    }
-    total += legMiles(item);
+  for (const block of body.workBlocks) {
+    const cycle = block.segments.reduce((sum, seg) => sum + segmentMiles(seg), 0);
+    total += cycle * block.repeatCount;
   }
-  if (total <= 0) return sawSchedule ? null : null;
+  if (total <= 0) return null;
   return Math.round(total * 10) / 10;
 }
 
 export function workoutBodyHasBookends(json: unknown): boolean {
   const body = parseWorkoutBody(json);
   if (!body) return false;
-  const titles = body.items
-    .filter((i): i is Extract<typeof i, { kind: "leg" }> => i.kind === "leg")
-    .map((i) => i.intensity ?? i.title);
-  const wu = titles.some((t) => t === "WARMUP" || /warmup/i.test(String(t)));
-  const cd = titles.some((t) => t === "COOLDOWN" || /cooldown/i.test(String(t)));
+  let wu = false;
+  let cd = false;
+  for (const block of body.workBlocks) {
+    for (const seg of block.segments) {
+      if (seg.intensity === "WARMUP" || /warmup/i.test(seg.title)) wu = true;
+      if (seg.intensity === "COOLDOWN" || /cooldown/i.test(seg.title)) cd = true;
+    }
+  }
   return wu && cd;
 }
 
 export function workoutBodyHasRepeatOrSegments(json: unknown): boolean {
   const body = parseWorkoutBody(json);
   if (!body) return false;
-  if (body.items.some((i) => i.kind === "repeat")) return true;
-  const workLegs = body.items.filter(
-    (i) => i.kind === "leg" && i.intensity !== "WARMUP" && i.intensity !== "COOLDOWN"
+  if (body.workBlocks.some((b) => b.repeatCount > 1 || b.segments.length > 1)) return true;
+  const workSegs = body.workBlocks.flatMap((b) =>
+    b.segments.filter((s) => s.intensity !== "WARMUP" && s.intensity !== "COOLDOWN")
   );
-  return workLegs.length > 1;
+  return workSegs.length > 1;
 }
 
 export function summarizeWorkoutBody(json: unknown): string[] {
   const body = parseWorkoutBody(json);
   if (!body) return [];
   const lines: string[] = [];
-  for (const item of body.items) {
-    if (item.kind === "repeat") {
-      const bits = item.legs.map((leg) => formatLeg(leg));
-      lines.push(`Repeat ×${item.repeatCount}: ${bits.join(" + ")}`);
-      continue;
+  for (const block of body.workBlocks) {
+    const bits = block.segments.map((seg) => formatSegment(seg));
+    if (block.repeatCount > 1) {
+      lines.push(`${block.title} ×${block.repeatCount}: ${bits.join(" + ")}`);
+    } else if (block.segments.length > 1) {
+      lines.push(`${block.title}: ${bits.join(" + ")}`);
+    } else {
+      lines.push(bits[0] ?? block.title);
     }
-    lines.push(formatLeg(item));
   }
   return lines;
 }
 
-function formatLeg(leg: WorkoutBodyLeg): string {
-  if (leg.fractionOfSchedule != null && leg.fractionOfSchedule > 0) {
-    return `${leg.title}: ${Math.round(leg.fractionOfSchedule * 100)}% of day`;
-  }
-  if (leg.useScheduleMiles) return `${leg.title}: schedule miles`;
-  if (leg.durationType === "TIME") return `${leg.title}: ${leg.durationValue} min`;
-  if (leg.distanceUnit === "meters") return `${leg.title}: ${Math.round(leg.durationValue)}m`;
-  return `${leg.title}: ${Math.round(leg.durationValue * 100) / 100} mi`;
+function formatSegment(seg: WorkoutBodySegment): string {
+  if (seg.goalRacePace) return `${seg.title}: goal race pace`;
+  if (seg.durationType === "TIME") return `${seg.title}: ${seg.durationValue} min`;
+  if (seg.distanceUnit === "meters") return `${seg.title}: ${Math.round(seg.durationValue)}m`;
+  return `${seg.title}: ${Math.round(seg.durationValue * 100) / 100} mi`;
 }
 
 export function firstWorkPaceOffset(json: unknown): number | null {
   const body = parseWorkoutBody(json);
   if (!body) return null;
-  const legs: WorkoutBodyLeg[] = [];
-  for (const item of body.items) {
-    if (item.kind === "repeat") legs.push(...item.legs);
-    else legs.push(item);
-  }
-  for (const leg of legs) {
-    if (leg.intensity === "WARMUP" || leg.intensity === "COOLDOWN") continue;
-    if (leg.paceOffsetSecPerMile != null && Number.isFinite(leg.paceOffsetSecPerMile)) {
-      return leg.paceOffsetSecPerMile;
+  for (const block of body.workBlocks) {
+    for (const seg of block.segments) {
+      if (seg.intensity === "WARMUP" || seg.intensity === "COOLDOWN") continue;
+      if (seg.goalRacePace) return 0;
+      if (seg.paceOffset != null && Number.isFinite(seg.paceOffset)) {
+        return seg.paceOffset;
+      }
     }
   }
   return null;
 }
 
-export function firstRepeatReps(body: WorkoutBodyV1 | null): { reps: number; meters: number } | null {
+export function firstRepeatReps(body: WorkoutBody | null): { reps: number; meters: number } | null {
   if (!body) return null;
-  const repeat = body.items.find((i) => i.kind === "repeat");
-  if (!repeat || repeat.kind !== "repeat") return null;
-  const work = repeat.legs[0];
-  if (!work || work.distanceUnit !== "meters") return null;
-  return { reps: repeat.repeatCount, meters: work.durationValue };
+  for (const block of body.workBlocks) {
+    if (block.repeatCount < 2) continue;
+    const work = block.segments[0];
+    if (!work || work.distanceUnit !== "meters") continue;
+    return { reps: block.repeatCount, meters: work.durationValue };
+  }
+  return null;
 }

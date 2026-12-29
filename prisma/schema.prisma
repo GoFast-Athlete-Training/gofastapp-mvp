@@ -182,6 +182,13 @@ model Athlete {
   paceAdjusterThresholdSecPerMile Int @default(-20)
   paceAdjusterIntervalSecPerMile  Int @default(-10)
   weeklyMileage           Int?
+  /// Persona infer — structured-training readiness (1–5). Matcher input; not BD slug.
+  trainingExperienceScore          Int?
+  currentVolumeScore               Int?
+  currentSpeedScore                Int?
+  currentGoalAggressivenessScore   Int?
+  /// Copy-forward from matched preset persona — BD / downstream only; do not use as matcher input.
+  personaSlug                      String?
   role                    AthleteRole               @default(USER)
   /// PayPal Payouts receiver email — may differ from login email; set via ambassador prep.
   paypalEmail             String?
@@ -2799,6 +2806,11 @@ model training_plan_persona {
   athletePersonaSummary           String?
   /// Athlete training characteristics from the persona builder. Plan prescription stays on the preset.
   trainingProfile                 Json?
+  /// Staff catalog bucket coords for matcher nearest-neighbor (1–5 ordinals).
+  trainingExperienceScore          Int?
+  currentVolumeScore               Int?
+  currentSpeedScore                Int?
+  currentGoalAggressivenessScore   Int?
   createdAt           DateTime                  @default(now())
   updatedAt           DateTime                  @updatedAt
 
@@ -3517,6 +3529,8 @@ model training_plans {
   coachPresetId        String?
   name                 String
   currentWeeklyMileage Int?
+  /// Snap of preset persona slug after pick or matcher (this block).
+  personaSlug          String?
   /// Athlete weekly mileage target (miles); falls back at generation time
   weeklyMileageTarget  Int?
   /// Plan-level override for peak long-run pool (sum of 4 peak-block Saturdays); falls back to blueprint at generate.
@@ -3688,6 +3702,8 @@ model workout_catalogue {
   intensityCoefficient           Float?
   intensitySustainCoefficient    Float?
   aggregateIntensityCoefficient  Float?
+  /// Baseline work miles in catalogue imprint (excludes warmup/cooldown).
+  estimatedMiles                 Float?
   createdAt                    DateTime    @default(now())
   updatedAt                    DateTime    @updatedAt
   workouts                    workouts[]

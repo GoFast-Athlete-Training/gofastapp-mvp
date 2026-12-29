@@ -508,14 +508,16 @@ export function prescribe(params: {
       Number.isFinite(easyWorkPaceOffsetOverrideSecPerMile)
     ) {
       body = {
-        ...declared,
-        items: declared.items.map((item) =>
-          item.kind === "leg" &&
-          item.intensity !== "WARMUP" &&
-          item.intensity !== "COOLDOWN"
-            ? { ...item, paceOffsetSecPerMile: easyWorkPaceOffsetOverrideSecPerMile }
-            : item
-        ),
+        workBlocks: declared.workBlocks.map((block) => ({
+          ...block,
+          segments: block.segments.map((seg) =>
+            seg.intensity !== "WARMUP" &&
+            seg.intensity !== "COOLDOWN" &&
+            !seg.goalRacePace
+              ? { ...seg, paceOffset: easyWorkPaceOffsetOverrideSecPerMile }
+              : seg
+          ),
+        })),
       };
     }
     return prescribeFromWorkoutBody({

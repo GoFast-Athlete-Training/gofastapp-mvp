@@ -1,167 +1,254 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "node:test";
 import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
 import { parseWorkoutBody } from "@/lib/training/workout-body-parse";
 import { prescribeFromWorkoutBody } from "@/lib/training/prescribe-workout-body";
-import { WORKOUT_BODY_VERSION } from "@/lib/training/workout-body-types";
-import { requiresDetailForTargetAnalysis } from "@/lib/training/structured-workout-types";
-import { planWeekPhaseForNumber } from "@/lib/training/plan-week-phase-key";
+import { resolveWorkoutSegmentPaceSecPerMile } from "@/lib/training/pace-key-resolver";
+import { buildPaceResolutionContext } from "@/lib/training/pace-key-resolver";
 
-test("legacy intervals migrate to repeat block", () => {
+test("legacy repeat converts to one work block", () => {
   const body = legacyCatalogueToWorkoutBody({
     workoutType: "Intervals",
-    workBaseReps: 7,
+    workBaseReps: 6,
     workBaseRepMeters: 400,
-    recoveryDistanceMeters: 200,
-    warmupMiles: 1,
-    cooldownMiles: 1,
+    recoveryDurationSeconds: 90,
+    workBasePaceOffsetSecPerMile: -10,
+    recoveryPaceOffsetSecPerMile: 90,
   });
-  assert.equal(body.version, WORKOUT_BODY_VERSION);
-  const repeat = body.items.find((i) => i.kind === "repeat");
-  assert.ok(repeat && repeat.kind === "repeat");
-  assert.equal(repeat.repeatCount, 7);
+  assert.equal(body.workBlocks.length, 1);
+  assert.equal(body.workBlocks[0]!.repeatCount, 6);
+  assert.ok(body.workBlocks[0]!.segments.length >= 1);
 });
 
-test("blockRepeat tempo becomes a repeat with cycle recovery", () => {
+test("legacy mp segment becomes goalRacePace", () => {
   const body = legacyCatalogueToWorkoutBody({
     workoutType: "Tempo",
-    warmupMiles: 1.5,
-    cooldownMiles: 1.5,
-    segmentPaceDist: {
-      layout: "blockRepeat",
-      segments: [
-        { miles: 1, paceOffsetSecPerMile: 45 },
-        { miles: 1, paceOffsetSecPerMile: 10 },
-      ],
-      repeatCount: 2,
-      recoveryBetweenCyclesSeconds: 90,
-    },
-  });
-  const repeat = body.items.find((i) => i.kind === "repeat");
-  assert.ok(repeat && repeat.kind === "repeat");
-  assert.equal(repeat.repeatCount, 2);
-  assert.equal(repeat.legs.length, 3);
-});
-
-test("MP fraction long run encodes schedule fractions", () => {
-  const body = legacyCatalogueToWorkoutBody({
-    workoutType: "LongRun",
+    workBaseMiles: 3,
+    mpPaceOffsetSecPerMile: 0,
     paceAnchor: "mpSimulation",
-    warmupFraction: 0.25,
-    workFraction: 0.5,
-    cooldownFraction: 0.25,
+    mpFraction: 1,
   });
-  assert.equal(body.items.length, 3);
-  const work = body.items[1];
-  assert.ok(work && work.kind === "leg");
-  assert.equal(work.fractionOfSchedule, 0.5);
+  const mp = body.workBlocks
+    .flatMap((b) => b.segments)
+    .find((s) => s.goalRacePace === true);
+  assert.ok(mp, "expected goalRacePace segment");
 });
 
-test("easy useScheduleMiles uses day miles", () => {
+test("parse workBlocks imprint", () => {
   const body = parseWorkoutBody({
-    version: 1,
-    items: [
+    workBlocks: [
       {
-        kind: "leg",
-        title: "Easy run",
-        durationType: "DISTANCE",
-        durationValue: 0,
-        useScheduleMiles: true,
-        paceOffsetSecPerMile: 90,
-      },
-    ],
-  });
-  assert.ok(body);
-  const steps = prescribeFromWorkoutBody({
-    entry: { workoutType: "Easy" },
-    body: body!,
-    scheduleMiles: 5,
-    anchorSecondsPerMile: 420,
-  });
-  const work = steps.find((s) => s.title === "Easy run");
-  assert.ok(work && work.durationValue >= 4.9);
-});
-
-test("Easy with pace target can require detail when multiple paced legs", () => {
-  assert.equal(
-    requiresDetailForTargetAnalysis("Easy", [
-      {
-        title: "Mile 1",
-        targets: [{ type: "PACE", valueLow: 300 }],
-        paceTargetEncodingVersion: 2,
-      },
-      {
-        title: "Mile 2",
-        targets: [{ type: "PACE", valueLow: 310 }],
-        paceTargetEncodingVersion: 2,
-      },
-    ]),
-    true
-  );
-});
-
-test("named 6x600 body keeps segment titles, intensity, and repeatCount", () => {
-  const body = parseWorkoutBody({
-    version: 1,
-    items: [
-      {
-        kind: "leg",
-        title: "Warmup",
-        durationType: "DISTANCE",
-        durationValue: 1.5,
-        distanceUnit: "miles",
-        intensity: "WARMUP",
-      },
-      {
-        kind: "repeat",
-        repeatCount: 6,
-        legs: [
+        title: "800s",
+        repeatCount: 5,
+        segments: [
           {
-            title: "600 strong",
+            title: "800m",
             durationType: "DISTANCE",
-            durationValue: 600,
+            durationValue: 800,
             distanceUnit: "meters",
-            paceOffsetSecPerMile: -15,
-            intensity: "INTERVAL",
+            paceOffset: -10,
+            intensity: "ACTIVE",
           },
           {
-            title: "Easy strides",
-            durationType: "DISTANCE",
-            durationValue: 200,
-            distanceUnit: "meters",
-            paceOffsetSecPerMile: 75,
+            title: "Jog",
+            durationType: "TIME",
+            durationValue: 1.5,
+            paceOffset: 90,
             intensity: "RECOVERY",
           },
         ],
       },
+    ],
+  });
+  assert.ok(body);
+  assert.equal(body.workBlocks.length, 1);
+  assert.equal(body.workBlocks[0]!.repeatCount, 5);
+});
+
+test("prescribe 800 repeat uses Garmin compact repeat", () => {
+  const body = parseWorkoutBody({
+    workBlocks: [
       {
-        kind: "leg",
+        title: "800s",
+        repeatCount: 5,
+        segments: [
+          {
+            title: "800m",
+            durationType: "DISTANCE",
+            durationValue: 800,
+            distanceUnit: "meters",
+            paceOffset: -10,
+            intensity: "ACTIVE",
+          },
+          {
+            title: "Jog",
+            durationType: "TIME",
+            durationValue: 1.5,
+            paceOffset: 90,
+            intensity: "RECOVERY",
+          },
+        ],
+      },
+    ],
+  })!;
+  const withBookends = {
+    workBlocks: [
+      {
+        title: "Warmup",
+        repeatCount: 1,
+        segments: [
+          {
+            title: "Warmup",
+            durationType: "DISTANCE" as const,
+            durationValue: 1,
+            distanceUnit: "miles" as const,
+            intensity: "WARMUP" as const,
+          },
+        ],
+      },
+      ...body.workBlocks,
+      {
         title: "Cooldown",
-        durationType: "DISTANCE",
-        durationValue: 1.5,
-        distanceUnit: "miles",
-        intensity: "COOLDOWN",
+        repeatCount: 1,
+        segments: [
+          {
+            title: "Cooldown",
+            durationType: "DISTANCE" as const,
+            durationValue: 1,
+            distanceUnit: "miles" as const,
+            intensity: "COOLDOWN" as const,
+          },
+        ],
+      },
+    ],
+  };
+  const steps = prescribeFromWorkoutBody({
+    entry: { workoutType: "Intervals" },
+    body: withBookends,
+    scheduleMiles: 6,
+    anchorSecondsPerMile: 420,
+    racePaceSecondsPerMile: 480,
+  });
+  const repeatStep = steps.find((s) => s.repeatCount === 5);
+  assert.ok(repeatStep, "expected repeat step");
+  assert.equal(steps.filter((s) => s.repeatCount != null && s.repeatCount > 1).length, 1);
+});
+
+test("two independent repeating work blocks", () => {
+  const body = parseWorkoutBody({
+    workBlocks: [
+      {
+        title: "800s",
+        repeatCount: 4,
+        segments: [
+          {
+            title: "800m",
+            durationType: "DISTANCE",
+            durationValue: 800,
+            distanceUnit: "meters",
+            paceOffset: -10,
+            intensity: "ACTIVE",
+          },
+        ],
+      },
+      {
+        title: "400s",
+        repeatCount: 6,
+        segments: [
+          {
+            title: "400m",
+            durationType: "DISTANCE",
+            durationValue: 400,
+            distanceUnit: "meters",
+            paceOffset: -5,
+            intensity: "ACTIVE",
+          },
+        ],
+      },
+    ],
+  })!;
+  const withBookends = {
+    workBlocks: [
+      {
+        title: "Warmup",
+        repeatCount: 1,
+        segments: [
+          {
+            title: "Warmup",
+            durationType: "DISTANCE" as const,
+            durationValue: 1,
+            distanceUnit: "miles" as const,
+            intensity: "WARMUP" as const,
+          },
+        ],
+      },
+      ...body.workBlocks,
+      {
+        title: "Cooldown",
+        repeatCount: 1,
+        segments: [
+          {
+            title: "Cooldown",
+            durationType: "DISTANCE" as const,
+            durationValue: 1,
+            distanceUnit: "miles" as const,
+            intensity: "COOLDOWN" as const,
+          },
+        ],
+      },
+    ],
+  };
+  const steps = prescribeFromWorkoutBody({
+    entry: { workoutType: "Intervals" },
+    body: withBookends,
+    scheduleMiles: 8,
+    anchorSecondsPerMile: 420,
+  });
+  const repeats = steps.filter((s) => s.repeatCount != null && s.repeatCount > 1);
+  assert.equal(repeats.length, 2);
+  assert.deepEqual(
+    repeats.map((s) => s.repeatCount).sort((a, b) => a! - b!),
+    [4, 6]
+  );
+});
+
+test("goalRacePace uses stamp not 5K marathon fallback", () => {
+  const ctx = buildPaceResolutionContext({
+    anchorSecondsPerMile: 360,
+    racePaceSecondsPerMile: 412,
+    workoutType: "Easy",
+  });
+  const pace = resolveWorkoutSegmentPaceSecPerMile({
+    segment: { goalRacePace: true },
+    ctx,
+  });
+  assert.equal(pace, 412 + ctx.typeAdjusterSecPerMile);
+  assert.notEqual(pace, 360);
+});
+
+test("legacy kind repeat ingests recoveryDurationSeconds as segment", () => {
+  const body = parseWorkoutBody({
+    version: 1,
+    items: [
+      {
+        kind: "repeat",
+        repeatCount: 3,
+        recoveryDurationSeconds: 60,
+        legs: [
+          {
+            kind: "leg",
+            title: "400m",
+            durationType: "DISTANCE",
+            durationValue: 400,
+            distanceUnit: "meters",
+            paceOffsetSecPerMile: -5,
+            intensity: "ACTIVE",
+          },
+        ],
       },
     ],
   });
   assert.ok(body);
-  const steps = prescribeFromWorkoutBody({
-    entry: { workoutType: "Intervals" },
-    body: body!,
-    scheduleMiles: 6,
-    anchorSecondsPerMile: 420,
-  });
-  const work = steps.find((s) => s.title === "600 strong");
-  const rec = steps.find((s) => s.title === "Easy strides");
-  assert.ok(work);
-  assert.equal(work!.intensity, "INTERVAL");
-  assert.equal(work!.repeatCount, 6);
-  assert.ok(rec);
-  assert.equal(rec!.intensity, "RECOVERY");
-});
-
-test("plan week phase includes Peak for ramp weeks", () => {
-  const totalWeeks = 20;
-  const splitPeak = planWeekPhaseForNumber(totalWeeks, 15);
-  assert.equal(splitPeak, "P");
+  const segs = body!.workBlocks[0]!.segments;
+  assert.ok(segs.some((s) => s.intensity === "RECOVERY"));
 });

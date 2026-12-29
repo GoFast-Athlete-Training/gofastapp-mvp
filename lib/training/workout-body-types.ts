@@ -1,8 +1,6 @@
 /**
- * Universal catalogue / planned workout body — legs and repeat blocks.
+ * Universal catalogue workout body — WorkBlocks → Segments.
  */
-
-export const WORKOUT_BODY_VERSION = 1 as const;
 
 export type WorkoutLegDurationType = "DISTANCE" | "TIME";
 
@@ -15,10 +13,38 @@ export type WorkoutLegIntensity =
   | "RECOVERY"
   | "INTERVAL";
 
-export type WorkoutBodyLeg = {
+/** Canonical segment in a WorkBlock imprint. */
+export type WorkoutBodySegment = {
   title: string;
   durationType: WorkoutLegDurationType;
   /** Miles when unit miles; meters when unit meters; minutes when TIME. */
+  durationValue: number;
+  distanceUnit?: WorkoutLegDistanceUnit;
+  /** Sec/mi vs Athlete 5K (positive = slower). Mutually exclusive with goalRacePace. */
+  paceOffset?: number | null;
+  /** Use stamped plan goalRacePace; no paceOffset on this segment. */
+  goalRacePace?: boolean;
+  hrTargetBpm?: number | null;
+  intensity: WorkoutLegIntensity;
+};
+
+export type WorkoutBodyWorkBlock = {
+  title: string;
+  segments: WorkoutBodySegment[];
+  repeatCount: number;
+};
+
+export type WorkoutBody = {
+  workBlocks: WorkoutBodyWorkBlock[];
+};
+
+/** @deprecated Legacy v1 items shape — ingest only; normalized to WorkoutBody on parse. */
+export const WORKOUT_BODY_VERSION = 1 as const;
+
+/** @deprecated */
+export type WorkoutBodyLeg = {
+  title: string;
+  durationType: WorkoutLegDurationType;
   durationValue: number;
   distanceUnit?: WorkoutLegDistanceUnit;
   paceOffsetSecPerMile?: number | null;
@@ -27,14 +53,12 @@ export type WorkoutBodyLeg = {
   intendedHeartRateZone?: string | null;
   intendedHRBpmLow?: number | null;
   intendedHRBpmHigh?: number | null;
-  /** When true, materializer uses schedule day miles for this leg (Easy straight runs). */
   useScheduleMiles?: boolean;
-  /** Scale leg distance to remaining schedule miles after fixed bookends (legacy long-run). */
   scaleToScheduleRemainder?: boolean;
-  /** Share of scheduled day miles (0–1). Used by MP / fraction long runs. */
   fractionOfSchedule?: number | null;
 };
 
+/** @deprecated */
 export type WorkoutBodyRepeat = {
   kind: "repeat";
   repeatCount: number;
@@ -42,10 +66,12 @@ export type WorkoutBodyRepeat = {
   recoveryDurationSeconds?: number | null;
 };
 
+/** @deprecated */
 export type WorkoutBodyItem =
   | ({ kind: "leg" } & WorkoutBodyLeg)
   | WorkoutBodyRepeat;
 
+/** @deprecated Use WorkoutBody — parse normalizes legacy v1 into workBlocks. */
 export type WorkoutBodyV1 = {
   version: typeof WORKOUT_BODY_VERSION;
   items: WorkoutBodyItem[];
@@ -58,5 +84,46 @@ export type PhaseRotationRef = {
 
 export function isMarathonPaceKey(paceKey: string | null | undefined): boolean {
   const k = (paceKey ?? "").trim().toLowerCase().replace(/[\s_-]/g, "");
-  return k === "marathonpace" || k === "mp" || k === "goalracepace";
+  return (
+    k === "marathonpace" ||
+    k === "mp" ||
+    k === "goalracepace" ||
+    k === "racepace"
+  );
+}
+
+export function segmentUsesFiveKPace(segment: WorkoutBodySegment): boolean {
+  if (segment.intensity === "WARMUP" || segment.intensity === "COOLDOWN") {
+    return false;
+  }
+  if (segment.goalRacePace === true) return false;
+  return segment.paceOffset != null && Number.isFinite(segment.paceOffset);
+}
+
+export function workoutBodyRequiresFiveKPace(body: WorkoutBody): boolean {
+  for (const block of body.workBlocks) {
+    for (const seg of block.segments) {
+      if (segmentUsesFiveKPace(seg)) return true;
+      if (
+        seg.intensity !== "WARMUP" &&
+        seg.intensity !== "COOLDOWN" &&
+        seg.goalRacePace !== true &&
+        seg.paceOffset == null
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function workoutBodyRequiresGoalRacePace(body: WorkoutBody): boolean {
+  for (const block of body.workBlocks) {
+    for (const seg of block.segments) {
+      if (seg.goalRacePace === true && seg.intensity !== "WARMUP" && seg.intensity !== "COOLDOWN") {
+        return true;
+      }
+    }
+  }
+  return false;
 }

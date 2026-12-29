@@ -18,7 +18,7 @@ async function backfillCatalogueBodies() {
     if (!force && parseWorkoutBody(row.workoutBody)) continue;
     try {
       const body = legacyCatalogueToWorkoutBody(row);
-      if (!body.items.length) {
+      if (!body.workBlocks.length) {
         failed.push(`${row.slug ?? row.id} ${row.title} (${row.workoutType}): empty body`);
         continue;
       }

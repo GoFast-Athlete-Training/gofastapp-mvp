@@ -30,6 +30,11 @@ import {
 import { planStartDayKeyFromRow } from "@/lib/training/plan-utils";
 import { isAthletePresetBlueprintComplete } from "@/lib/training/athlete-preset-blueprint";
 import { buildWeekByWeekPlanShellSchedule } from "@/lib/training/plan-week-by-week-shell";
+import { derivePersonaScores } from "@/lib/training/persona-infer/derive-persona-scores";
+import {
+  persistPersonaScoresOnAthlete,
+  stampPersonaSlugFromPreset,
+} from "@/lib/training/persona-infer/stamp-persona-slug";
 import { Prisma } from "@prisma/client";
 
 /**
@@ -267,7 +272,7 @@ export async function POST(request: NextRequest) {
       const pid = String(bodyPresetId).trim();
       const preset = await prisma.training_plan_preset.findUnique({
         where: { id: pid },
-        select: { id: true, targetDistanceLabel: true },
+        select: { id: true, targetDistanceLabel: true, persona: { select: { slug: true } } },
       });
       if (!preset) {
         return NextResponse.json({ error: "presetId not found" }, { status: 400 });
@@ -378,6 +383,46 @@ export async function POST(request: NextRequest) {
           ...(longRunResolved !== undefined ? { longRunCapabilityMiles: longRunResolved } : {}),
         },
       });
+    }
+
+    const athleteRow = await prisma.athlete.findUnique({
+      where: { id: athlete.id },
+      select: {
+        weeklyMileage: true,
+        longRunCapabilityMiles: true,
+        avgWeeklyMilesSnapshot: true,
+        fiveKPace: true,
+        yearsRunning: true,
+        marathonsCompleted: true,
+        halfMarathonsCompleted: true,
+        ultrasCompleted: true,
+      },
+    });
+
+    const personaScores = derivePersonaScores({
+      weeklyMileage: weeklyResolved ?? athleteRow?.weeklyMileage,
+      longRunCapabilityMiles:
+        longRunResolved !== undefined ? longRunResolved : athleteRow?.longRunCapabilityMiles,
+      avgWeeklyMilesSnapshot: athleteRow?.avgWeeklyMilesSnapshot,
+      fiveKPace: fiveKPaceResolved ?? athleteRow?.fiveKPace,
+      yearsRunning: athleteRow?.yearsRunning,
+      marathonsCompleted: athleteRow?.marathonsCompleted,
+      halfMarathonsCompleted: athleteRow?.halfMarathonsCompleted,
+      ultrasCompleted: athleteRow?.ultrasCompleted,
+      goalRaceTime: gt,
+      goalRacePaceDisplay: imprintedGoalPace,
+      goalDistanceMiles: raceDistanceMilesForPace,
+    });
+
+    if (presetIdResolved) {
+      await stampPersonaSlugFromPreset({
+        athleteId: athlete.id,
+        trainingPlanId: plan.id,
+        presetId: presetIdResolved,
+        scores: personaScores,
+      });
+    } else if (!loadWeekByWeek) {
+      await persistPersonaScoresOnAthlete(athlete.id, personaScores);
     }
 
     const athleteFiveKPaceAfter =

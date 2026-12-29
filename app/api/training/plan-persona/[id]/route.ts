@@ -6,6 +6,7 @@ import { assertStaffBearerAuth } from "@/lib/training/training-engine-auth";
 import { serializePlanPersona } from "@/lib/training/plan-entity-serialize";
 import { parsePersonaTrainingProfile } from "@/lib/training/persona-training-profile";
 import { normalizeSlug } from "@/lib/training/plan-entity-slugs";
+import { personaScoreFieldsFromBody } from "@/lib/training/persona-infer/parse-score-fields";
 import { Prisma } from "@prisma/client";
 
 function str(v: unknown): string | null {
@@ -84,6 +85,8 @@ export async function PATCH(
       }
       data.trainingProfile = parsed.profile ?? Prisma.JsonNull;
     }
+
+    Object.assign(data, personaScoreFieldsFromBody(body));
 
     const row = await prisma.training_plan_persona.update({
       where: { id },

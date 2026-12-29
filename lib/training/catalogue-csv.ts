@@ -10,6 +10,7 @@ export const CATALOGUE_EXPORT_COLUMNS = [
   "notes",
   "trainingIntent",
   "workoutBody",
+  "estimatedMiles",
   "aerobicCoefficient",
   "intensityCoefficient",
   "intensitySustainCoefficient",

@@ -10,6 +10,7 @@ import {
   type PersonaTrainingProfile,
 } from "@/lib/training/persona-training-profile";
 import { normalizeSlug } from "@/lib/training/plan-entity-slugs";
+import { personaScoreFieldsFromBody } from "@/lib/training/persona-infer/parse-score-fields";
 import type { AthletePersonaCapability, AthletePersonaDedication } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
@@ -127,6 +128,7 @@ export async function POST(request: NextRequest) {
           ? body.estimated5kPerformanceRationale
           : null,
       ...(trainingProfile !== undefined ? { trainingProfile } : {}),
+      ...personaScoreFieldsFromBody(body),
     });
 
     return NextResponse.json(

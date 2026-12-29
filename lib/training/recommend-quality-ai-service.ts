@@ -203,7 +203,7 @@ Rules:
 - Do NOT invent database IDs. Do NOT copy existing catalogue titles verbatim.
 - Complement gaps in the catalogue — e.g. if staff has steady tempo and rolling 400s, propose 2-1-2 tempo, longer sustained blocks, or pyramid intervals the athlete doesn't already have.
 - Elite/ambitious athletes can get more aggressive structures; finish/conservative athletes get simpler progressions.
-- Marathon-pace work uses paceKey "marathonPace" on the step.`;
+- Goal-race-pace work uses goalRacePace: true on the segment (no paceOffset).`;
 
   const userPayload = {
     workoutType: input.workoutType,
