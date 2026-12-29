@@ -6,7 +6,36 @@ import {
   WORKOUT_SEGMENT_CSV_TEMPLATE,
 } from "@/lib/workout/parse-workout-segments-csv";
 import { apiSegmentsToSlots } from "@/lib/training/create-workout-slot-map";
+import { workoutStepsToWorkoutBody } from "@/lib/training/workout-steps-to-workout-body";
 import { formatPaceTargetRangeForDisplay } from "@/lib/workout-generator/pace-calculator";
+
+test("CSV maps to workoutBody with recovery segment inside repeat block", () => {
+  const csv = `title,durationType,durationValue,pace,repeatCount,recoveryDurationType,recoveryDurationValue
+Warmup,DISTANCE,2,8:30,,,,
+Work,DISTANCE,5,7:00,3,DISTANCE,0.5
+Cooldown,DISTANCE,1.5,9:00,,,,`;
+  const parsed = parseWorkoutSegmentsCsv(csv);
+  assert.equal(parsed.error, undefined);
+  const body = workoutStepsToWorkoutBody(parsed.steps);
+  const work = body.workBlocks.find((b) => b.repeatCount === 3);
+  assert.ok(work);
+  assert.equal(work!.segments.length, 2);
+  assert.equal(work!.segments[1]?.title, "Recovery");
+  assert.equal(work!.segments[1]?.durationValue, 0.5);
+});
+
+test("CSV recoveryMeters becomes recovery segment on repeat block", () => {
+  const csv = WORKOUT_SEGMENT_CSV_TEMPLATE;
+  const parsed = parseWorkoutSegmentsCsv(csv);
+  assert.equal(parsed.error, undefined);
+  const work = workoutStepsToWorkoutBody(parsed.steps).workBlocks.find(
+    (b) => (b.repeatCount ?? 0) > 1
+  );
+  assert.ok(work);
+  assert.equal(work!.repeatCount, 10);
+  assert.equal(work!.segments.length, 2);
+  assert.equal(work!.segments[1]?.title, "Recovery");
+});
 
 test("CSV recovery row with an easy pace becomes recovery between reps", () => {
   const csv = `title,durationType,durationValue,pace,repeatCount

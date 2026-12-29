@@ -117,8 +117,14 @@ function blockFromRaw(raw: unknown): WorkBlockDraft | null {
     .map(segmentFromRaw)
     .filter((s): s is SegmentDraft => Boolean(s));
   if (segments.length === 0) return null;
+  const rawTitle = str(raw.title).trim();
+  const fallbackSegmentTitle = segments[0]!.title.trim();
+  const blockTitle =
+    rawTitle && rawTitle.toLowerCase() !== fallbackSegmentTitle.toLowerCase()
+      ? rawTitle
+      : rawTitle || (segments.length > 1 ? "Work" : fallbackSegmentTitle);
   return {
-    title: str(raw.title).trim() || segments[0]!.title,
+    title: blockTitle,
     repeatCount: str(raw.repeatCount) || "1",
     segments,
   };
@@ -142,15 +148,20 @@ export function workoutBodyDraftFromUnknown(raw: unknown): WorkoutBodyDraft | nu
 }
 
 function parsePaceBandDisplay(display: string): { low: number; high: number } | null {
-  const t = display.trim();
+  const t = display.trim().replace(/\/mi$/i, "").trim();
   if (!t) return null;
-  const parts = t.split(/[–—-]/);
-  if (parts.length !== 2) return null;
   const parseOne = (s: string) => {
     const m = s.trim().match(/^(\d+):(\d{2})$/);
     if (!m) return null;
     return Number(m[1]) * 60 + Number(m[2]);
   };
+  const parts = t.split(/[–—-]/);
+  if (parts.length === 1) {
+    const single = parseOne(parts[0]!);
+    if (single == null) return null;
+    return { low: single, high: single };
+  }
+  if (parts.length !== 2) return null;
   const a = parseOne(parts[0]!);
   const b = parseOne(parts[1]!);
   if (a == null || b == null) return null;

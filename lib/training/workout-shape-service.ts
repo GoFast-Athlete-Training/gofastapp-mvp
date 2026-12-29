@@ -39,7 +39,9 @@ export type ShapeStep =
 
 export type ShapeRepeatBlock = {
   kind: "repeat";
-      repeatCount: number;
+  repeatCount: number;
+  /** Work block chrome (Tempo, Intervals) — not the saved workout title. */
+  blockTitle?: string;
   /** Steps inside one repetition (e.g. 1′ @ 10K then 1′ steady). */
   steps: ShapeStep[];
   /** Between-rep rest on a single-effort repeat (e.g. 2×3 mi with 120s rest). */
@@ -148,6 +150,7 @@ export function workoutShapeFromParsed(parsed: ParsedPasteWorkout): WorkoutShape
           kind: "repeat",
           repeatCount: seg.repeatCount ?? 1,
           steps,
+          blockTitle: seg.title,
         });
         continue;
       }
@@ -171,13 +174,28 @@ export function workoutShapeFromParsed(parsed: ParsedPasteWorkout): WorkoutShape
       recoveryDurationType: null,
       recoveryDurationValue: null,
     });
-    if (!effortStep || effortStep.kind !== "effort") continue;
+    if (!effortStep) continue;
+
+    const repeatSteps: ShapeStep[] = [];
+    if (effortStep.kind === "effort") repeatSteps.push(effortStep);
+    else if (effortStep.kind === "rest") repeatSteps.push(effortStep);
+
+    if (betweenRepRest) {
+      repeatSteps.push({
+        kind: "rest",
+        durationType: betweenRepRest.durationType,
+        durationValue: betweenRepRest.durationValue,
+        title: "Recovery",
+      });
+    }
+
+    if (repeatSteps.length === 0) continue;
 
     pieces.push({
       kind: "repeat",
       repeatCount: reps,
-      steps: [effortStep],
-      ...(reps > 1 && betweenRepRest ? { betweenRepRest } : {}),
+      steps: repeatSteps,
+      blockTitle: seg.title,
       ...(reps > 1 && !betweenRepRest && seg.betweenRepNote
         ? { betweenRepNote: seg.betweenRepNote }
         : {}),

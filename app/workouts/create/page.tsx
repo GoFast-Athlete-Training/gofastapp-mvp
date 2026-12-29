@@ -51,9 +51,21 @@ import {
 } from "@/lib/training/paste-workout-pipeline";
 import { pacedShapeToWorkoutBody } from "@/lib/training/paced-shape-to-workout-body";
 import {
+  tryParsePastedWorkoutText,
   tryParseMileAtPaceBulletLines,
   materializeParsedPasteWorkoutSteps,
 } from "@/lib/training/parse-pasted-workout";
+import { WorkoutBodyEditor } from "@/components/training/WorkoutBodyEditor";
+import {
+  emptyWorkBlock,
+  emptySegment,
+  serializeWorkoutBodyDraft,
+  workoutBodyDraftFromUnknown,
+  type WorkoutBodyDraft,
+} from "@/lib/training/workout-body-editor";
+import type { WorkoutBody } from "@/lib/training/workout-body-types";
+import { workoutBodyToPrescriptionSteps } from "@/lib/training/workout-body-to-steps";
+import { workoutStepsToWorkoutBody } from "@/lib/training/workout-steps-to-workout-body";
 import {
   assembleWorkoutStepsFromPacedShape,
   normalizeAiSegmentsForAssembler,
@@ -70,6 +82,17 @@ import {
 } from "@/lib/training/marathon-pace-block";
 
 const WORKOUT_TYPES = ["Easy", "Tempo", "LongRun", "Intervals", "Race"] as const;
+
+function isBadWorkoutTitleCandidate(title: string, generic: Set<string>): boolean {
+  const x = title.trim().toLowerCase();
+  if (!x || generic.has(title.trim())) return true;
+  if (/^(warmup|cooldown|warm-up|cool-down|work|main|parsed workout)$/.test(x)) {
+    return true;
+  }
+  if (/^segment\s*\d+$/.test(x)) return true;
+  if (/^mile(\s+\d+)?$/.test(x)) return true;
+  return false;
+}
 
 function applyGoalRaceMpPacesToMainSlots(
   mainSegments: SlotData[],
@@ -148,6 +171,37 @@ function tryParseTabularMilePacePaste(text: string): ApiSegment[] | null {
     });
   }
   return out;
+}
+
+
+function defaultManualBodyDraft(): WorkoutBodyDraft {
+  return {
+    workBlocks: [
+      emptyWorkBlock({
+        title: "Warmup",
+        repeatCount: "1",
+        segments: [
+          emptySegment({
+            title: "Warmup",
+            intensity: "WARMUP",
+            durationValue: "1",
+          }),
+        ],
+      }),
+      emptyWorkBlock({ title: "Work", repeatCount: "1" }),
+      emptyWorkBlock({
+        title: "Cooldown",
+        repeatCount: "1",
+        segments: [
+          emptySegment({
+            title: "Cooldown",
+            intensity: "COOLDOWN",
+            durationValue: "1",
+          }),
+        ],
+      }),
+    ],
+  };
 }
 
 /** Sec/km (stored API value, encoding v2) to "M:SS" per mile — shared with workout detail */
@@ -328,9 +382,8 @@ function CreateWorkoutPageInner() {
   const [scheduledDate, setScheduledDate] = useState("");
   const [activePlanId, setActivePlanId] = useState<string | null>(null);
   const [assignToPlanDay, setAssignToPlanDay] = useState(false);
-  const [pendingWorkoutBody, setPendingWorkoutBody] = useState<
-    import("@/lib/training/workout-body-types").WorkoutBody | null
-  >(null);
+  const [pendingWorkoutBody, setPendingWorkoutBody] = useState<WorkoutBody | null>(null);
+  const [bodyDraft, setBodyDraft] = useState<WorkoutBodyDraft | null>(null);
   const [pendingShape, setPendingShape] = useState<WorkoutShape | null>(null);
   const [pendingShapeMeta, setPendingShapeMeta] = useState<{
     suggestedTitle: string;
@@ -360,8 +413,19 @@ function CreateWorkoutPageInner() {
   const [editingPaceHighSec, setEditingPaceHighSec] = useState("");
 
   const hasSlots = warmup !== null || mainSegments.length > 0 || cooldown !== null;
+  const hasBuilder = bodyDraft != null || hasSlots;
+
+  const bodyDraftHasDuration =
+    bodyDraft != null &&
+    bodyDraft.workBlocks.some((block) =>
+      block.segments.some((seg) => {
+        const v = Number(seg.durationValue);
+        return Number.isFinite(v) && v > 0;
+      })
+    );
 
   const hasPositiveDuration =
+    bodyDraftHasDuration ||
     slotHasPositiveDuration(warmup) ||
     slotHasPositiveDuration(cooldown) ||
     mainSegments.some((s) => slotHasPositiveDuration(s));
@@ -658,6 +722,8 @@ function CreateWorkoutPageInner() {
     setWarmup(null);
     setMainSegments([]);
     setCooldown(null);
+    setBodyDraft(null);
+    setPendingWorkoutBody(null);
     setEditingTarget(null);
     setEditingPaceLowMin("");
     setEditingPaceLowSec("");
@@ -672,14 +738,15 @@ function CreateWorkoutPageInner() {
   };
 
   const handleCsvSegments = (steps: WorkoutStep[]) => {
-    setSegmentImportVerbatim(true);
     applyDerivedSegmentsToCreateForm({
       segments: steps as ApiSegment[],
+      workoutBody: workoutStepsToWorkoutBody(steps as ApiSegment[]),
       suggestedTitle: "",
       suggestedDescription: "",
       keepExistingCopy: true,
       csvVerbatim: true,
     });
+    setSegmentImportVerbatim(true);
     setName((prev) => {
       if (prev.trim()) return prev;
       const firstMain = steps.find(
@@ -719,8 +786,13 @@ function CreateWorkoutPageInner() {
       if (!built) return;
       setWorkoutType(item.workoutType);
       setSelectedCatalogueId(item.id);
+      const catalogueBody =
+        item.workoutBody && workoutBodyDraftFromUnknown(item.workoutBody)
+          ? (item.workoutBody as WorkoutBody)
+          : workoutStepsToWorkoutBody(normalizeAiSegmentsForAssembler(built.segments));
       applyDerivedSegmentsToCreateForm({
         segments: normalizeAiSegmentsForAssembler(built.segments),
+        workoutBody: catalogueBody,
         suggestedTitle: built.suggestedTitle || item.name,
         suggestedDescription: built.suggestedDescription || item.description || "",
       });
@@ -799,6 +871,56 @@ function CreateWorkoutPageInner() {
       ? { deriveSourceText, preserveWorkoutType: true as const }
       : { deriveSourceText };
 
+  const applyWorkoutBodyToCreateForm = (params: {
+    body: WorkoutBody;
+    suggestedTitle: string;
+    suggestedDescription: string;
+    keepExistingCopy?: boolean;
+    deriveSourceText?: string;
+    preserveWorkoutType?: boolean;
+  }) => {
+    const draft = workoutBodyDraftFromUnknown(params.body);
+    if (!draft) {
+      setDeriveError("Could not load workout structure from paste.");
+      return;
+    }
+    setBodyDraft(draft);
+    setPendingWorkoutBody(params.body);
+    setWarmup(null);
+    setMainSegments([]);
+    setCooldown(null);
+    setEditingTarget(null);
+    setSegmentImportVerbatim(false);
+    const steps = workoutBodyToPrescriptionSteps(params.body);
+    const genericTitles = new Set(["Track intervals", "Parsed workout", "Workout"]);
+    const titleCandidate = params.suggestedTitle?.trim() ?? "";
+    const descCandidate = params.suggestedDescription?.trim() ?? "";
+    const polishedTitle = polishStandaloneBuilderTitle(
+      workoutType,
+      steps as ApiSegment[],
+      titleCandidate
+    );
+    const resolvedTitle = !isBadWorkoutTitleCandidate(titleCandidate, genericTitles)
+      ? titleCandidate
+      : polishedTitle && !isBadWorkoutTitleCandidate(polishedTitle, genericTitles)
+        ? polishedTitle
+        : inferWorkoutTypeFromApiSegments(steps as ApiSegment[]) || workoutType || "Workout";
+    if (params.keepExistingCopy) {
+      setName((prev) => titleAfterSegmentCsvImport(prev));
+    } else {
+      setName((prev) => prev.trim() || resolvedTitle);
+      setDescription((prev) => prev.trim() || descCandidate);
+    }
+    if (!raceDayMode && !params.preserveWorkoutType) {
+      setWorkoutType(inferWorkoutTypeFromApiSegments(steps as ApiSegment[]));
+    }
+    requestAnimationFrame(() => {
+      document
+        .getElementById("workout-builder-segments")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   const applyDerivedSegmentsToCreateForm = (params: {
     segments: ApiSegment[];
     suggestedTitle: string;
@@ -807,7 +929,30 @@ function CreateWorkoutPageInner() {
     deriveSourceText?: string;
     preserveWorkoutType?: boolean;
     csvVerbatim?: boolean;
+    workoutBody?: WorkoutBody | null;
   }) => {
+    if (!raceDayMode) {
+      applyWorkoutBodyToCreateForm({
+        body: params.workoutBody ?? workoutStepsToWorkoutBody(params.segments),
+        suggestedTitle: params.suggestedTitle,
+        suggestedDescription: params.suggestedDescription,
+        keepExistingCopy: params.keepExistingCopy,
+        deriveSourceText: params.deriveSourceText,
+        preserveWorkoutType: params.preserveWorkoutType,
+      });
+      return;
+    }
+    if (params.workoutBody) {
+      applyWorkoutBodyToCreateForm({
+        body: params.workoutBody,
+        suggestedTitle: params.suggestedTitle,
+        suggestedDescription: params.suggestedDescription,
+        keepExistingCopy: params.keepExistingCopy,
+        deriveSourceText: params.deriveSourceText,
+        preserveWorkoutType: params.preserveWorkoutType,
+      });
+      return;
+    }
     const deriveSource = params.deriveSourceText ?? "";
     const useFlatEasyLong =
       !params.csvVerbatim && !raceDayMode && isEasyOrLongWorkoutType;
@@ -914,10 +1059,9 @@ function CreateWorkoutPageInner() {
     setApplyingPaces(true);
     try {
       const paced = pacedShapeFromConfirmed(pendingShape, athleteFiveKPace);
-      const steps = assembleWorkoutStepsFromPacedShape(paced);
-      setPendingWorkoutBody(pacedShapeToWorkoutBody(paced));
-      applyDerivedSegmentsToCreateForm({
-        segments: steps as ApiSegment[],
+      const body = pacedShapeToWorkoutBody(paced);
+      applyWorkoutBodyToCreateForm({
+        body,
         suggestedTitle: pendingShapeMeta.suggestedTitle,
         suggestedDescription: pendingShapeMeta.suggestedDescription,
         ...deriveApplyHints(sourceText.trim()),
@@ -933,12 +1077,9 @@ function CreateWorkoutPageInner() {
   const derivePasteWorkoutFromText = async (text: string, options?: { closeEntryOnApply?: boolean }) => {
     const tabular = tryParseTabularMilePacePaste(text);
     if (tabular) {
-      const totalMi = tabular.reduce(
-        (a, s) => a + (s.durationType === "DISTANCE" ? s.durationValue : 0),
-        0
-      );
-      applyDerivedSegmentsToCreateForm({
-        segments: tabular,
+      const body = workoutStepsToWorkoutBody(tabular);
+      applyWorkoutBodyToCreateForm({
+        body,
         suggestedTitle: polishStandaloneBuilderTitle(workoutType, tabular, workoutType),
         suggestedDescription: `Pasted splits (${tabular.length} segments).`,
         ...deriveApplyHints(text),
@@ -947,20 +1088,13 @@ function CreateWorkoutPageInner() {
       return;
     }
 
-    const milePaceBullets = tryParseMileAtPaceBulletLines(text, workoutType);
-    if (milePaceBullets) {
-      setPendingWorkoutBody(parsedPasteToWorkoutBody(milePaceBullets, athleteFiveKPace));
-      const steps = materializeParsedPasteWorkoutSteps(milePaceBullets, athleteFiveKPace);
-      const totalMi = steps.reduce(
-        (a, s) => a + (s.durationType === "DISTANCE" ? s.durationValue : 0),
-        0
-      );
-      applyDerivedSegmentsToCreateForm({
-        segments: steps as ApiSegment[],
-        suggestedTitle: milePaceBullets.suggestedTitle,
-        suggestedDescription:
-          milePaceBullets.suggestedDescription ||
-          `${workoutType} — ${totalMi.toFixed(1)} mi (${steps.length} segments).`,
+    const parsed = tryParsePastedWorkoutText(text, workoutType);
+    if (parsed) {
+      const body = parsedPasteToWorkoutBody(parsed, athleteFiveKPace);
+      applyWorkoutBodyToCreateForm({
+        body,
+        suggestedTitle: parsed.suggestedTitle,
+        suggestedDescription: parsed.suggestedDescription,
         ...deriveApplyHints(text),
       });
       if (options?.closeEntryOnApply) setCreateEntryPath(null);
@@ -1230,6 +1364,8 @@ function CreateWorkoutPageInner() {
     }
     setSaving(true);
     try {
+      let workoutBodySave: WorkoutBody | null = null;
+
       const buildTargets = (slot: SlotData) => {
         const targets: Array<{ type: string; valueLow?: number; valueHigh?: number }> = [];
         if (slot.paceValueLow != null || slot.paceValueHigh != null) {
@@ -1243,7 +1379,7 @@ function CreateWorkoutPageInner() {
         return targets.length ? targets : undefined;
       };
 
-      const segments: Array<{
+      let segments: Array<{
         stepOrder: number;
         title: string;
         durationType: string;
@@ -1253,50 +1389,62 @@ function CreateWorkoutPageInner() {
         recoveryDurationType: string | null | undefined;
         recoveryDurationValue: number | null | undefined;
       }> = [];
-      let step = 1;
-      const pushSlotSegment = (slot: SlotData, defaultTitle: string) => {
-        if (!slotHasPositiveDuration(slot)) return;
-        segments.push({
-          stepOrder: step++,
-          title: slot.segmentTitle?.trim() || defaultTitle,
-          durationType: slot.durationType,
-          durationValue: slot.durationValue,
-          targets: buildTargets(slot),
-          repeatCount: slot.repeatCount,
-          recoveryDurationType: slot.recoveryDurationType ?? null,
-          recoveryDurationValue: slot.recoveryDurationValue ?? null,
-        });
-      };
-      if (warmup) pushSlotSegment(warmup, "Warmup");
-      const mainsWithDuration = mainSegments.filter((s) => slotHasPositiveDuration(s));
-      let mainOrdinal = 0;
-      for (const slot of mainSegments) {
-        if (!slotHasPositiveDuration(slot)) continue;
-        mainOrdinal++;
-        const defaultMainTitle =
-          mainsWithDuration.length === 1 ? "Work" : `Segment ${mainOrdinal}`;
-        if (segmentImportVerbatim || !slot.intervalBlock) {
-          pushSlotSegment(slot, slot.segmentTitle?.trim() || defaultMainTitle);
-          continue;
+
+      if (bodyDraft) {
+        const serialized = serializeWorkoutBodyDraft(bodyDraft);
+        if (!serialized.ok) {
+          alert(serialized.error);
+          setSaving(false);
+          return;
         }
-        const rows = materializeMainSlotRows(slot, defaultMainTitle);
-        for (const row of rows) {
-          const rowSlot: SlotData = {
-            durationType: row.durationType === "TIME" ? "TIME" : "DISTANCE",
-            durationValue: row.durationValue,
-            segmentTitle: row.title,
-            paceValueLow: row.paceValueLow,
-            paceValueHigh: row.paceValueHigh,
-            hrMin: row.hrMin,
-            hrMax: row.hrMax,
-            repeatCount: row.repeatCount,
-            recoveryDurationType: row.recoveryDurationType,
-            recoveryDurationValue: row.recoveryDurationValue,
-          };
-          pushSlotSegment(rowSlot, row.title);
+        workoutBodySave = serialized.body as WorkoutBody;
+        segments = workoutBodyToPrescriptionSteps(workoutBodySave) as typeof segments;
+      } else {
+        let step = 1;
+        const pushSlotSegment = (slot: SlotData, defaultTitle: string) => {
+          if (!slotHasPositiveDuration(slot)) return;
+          segments.push({
+            stepOrder: step++,
+            title: slot.segmentTitle?.trim() || defaultTitle,
+            durationType: slot.durationType,
+            durationValue: slot.durationValue,
+            targets: buildTargets(slot),
+            repeatCount: slot.repeatCount,
+            recoveryDurationType: slot.recoveryDurationType ?? null,
+            recoveryDurationValue: slot.recoveryDurationValue ?? null,
+          });
+        };
+        if (warmup) pushSlotSegment(warmup, "Warmup");
+        const mainsWithDuration = mainSegments.filter((s) => slotHasPositiveDuration(s));
+        let mainOrdinal = 0;
+        for (const slot of mainSegments) {
+          if (!slotHasPositiveDuration(slot)) continue;
+          mainOrdinal++;
+          const defaultMainTitle =
+            mainsWithDuration.length === 1 ? "Work" : `Segment ${mainOrdinal}`;
+          if (segmentImportVerbatim || !slot.intervalBlock) {
+            pushSlotSegment(slot, slot.segmentTitle?.trim() || defaultMainTitle);
+            continue;
+          }
+          const rows = materializeMainSlotRows(slot, defaultMainTitle);
+          for (const row of rows) {
+            const rowSlot: SlotData = {
+              durationType: row.durationType === "TIME" ? "TIME" : "DISTANCE",
+              durationValue: row.durationValue,
+              segmentTitle: row.title,
+              paceValueLow: row.paceValueLow,
+              paceValueHigh: row.paceValueHigh,
+              hrMin: row.hrMin,
+              hrMax: row.hrMax,
+              repeatCount: row.repeatCount,
+              recoveryDurationType: row.recoveryDurationType,
+              recoveryDurationValue: row.recoveryDurationValue,
+            };
+            pushSlotSegment(rowSlot, row.title);
+          }
         }
+        if (cooldown) pushSlotSegment(cooldown, "Cooldown");
       }
-      if (cooldown) pushSlotSegment(cooldown, "Cooldown");
 
       if (planDayAssignMode) {
         if (!racePlanId || !raceDateKey) {
@@ -1366,7 +1514,9 @@ function CreateWorkoutPageInner() {
         description,
         workoutType: wt,
         segments,
-        ...(pendingWorkoutBody ? { workoutBody: pendingWorkoutBody } : {}),
+        ...((workoutBodySave ?? pendingWorkoutBody)
+          ? { workoutBody: workoutBodySave ?? pendingWorkoutBody }
+          : {}),
         ...(segmentImportVerbatim ? { segmentImport: "csv" as const } : {}),
         ...(scheduledDate.trim() ? { date: scheduledDate.trim() } : {}),
         ...(selectedCatalogueId ? { catalogueWorkoutId: selectedCatalogueId } : {}),
@@ -1424,7 +1574,7 @@ function CreateWorkoutPageInner() {
             {raceDayMode ? "Plan pacing blocks" : "Build a run"}
           </h1>
 
-          {!raceDayMode && !hasSlots ? (
+          {!raceDayMode && !hasBuilder ? (
             <WorkoutCreateEntry
               path={createEntryPath}
               onPathChange={setCreateEntryPath}
@@ -1519,7 +1669,19 @@ function CreateWorkoutPageInner() {
             </>
           ) : null}
 
-          {!raceDayMode && hasSlots ? (
+          {!raceDayMode && !hasBuilder ? (
+            <div className="mb-6">
+              <button
+                type="button"
+                onClick={() => setBodyDraft(defaultManualBodyDraft())}
+                className="text-sm text-orange-700 hover:underline"
+              >
+                Or start with a blank workout structure
+              </button>
+            </div>
+          ) : null}
+
+          {!raceDayMode && hasBuilder ? (
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="workout-schedule-date">
               Schedule (optional)
@@ -1670,7 +1832,7 @@ function CreateWorkoutPageInner() {
             </div>
           ) : null}
 
-          {(raceDayMode || hasSlots) && (
+          {(raceDayMode || hasBuilder) && (
           <>
             {raceDayMode && hasSlots ? (
               <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -1684,7 +1846,7 @@ function CreateWorkoutPageInner() {
               </div>
             ) : null}
 
-            {!raceDayMode && hasSlots ? (
+            {!raceDayMode && hasBuilder ? (
               <div className="mb-6 rounded-lg border border-gray-200 bg-gray-50/80 p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-gray-700">
@@ -1728,8 +1890,15 @@ function CreateWorkoutPageInner() {
             ) : null}
 
               <div className="mb-6" id="workout-builder-segments">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Segments</h2>
-                {isEasyOrLongWorkoutType && !raceDayMode ? (
+                <h2 className="text-lg font-semibold text-gray-900 mb-4">
+                  {bodyDraft ? "Workout structure" : "Segments"}
+                </h2>
+                {bodyDraft ? (
+                  <p className="text-sm text-gray-500 mb-4">
+                    Name, duration, pace, and optional HR on every step. Recovery is a row inside a repeat
+                    block; set REPEAT × N on the block.
+                  </p>
+                ) : isEasyOrLongWorkoutType && !raceDayMode ? (
                   <p className="text-sm text-gray-500 mb-4">
                     Pace blocks — name each segment (e.g. first mile ease-in, middle miles, last mile).
                     Paste or AI fills blocks here; you can add more before saving.
@@ -1740,6 +1909,17 @@ function CreateWorkoutPageInner() {
                     these in so you can adjust them before saving.
                   </p>
                 )}
+                {bodyDraft ? (
+                  <WorkoutBodyEditor
+                    draft={bodyDraft}
+                    onChange={(next) => {
+                      setBodyDraft(next);
+                      setPendingWorkoutBody(null);
+                    }}
+                  />
+                ) : null}
+                {!bodyDraft ? (
+                  <>
                 {isEasyOrLongWorkoutType && !raceDayMode && !easyLongShowBookends && !warmup && !cooldown ? (
                   <button
                     type="button"
@@ -2601,6 +2781,8 @@ function CreateWorkoutPageInner() {
                   );
                 })
                   : null}
+              </>
+                ) : null}
 
               </div>
 

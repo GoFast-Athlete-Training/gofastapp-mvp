@@ -64,7 +64,9 @@ export function pacedShapeToWorkoutBody(shape: PacedWorkoutShape): WorkoutBody {
       continue;
     }
     const segments = piece.steps.map(pacedStepToBodySegment);
-    if (piece.betweenRepRest && segments.length >= 1) {
+    const stepsEndWithRest =
+      piece.steps.length > 0 && piece.steps[piece.steps.length - 1]!.kind === "rest";
+    if (piece.betweenRepRest && segments.length >= 1 && !stepsEndWithRest) {
       segments.push({
         title: "Recovery",
         durationType: piece.betweenRepRest.durationType,
@@ -74,10 +76,15 @@ export function pacedShapeToWorkoutBody(shape: PacedWorkoutShape): WorkoutBody {
         intensity: "RECOVERY",
       });
     }
-    const activeTitle =
-      segments.find((s) => s.intensity === "ACTIVE")?.title ?? "Work";
+    const pieceBlockTitle =
+      "blockTitle" in piece && typeof piece.blockTitle === "string"
+        ? piece.blockTitle.trim()
+        : "";
+    const blockTitle =
+      pieceBlockTitle ||
+      (piece.repeatCount > 1 ? "Work" : segments[0]?.title?.trim() || "Work");
     workBlocks.push({
-      title: activeTitle,
+      title: blockTitle,
       repeatCount: Math.max(1, piece.repeatCount),
       segments,
     });

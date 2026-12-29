@@ -106,6 +106,21 @@ export function parseBetweenRepRecoveryFromText(text: string): ParsedBetweenRepR
   }
 
   if (!m) {
+    const plainSec = normalized.match(
+      /(\d+(?:\.\d+)?)\s*seconds?\s*(?:of\s*)?(?:rest|recovery)\b/i
+    );
+    if (plainSec) {
+      const sec = parseFloat(plainSec[1]);
+      if (Number.isFinite(sec) && sec > 0) {
+        return {
+          recoveryDurationType: "TIME",
+          recoveryDurationValue: Math.round((sec / 60) * 100) / 100,
+        };
+      }
+    }
+  }
+
+  if (!m) {
     const secWith = normalized.match(
       /(?:w\/|with)\s*(\d+(?:\.\d+)?)\s*second(?:s)?\s*(?:of\s*)?(?:rest|recovery)?/i
     );
@@ -1019,6 +1034,173 @@ function tryParseLabeledCoachSections(text: string): ParsedPasteWorkout | null {
   };
 }
 
+function parseInlineBookendSection(
+  body: string,
+  title: "Warmup" | "Cooldown"
+): ParsedPasteSegment | null {
+  const fromSection = parseSectionBookend(body, title);
+  if (fromSection) return fromSection;
+  const miles = body.match(/(\d+(?:\.\d+)?)\s*(?:mi|mile|miles)\b/i);
+  if (!miles) return null;
+  const val = parseFloat(miles[1]!);
+  if (!Number.isFinite(val) || val <= 0) return null;
+  return {
+    title,
+    durationType: "DISTANCE",
+    durationValue: val,
+    paceOffsetSecPerMile: /\beasy\b/i.test(body) ? 90 : null,
+    effortContext: body.trim(),
+  };
+}
+
+function parseRepeatSectionBody(body: string): ParsedPasteSegment[] {
+  const legs: ParsedPasteSegment[] = [];
+  const mileRe =
+    /(\d+(?:\.\d+)?)\s*(?:mi(?:le)?s?)\s*@\s*(\d{1,2}:\d{2}(?:\s*[-–—]\s*\d{1,2}:\d{2})?)\s*(?:\/\s*mi)?/gi;
+  let mm: RegExpExecArray | null;
+  while ((mm = mileRe.exec(body)) !== null) {
+    const miles = parseFloat(mm[1]!);
+    const effortContext = mm[0].trim();
+    if (!Number.isFinite(miles) || miles <= 0 || miles > 80) continue;
+    if (!parseExplicitPaceSecPerMile(effortContext)) continue;
+    const workN = legs.filter((l) => l.title !== "Recovery").length + 1;
+    legs.push({
+      title: workN === 1 ? "Mile" : `Mile ${workN}`,
+      durationType: "DISTANCE",
+      durationValue: miles,
+      effortContext,
+    });
+  }
+  if (legs.length === 0) {
+    for (const rawLine of body.split(/\r?\n/)) {
+      const line = rawLine.trim().replace(/^[-*•]\s*/, "");
+      if (!line) continue;
+      const lm = line.match(
+        /^(?:\d+\.\s*)?(\d+(?:\.\d+)?)\s*(?:mi|mile|miles)\s*@\s*(.+)$/i
+      );
+      if (lm) {
+        const miles = parseFloat(lm[1]!);
+        if (!Number.isFinite(miles) || miles <= 0) continue;
+        if (!parseExplicitPaceSecPerMile(line)) continue;
+        const workN = legs.filter((l) => l.title !== "Recovery").length + 1;
+        legs.push({
+          title: workN === 1 ? "Mile" : `Mile ${workN}`,
+          durationType: "DISTANCE",
+          durationValue: miles,
+          effortContext: line,
+        });
+        continue;
+      }
+      if (/\brecovery\b|\brest\b/i.test(line)) {
+        const rec = parseBetweenRepRecoveryFromText(line);
+        if (rec) {
+          legs.push({
+            title: "Recovery",
+            durationType: rec.recoveryDurationType,
+            durationValue: rec.recoveryDurationValue,
+            effortContext: line,
+          });
+        }
+      }
+    }
+  }
+  const rec = parseBetweenRepRecoveryFromText(body);
+  if (rec && !legs.some((l) => l.title === "Recovery")) {
+    legs.push({
+      title: "Recovery",
+      durationType: rec.recoveryDurationType,
+      durationValue: rec.recoveryDurationValue,
+      effortContext: body,
+    });
+  }
+  return legs;
+}
+
+/**
+ * WARMUP / REPEAT × N / COOLDOWN sections (inline or line-broken).
+ * Example:
+ *   WARMUP 1 mile easy
+ *   REPEAT × 2
+ *     1 mile @ 6:45/mi
+ *     1 mile @ 6:15/mi
+ *     90 seconds recovery
+ *   COOLDOWN 1 mile easy
+ */
+function tryParseSectionHeaderWorkout(text: string): ParsedPasteWorkout | null {
+  const src = text.trim();
+  if (!/\bREPEAT\s*[x×]\s*\d+/i.test(src)) return null;
+
+  const headerRe = /\b(WARMUP|COOLDOWN|REPEAT\s*[x×]\s*(\d+))\b/gi;
+  const hits: Array<{
+    kind: "warmup" | "cooldown" | "repeat";
+    index: number;
+    len: number;
+    repeatCount?: number;
+  }> = [];
+  let hm: RegExpExecArray | null;
+  while ((hm = headerRe.exec(src)) !== null) {
+    const upper = hm[1]!.toUpperCase();
+    if (upper.startsWith("WARMUP")) {
+      hits.push({ kind: "warmup", index: hm.index, len: hm[0].length });
+    } else if (upper.startsWith("COOLDOWN")) {
+      hits.push({ kind: "cooldown", index: hm.index, len: hm[0].length });
+    } else {
+      const rc = parseInt(hm[2] ?? "", 10);
+      if (Number.isFinite(rc) && rc > 0) {
+        hits.push({ kind: "repeat", index: hm.index, len: hm[0].length, repeatCount: rc });
+      }
+    }
+  }
+  if (!hits.some((h) => h.kind === "repeat")) return null;
+  hits.sort((a, b) => a.index - b.index);
+
+  const segments: ParsedPasteSegment[] = [];
+  for (let i = 0; i < hits.length; i++) {
+    const hit = hits[i]!;
+    const body = src.slice(hit.index + hit.len, hits[i + 1]?.index ?? src.length).trim();
+    if (hit.kind === "warmup") {
+      const w = parseInlineBookendSection(body, "Warmup");
+      if (w) segments.push(w);
+      continue;
+    }
+    if (hit.kind === "cooldown") {
+      const c = parseInlineBookendSection(body, "Cooldown");
+      if (c) segments.push(c);
+      continue;
+    }
+    const legs = parseRepeatSectionBody(body);
+    if (legs.length === 0) return null;
+    const repeatCount = hit.repeatCount ?? 1;
+  const mainSeg: ParsedPasteSegment = {
+      title: "Tempo",
+      durationType: legs[0]!.durationType,
+      durationValue: legs[0]!.durationValue,
+      repeatCount: repeatCount > 1 ? repeatCount : undefined,
+      effortContext: body,
+    };
+    if (legs.length >= 2) {
+      mainSeg.cycleSteps = legs;
+    } else if (repeatCount > 1) {
+      const rec = parseBetweenRepRecoveryFromText(body);
+      if (rec) {
+        mainSeg.recoveryDurationType = rec.recoveryDurationType;
+        mainSeg.recoveryDurationValue = rec.recoveryDurationValue;
+      }
+    }
+    segments.push(mainSeg);
+  }
+
+  if (!segments.some((s) => (s.repeatCount ?? 0) > 1 || (s.cycleSteps?.length ?? 0) > 1)) {
+    return null;
+  }
+
+  return {
+    segments,
+    suggestedTitle: "Tempo workout",
+    suggestedDescription: src.replace(/\s+/g, " ").slice(0, 160),
+  };
+}
+
 const MILE_AT_PACE_LINE =
   /^(?:[-*•]\s*)?(\d+(?:\.\d+)?)\s*(?:mi|mile|miles)\s*@\s*.+$/i;
 
@@ -1054,8 +1236,9 @@ export function tryParseMileAtPaceBulletLines(
       const miles = parseFloat(m[1]!);
       if (!Number.isFinite(miles) || miles <= 0 || miles > 80) continue;
       if (!parseExplicitPaceSecPerMile(line)) continue;
+      const mileN = segments.filter((s) => !/warm|cool/i.test(s.title)).length + 1;
       segments.push({
-        title: `Segment ${segments.length + 1}`,
+        title: mileN === 1 ? "Mile" : `Mile ${mileN}`,
         durationType: "DISTANCE",
         durationValue: miles,
         effortContext: line,
@@ -1063,7 +1246,10 @@ export function tryParseMileAtPaceBulletLines(
       continue;
     }
     if (!suggestedTitle && !/^[-*•]/.test(line)) {
-      suggestedTitle = line.replace(/\*\*/g, "").trim();
+      const candidate = line.replace(/\*\*/g, "").trim();
+      if (!/^(warmup|cooldown|repeat\s*[x×])/i.test(candidate)) {
+        suggestedTitle = candidate;
+      }
     }
   }
 
@@ -1137,6 +1323,9 @@ export function tryParsePastedWorkoutText(
 ): ParsedPasteWorkout | null {
   const text = sourceText.trim();
   if (!text) return null;
+
+  const sectionHeader = tryParseSectionHeaderWorkout(text);
+  if (sectionHeader) return sectionHeader;
 
   const milePaceBullets = tryParseMileAtPaceBulletLines(text, workoutTypeHint);
   if (milePaceBullets) return milePaceBullets;

@@ -45,34 +45,20 @@ export function assembleWorkoutStepsFromPacedShape(shape: PacedWorkoutShape): Wo
       continue;
     }
 
-    const { repeatCount, steps, betweenRepRest } = piece;
-    if (steps.length === 1 && steps[0].kind === "effort") {
-      const only = steps[0];
-      out.push({
-        stepOrder: stepOrder++,
-        title: only.title,
-        durationType: only.durationType,
-        durationValue: only.durationValue,
-        repeatCount: repeatCount > 1 ? repeatCount : undefined,
-        targets: targetsFromPacedStep(only),
-        recoveryDurationType: betweenRepRest?.durationType ?? null,
-        recoveryDurationValue: betweenRepRest?.durationValue ?? null,
-      });
+    const { repeatCount, steps } = piece;
+    if (repeatCount > 1 && steps.length >= 1) {
+      const blockStart = stepOrder;
+      for (const step of steps) {
+        out.push(stepToWorkoutStep(step, stepOrder++));
+      }
+      const first = out.find((row) => row.stepOrder === blockStart);
+      if (first) first.repeatCount = repeatCount;
       continue;
     }
 
     for (let r = 0; r < repeatCount; r++) {
       for (const step of steps) {
         out.push(stepToWorkoutStep(step, stepOrder++));
-      }
-      if (r < repeatCount - 1 && betweenRepRest) {
-        out.push({
-          stepOrder: stepOrder++,
-          title: "Recovery",
-          durationType: betweenRepRest.durationType,
-          durationValue: betweenRepRest.durationValue,
-          repeatCount: 1,
-        });
       }
     }
   }

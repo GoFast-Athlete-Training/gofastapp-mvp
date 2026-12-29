@@ -25,6 +25,7 @@ export type PacedShapeStep = ShapeStep & {
 
 export type PacedRepeatBlock = Omit<ShapeRepeatBlock, "steps"> & {
   steps: PacedShapeStep[];
+  blockTitle?: string;
 };
 
 export type PacedWorkoutShapePiece = ShapeBookend | PacedRepeatBlock;
@@ -77,9 +78,7 @@ function paceStep(step: ShapeStep, paces: TrainingPaces, fiveK: string | null | 
       paceValueHigh: secondsPerMileToStoredPaceSecKm(high),
     };
   }
-  const band = paceForLabel(step.effortLabel, paces, fiveK);
-  if (!band) return { ...step };
-  return { ...step, paceValueLow: band.low, paceValueHigh: band.high };
+  return { ...step };
 }
 
 export function applyPacesToWorkoutShape(
