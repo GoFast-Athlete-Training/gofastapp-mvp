@@ -3,6 +3,7 @@ import { Prisma, type WorkoutType } from "@prisma/client";
 import { allocateUniquePhaseSlug } from "@/lib/training/allocate-unique-phase-slug";
 import type { TrainingManagePresetForGenerate } from "@/lib/training/fetch-training-manage-preset-for-generate";
 import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
+import { normalizeTrainingIntentString } from "@/lib/training/catalogue-training-intents";
 
 export type PresetProdPushBody = {
   plan: Record<string, unknown>;
@@ -59,9 +60,7 @@ function workoutCatalogueScalars(raw: Record<string, unknown>, slug: string | nu
   if (!workoutType) {
     throw new Error("workout_catalogue.workoutType is required");
   }
-  const trainingIntent = Array.isArray(raw.trainingIntent)
-    ? raw.trainingIntent.filter((x): x is string => typeof x === "string")
-    : [];
+  const trainingIntent = normalizeTrainingIntentString(raw.trainingIntent);
 
   return {
     title: str(raw.title) ?? str(raw.name) ?? "Workout",

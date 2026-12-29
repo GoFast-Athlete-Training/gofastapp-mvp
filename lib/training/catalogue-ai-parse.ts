@@ -3,7 +3,7 @@
  */
 
 import {
-  normalizeTrainingIntentArray,
+  normalizeTrainingIntentString,
   parseTrainingIntentFromCell,
 } from "@/lib/training/catalogue-training-intents";
 import { CATALOGUE_AI_SYSTEM_PROMPT } from "@/lib/training/catalogue-ai-prompt";
@@ -46,19 +46,17 @@ export function normalizeCatalogueAiFields(
   const purposeRaw = f.purpose;
   delete f.purpose;
   if (typeof purposeRaw === "string" && purposeRaw.trim()) {
-    f.trainingIntent = normalizeTrainingIntentArray([purposeRaw.trim()]);
+    f.trainingIntent = normalizeTrainingIntentString(purposeRaw.trim());
   }
 
   const ti = f.trainingIntent;
   if (ti != null && ti !== "") {
-    if (Array.isArray(ti)) {
-      const cleaned = normalizeTrainingIntentArray(ti.map(String));
-      f.trainingIntent = cleaned.length ? cleaned : [];
-    } else if (typeof ti === "string") {
-      f.trainingIntent = parseTrainingIntentFromCell(ti);
-    } else {
-      delete f.trainingIntent;
-    }
+    const normalized =
+      typeof ti === "string"
+        ? parseTrainingIntentFromCell(ti)
+        : normalizeTrainingIntentString(ti);
+    if (normalized) f.trainingIntent = normalized;
+    else delete f.trainingIntent;
   } else {
     delete f.trainingIntent;
   }

@@ -1,6 +1,7 @@
 import type { Prisma, WorkoutType } from "@prisma/client";
 import { parseWorkoutBody, workoutBodyHasNamedSteps } from "@/lib/training/workout-body-parse";
 import { legacyCatalogueToWorkoutBody } from "@/lib/training/catalogue-legacy-to-workout-body";
+import { parseTrainingIntentField } from "@/lib/training/catalogue-training-intents";
 
 const WORKOUT_TYPES: WorkoutType[] = [
   "Easy",
@@ -18,40 +19,6 @@ export function parseWorkoutType(raw: unknown): WorkoutType | null {
   return WORKOUT_TYPES.includes(t as WorkoutType) ? (t as WorkoutType) : null;
 }
 
-/** Free-form purpose sentences (AI, manual entry, CSV); trimmed and deduped. */
-function parseTrainingIntentBody(body: Record<string, unknown>): string[] | undefined {
-  if (!Object.prototype.hasOwnProperty.call(body, "trainingIntent")) return undefined;
-  const raw = body.trainingIntent;
-  if (raw === null || raw === undefined || raw === "") return [];
-  const uniq = new Set<string>();
-  if (Array.isArray(raw)) {
-    for (const v of raw) {
-      if (typeof v !== "string") continue;
-      const t = v.trim();
-      if (t) uniq.add(t);
-    }
-    return [...uniq];
-  }
-  if (typeof raw === "string") {
-    const t = raw.trim();
-    if (!t) return [];
-    if (t.startsWith("[")) {
-      try {
-        return parseTrainingIntentBody({ trainingIntent: JSON.parse(t) as unknown });
-      } catch {
-        uniq.add(t);
-        return [...uniq];
-      }
-    }
-    for (const part of t.split("|")) {
-      const sentence = part.trim();
-      if (sentence) uniq.add(sentence);
-    }
-    return [...uniq];
-  }
-  return [];
-}
-
 export type CatalogueRowInput = {
   title: string;
   runSubType: string | null;
@@ -59,8 +26,8 @@ export type CatalogueRowInput = {
   workoutType: WorkoutType;
   workoutBody: Prisma.InputJsonValue;
   notes: string | null;
-  /** Free-form purpose sentences; omit from bulk row = leave existing on update (undefined). */
-  trainingIntent?: string[];
+  /** Why we do this workout; omit from bulk row = leave existing on update (undefined). */
+  trainingIntent?: string | null;
   /** Omitted in payload = leave existing value on update. */
   slug?: string | null;
   aerobicCoefficient?: number | null;
@@ -135,7 +102,7 @@ export function bodyToCatalogueRow(body: Record<string, unknown>): {
     return { ok: false, error: "runSubType must be a string or null" };
   }
 
-  const trainingIntent = parseTrainingIntentBody(body);
+  const trainingIntent = parseTrainingIntentField(body);
 
   let workoutBody: Prisma.InputJsonValue | null = null;
   if (Object.prototype.hasOwnProperty.call(body, "workoutBody")) {

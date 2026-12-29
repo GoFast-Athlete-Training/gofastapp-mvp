@@ -29,6 +29,9 @@ export type PlanDayCard = {
   actualAvgPaceSecPerMile: number | null;
   actualAverageHeartRate: number | null;
   actualDurationSeconds: number | null;
+  description: string | null;
+  trainingIntent: string | null;
+  prescriptionNarrative: string | null;
 };
 
 function utcDayRange(weekStart: Date, weekEnd: Date): { gte: Date; lte: Date } {
@@ -105,6 +108,9 @@ export async function buildPlanWeekCards(params: {
       workoutType: true,
       estimatedDistanceInMeters: true,
       title: true,
+      description: true,
+      trainingIntent: true,
+      prescriptionNarrative: true,
     },
   });
 
@@ -138,6 +144,9 @@ export async function buildPlanWeekCards(params: {
             actualAvgPaceSecPerMile: true,
             actualAverageHeartRate: true,
             actualDurationSeconds: true,
+            description: true,
+            trainingIntent: true,
+            prescriptionNarrative: true,
           },
         })
       : [];
@@ -205,6 +214,19 @@ export async function buildPlanWeekCards(params: {
       actualAvgPaceSecPerMile: executionInstance?.actualAvgPaceSecPerMile ?? null,
       actualAverageHeartRate: executionInstance?.actualAverageHeartRate ?? null,
       actualDurationSeconds: executionInstance?.actualDurationSeconds ?? null,
+      description:
+        executionInstance?.description ??
+        planned?.description ??
+        planned?.prescriptionNarrative ??
+        null,
+      trainingIntent:
+        executionInstance?.trainingIntent ?? planned?.trainingIntent ?? null,
+      prescriptionNarrative:
+        planned?.prescriptionNarrative ??
+        executionInstance?.prescriptionNarrative ??
+        planned?.description ??
+        executionInstance?.description ??
+        null,
     };
   });
 }

@@ -52,7 +52,7 @@ function baseCatalogue(
     updatedAt: new Date(),
     workoutType,
     description: null,
-    trainingIntent: [],
+    trainingIntent: null,
     authorType: null,
     authorId: null,
     publishingStatus: "published",

@@ -3,7 +3,7 @@
  * Ported from GoFastCompany CatalogueEditForm (Tempo / Intervals only).
  */
 
-import { normalizeTrainingIntentArray } from "@/lib/training/catalogue-training-intents";
+import { normalizeTrainingIntentString } from "@/lib/training/catalogue-training-intents";
 import {
   segmentPayloadFromMetersRow,
   segmentPayloadFromMilesRow,
@@ -228,11 +228,14 @@ function initNoCooldown(p: Record<string, unknown> | null | undefined): boolean 
 
 function initPurposeText(p: Record<string, unknown> | null | undefined): string {
   if (typeof p?.purpose === "string" && p.purpose.trim()) return p.purpose.trim();
+  if (typeof p?.trainingIntent === "string" && p.trainingIntent.trim()) {
+    return p.trainingIntent.trim();
+  }
   if (Array.isArray(p?.trainingIntent)) {
     return (p.trainingIntent as unknown[])
       .map((x) => String(x).trim())
       .filter(Boolean)
-      .join("\n");
+      .join(". ");
   }
   return "";
 }
@@ -433,12 +436,7 @@ export function buildAthleteCataloguePayload(
   body.recoveryDurationSeconds = ni(form.recoveryDurationSeconds) ?? null;
   body.recoveryPaceOffsetSecPerMile = ni(form.recoveryPaceOffsetSecPerMile) ?? null;
   body.mpPaceOffsetSecPerMile = isMP ? null : ni(form.workPaceOffsetSecPerMile) ?? null;
-  body.trainingIntent = normalizeTrainingIntentArray(
-    form.purpose
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-  );
+  body.trainingIntent = normalizeTrainingIntentString(form.purpose.trim()) ?? null;
 
   if (wt === "Tempo" && form.tempo5kMode === "simple") {
     body.segmentPaceDist = null;

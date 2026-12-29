@@ -19,7 +19,11 @@ import {
 } from "./workout-segment-snapshot";
 import { buildTempoPrescriptionGoalBenchmark } from "./goal-threshold-from-mp";
 import { EASY_RUN_NOT_CONFIGURED } from "./run-type-config-validation";
-import { ensurePlannedWorkoutPrescriptionNarrative } from "./prescription-narrative-service";
+import {
+  snapPlannedWorkoutCatalogueCopy,
+  plannedAthleteCopyUpdateFromCatalogue,
+  type CatalogueAthleteCopySource,
+} from "./catalogue-copy-snap";
 import { loadCatalogueTitleByIdFromPlanSchedule } from "./catalogue-title-map";
 import {
   athleteContextFromRow,
@@ -47,9 +51,9 @@ export type MaterializeWorkoutForPlanDayResult = {
   status: "already_ready" | "materialized";
 };
 
-function enqueuePrescriptionNarrative(plannedWorkoutId: string, athleteId: string): void {
-  void ensurePlannedWorkoutPrescriptionNarrative({ plannedWorkoutId, athleteId }).catch(
-    (e) => console.warn("ensurePlannedWorkoutPrescriptionNarrative:", e)
+function enqueueCatalogueCopySnap(plannedWorkoutId: string): void {
+  void snapPlannedWorkoutCatalogueCopy({ plannedWorkoutId, force: true }).catch((e) =>
+    console.warn("snapPlannedWorkoutCatalogueCopy:", e)
   );
 }
 
@@ -122,6 +126,7 @@ async function createPlannedSegments(params: {
   dateKey: string;
   goalRacePaceSecPerMile?: number | null;
   workoutBody?: WorkoutBody | null;
+  athleteCopy?: import("./catalogue-copy-snap").PlannedAthleteCopyScalars | null;
 }): Promise<void> {
   const { tx, plannedWorkoutId, steps, snapshotSource, scheduled, dateKey } = params;
   assertPrescriptionSteps(steps, scheduled, dateKey);
@@ -158,6 +163,7 @@ async function createPlannedSegments(params: {
       ...(params.workoutBody
         ? { workoutBody: params.workoutBody as Prisma.InputJsonValue }
         : {}),
+      ...(params.athleteCopy ? params.athleteCopy : {}),
       updatedAt: new Date(),
     },
   });
@@ -199,6 +205,7 @@ async function buildPrescriptionSteps(params: {
   steps: WorkoutStep[];
   goalRacePaceSecPerMile: number | null;
   workoutBody: WorkoutBody | null;
+  athleteCopy: ReturnType<typeof plannedAthleteCopyUpdateFromCatalogue> | null;
 }> {
   const { scheduled, plan, race, athlete } = params;
   const presetPaceNudgeSecPerMile = params.presetPaceNudgeSecPerMile ?? 0;
@@ -260,12 +267,17 @@ async function buildPrescriptionSteps(params: {
       fiveKPace: athleteFiveKPace,
     });
     if (nativeSteps.length > 0) {
-      return { steps: nativeSteps, goalRacePaceSecPerMile: null, workoutBody: null };
+      return {
+        steps: nativeSteps,
+        goalRacePaceSecPerMile: null,
+        workoutBody: null,
+        athleteCopy: null,
+      };
     }
     if (scheduled.workoutType === "Easy") {
       throw new MaterializeWorkoutError(EASY_RUN_NOT_CONFIGURED);
     }
-    return { steps: [], goalRacePaceSecPerMile: null, workoutBody: null };
+    return { steps: [], goalRacePaceSecPerMile: null, workoutBody: null, athleteCopy: null };
   }
 
   if (catalogueNeedsFiveK && !athleteFiveKPace) {
@@ -302,6 +314,9 @@ async function buildPrescriptionSteps(params: {
     steps: prescribed.steps,
     goalRacePaceSecPerMile: prescribed.goalRacePaceSecPerMile,
     workoutBody: prescribed.workoutBody,
+    athleteCopy: plannedAthleteCopyUpdateFromCatalogue(
+      catalogueEntryForDay as CatalogueAthleteCopySource
+    ),
   };
 }
 
@@ -456,7 +471,7 @@ export async function materializeWorkoutForPlanDay(params: {
       select: { id: true, _count: { select: { segments: true } } },
     });
     if (raceExisting && raceExisting._count.segments > 0) {
-      enqueuePrescriptionNarrative(raceExisting.id, athleteId);
+      enqueueCatalogueCopySnap(raceExisting.id);
       return resultFromPlannedId(raceExisting.id, "already_ready");
     }
     if (raceUpsert.status === "unchanged") {
@@ -497,11 +512,11 @@ export async function materializeWorkoutForPlanDay(params: {
       scheduled,
     })
   ) {
-    enqueuePrescriptionNarrative(existing.id, athleteId);
+    enqueueCatalogueCopySnap(existing.id);
     return resultFromPlannedId(existing.id, "already_ready");
   }
 
-  const { steps, goalRacePaceSecPerMile, workoutBody } = await buildPrescriptionSteps({
+  const { steps, goalRacePaceSecPerMile, workoutBody, athleteCopy } = await buildPrescriptionSteps({
     scheduled,
     plan,
     race,
@@ -528,6 +543,7 @@ export async function materializeWorkoutForPlanDay(params: {
         planDay: dateKey,
         updatedAt: new Date(),
         ...(existing.workoutPushed ? { workoutEditedAfterPush: true } : {}),
+        ...(athleteCopy ?? {}),
       },
     });
   }
@@ -543,9 +559,10 @@ export async function materializeWorkoutForPlanDay(params: {
         dateKey,
         goalRacePaceSecPerMile,
         workoutBody,
+        athleteCopy,
       });
     });
-    enqueuePrescriptionNarrative(existing.id, athleteId);
+    enqueueCatalogueCopySnap(existing.id);
     return resultFromPlannedId(existing.id, "materialized");
   }
 
@@ -564,6 +581,7 @@ export async function materializeWorkoutForPlanDay(params: {
         dayAssigned: scheduled.dayAssigned,
         nOffset: scheduled.nOffset,
         planCycleIndex: scheduled.planCycleIndex,
+        ...(athleteCopy ?? {}),
         updatedAt: new Date(),
       },
     });
@@ -577,11 +595,12 @@ export async function materializeWorkoutForPlanDay(params: {
       dateKey,
       goalRacePaceSecPerMile,
       workoutBody,
+      athleteCopy,
     });
 
     return pw.id;
   });
 
-  enqueuePrescriptionNarrative(plannedWorkoutId, athleteId);
+  enqueueCatalogueCopySnap(plannedWorkoutId);
   return resultFromPlannedId(plannedWorkoutId, "materialized");
 }

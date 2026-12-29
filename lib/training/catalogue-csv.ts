@@ -27,7 +27,7 @@ function cellValue(row: workout_catalogue, col: (typeof CATALOGUE_EXPORT_COLUMNS
     return row.workoutBody == null ? "" : JSON.stringify(row.workoutBody);
   }
   if (col === "trainingIntent") {
-    return row.trainingIntent.length > 0 ? JSON.stringify(row.trainingIntent) : "";
+    return row.trainingIntent?.trim() ? row.trainingIntent.trim() : "";
   }
   const v = row[col as keyof workout_catalogue];
   if (v === null || v === undefined) return "";
@@ -123,16 +123,7 @@ export function csvRecordToCatalogueBody(
       continue;
     }
     if (k === "trainingIntent") {
-      const trimmed = v.trim();
-      if (trimmed.startsWith("[")) {
-        try {
-          body[k] = JSON.parse(trimmed) as unknown;
-        } catch {
-          body[k] = trimmed;
-        }
-      } else {
-        body[k] = trimmed.split("|").map((part) => part.trim()).filter(Boolean);
-      }
+      body[k] = v.trim();
       continue;
     }
     body[k] = v;

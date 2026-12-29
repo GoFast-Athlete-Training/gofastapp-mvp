@@ -26,6 +26,9 @@ export type PlanDayCard = {
   actualAvgPaceSecPerMile: number | null;
   actualAverageHeartRate: number | null;
   actualDurationSeconds: number | null;
+  description?: string | null;
+  trainingIntent?: string | null;
+  prescriptionNarrative?: string | null;
 };
 
 export type GoalRacePaceResolved = {

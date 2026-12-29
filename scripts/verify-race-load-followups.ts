@@ -39,7 +39,7 @@ function baseLongRunMpCatalogue(
     updatedAt: new Date(),
     workoutType: "LongRun",
     description: null,
-    trainingIntent: [],
+    trainingIntent: null,
     authorType: null,
     authorId: null,
     publishingStatus: "published",

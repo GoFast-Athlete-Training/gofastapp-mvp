@@ -245,7 +245,15 @@ export async function loadAthletePublicProfile(rawHandle: string) {
       where: { athleteId: athlete.id, date: { gte: startOfToday } },
       orderBy: { date: 'asc' },
       take: 12,
-      select: { id: true, title: true, workoutType: true, date: true },
+      select: {
+        id: true,
+        title: true,
+        workoutType: true,
+        date: true,
+        description: true,
+        trainingIntent: true,
+        prescriptionNarrative: true,
+      },
     }),
     prisma.athlete_activities.aggregate({
       where: {
@@ -377,6 +385,8 @@ export async function loadAthletePublicProfile(rawHandle: string) {
     title: w.title,
     workoutType: w.workoutType,
     date: w.date ? w.date.toISOString() : null,
+    description: w.description?.trim() || w.prescriptionNarrative?.trim() || null,
+    trainingIntent: w.trainingIntent?.trim() || null,
   }));
 
   const weeklyMeters = weeklyAggregate?._sum?.distance ?? 0;

@@ -37,7 +37,7 @@ function tempoCatalogue(
     updatedAt: new Date(),
     workoutType: "Tempo",
     description: null,
-    trainingIntent: [],
+    trainingIntent: null,
     authorType: null,
     authorId: null,
     publishingStatus: "published",

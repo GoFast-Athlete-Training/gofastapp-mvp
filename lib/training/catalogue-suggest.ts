@@ -8,7 +8,7 @@ export type CatalogueWorkoutSummary = {
   slug: string;
   name: string;
   workoutType: WorkoutType;
-  trainingIntent: string[];
+  trainingIntent: string | null;
 };
 
 export type CatalogueSuggestResult = {
@@ -18,9 +18,10 @@ export type CatalogueSuggestResult = {
   similar: CatalogueWorkoutSummary[];
 };
 
-function matchesTrainingIntent(trainingIntent: string[], needle: string): boolean {
+function matchesTrainingIntent(trainingIntent: string | null, needle: string): boolean {
   const normalized = needle.toLowerCase();
-  return trainingIntent.some((entry) => entry.toLowerCase().includes(normalized));
+  const hay = trainingIntent?.trim().toLowerCase() ?? "";
+  return hay.length > 0 && hay.includes(normalized);
 }
 
 function toSummary(row: {
@@ -28,7 +29,7 @@ function toSummary(row: {
   slug: string | null;
   title: string;
   workoutType: WorkoutType;
-  trainingIntent: string[];
+  trainingIntent: string | null;
 }): CatalogueWorkoutSummary {
   return {
     id: row.id,
@@ -63,7 +64,7 @@ export async function suggestCatalogueWorkouts(opts: {
   const slugPrefix = conceptSlug ? conceptSlug.slice(0, 8) : "";
   const intentNeedle = opts.intentSummary?.trim() ?? "";
 
-  // trainingIntent is String[] — Prisma has no substring filter on array elements.
+  // Intent match is in-memory substring — no DB filter needed.
   const pool = await prisma.workout_catalogue.findMany({
     where: publishedCatalogueWhere({
       workoutType: opts.workoutType,

@@ -132,7 +132,9 @@ export async function loadPlannedWorkoutDetailForAthlete(params: {
     plannedWorkoutId: planned.id,
     title: planned.title,
     workoutType: planned.workoutType,
-    description: instance?.description ?? null,
+    description:
+      instance?.description ?? planned.description ?? planned.prescriptionNarrative ?? null,
+    trainingIntent: instance?.trainingIntent ?? planned.trainingIntent ?? null,
     athleteId: planned.athleteId,
     planId: planned.planId,
     catalogueWorkoutId: planned.catalogueWorkoutId,

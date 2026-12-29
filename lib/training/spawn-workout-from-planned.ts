@@ -6,6 +6,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { segmentSnapshotDocumentFromDbRows } from "./workout-segment-snapshot";
+import { instanceAthleteCopyFromPlanned } from "./catalogue-copy-snap";
 
 const plannedInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
@@ -153,6 +154,7 @@ export async function spawnWorkoutFromPlanned(
         planCycleIndex: planned.planCycleIndex,
         segmentSnapshotJson: snapshot,
         ...(bodyJson ? { workoutBody: bodyJson } : {}),
+        ...instanceAthleteCopyFromPlanned(planned),
         updatedAt: new Date(),
       },
     });

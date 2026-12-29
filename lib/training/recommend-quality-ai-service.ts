@@ -96,9 +96,17 @@ function normalizeProposedEntry(
           : null,
   });
 
-  if (Array.isArray(raw.trainingIntent) && raw.trainingIntent.length) {
-    merged.trainingIntent = raw.trainingIntent;
-  }
+  const intent =
+    typeof raw.trainingIntent === "string"
+      ? raw.trainingIntent.trim()
+      : Array.isArray(raw.trainingIntent) && raw.trainingIntent.length
+        ? raw.trainingIntent
+            .filter((x): x is string => typeof x === "string")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .join(". ")
+        : null;
+  if (intent) merged.trainingIntent = intent;
 
   return { name, parsedFields: merged };
 }

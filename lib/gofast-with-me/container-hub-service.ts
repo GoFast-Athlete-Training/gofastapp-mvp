@@ -106,6 +106,8 @@ export type ContainerHubPayload = {
     title: string;
     workoutType: string;
     date: string | null;
+    description: string | null;
+    trainingIntent: string | null;
   } | null;
   /** Latest published training reflection preview. */
   reflectionPreview: {
@@ -417,6 +419,8 @@ export async function loadAthleteCommunityForHost(
           title: firstWorkout.title,
           workoutType: firstWorkout.workoutType,
           date: firstWorkout.date,
+          description: firstWorkout.description ?? null,
+          trainingIntent: firstWorkout.trainingIntent ?? null,
         }
       : null,
     reflectionPreview: firstReflection

@@ -3686,8 +3686,8 @@ model workout_catalogue {
   /// Universal workout body (ordered legs + repeat blocks). SOT for materialize / Garmin / analysis.
   workoutBody                  Json?
   notes                        String?
-  /// Optional purpose sentences (AI, manual, CSV); coaching context downstream.
-  trainingIntent               String[]    @default([])
+  /// Why we do this workout (staff / CSV); athlete UX + plan snap.
+  trainingIntent               String?
   /// Session actor kind. STAFF | ATHLETE | COACH. Never taken from the client body.
   authorType                   GoFastAuthorType?
   /// Session actor id. Never taken from the client body.
@@ -3757,6 +3757,10 @@ model planned_workouts {
   /// Prescribed structure + stamped pace bands (canonical for plan days).
   workoutBody               Json?
   prescriptionNarrative     String?
+  /// Snapped from catalogue at materialize — what this workout is / how to run it.
+  description               String?
+  /// Snapped from catalogue at materialize — why (training intent).
+  trainingIntent            String?
   /// Execution pointer — workouts.id string, not a Prisma FK. Set on Garmin bolt-on.
   workoutId                 String?
   /// Home/agenda read: true when ingest linked a completed workout to this planned day.
@@ -3830,6 +3834,8 @@ model workouts {
   title                     String
   workoutType               WorkoutType
   description               String?
+  /// Snapped from planned/catalogue at spawn — why (training intent).
+  trainingIntent            String?
   /// Null for GROUP-scope club workouts created from Company run builder.
   athleteId                 String?
   /// Prod run_clubs.id when scope = GROUP.
