@@ -1,10 +1,11 @@
 import { redirect } from 'next/navigation';
 import { clubManagerClubPath } from '@/lib/club-manager-paths';
 
-export default function ClubOpportunityDetailRetiredPage({
+export default async function ClubOpportunityDetailRetiredPage({
   params,
 }: {
-  params: { slug: string; oppSlug: string };
+  params: Promise<{ slug: string; oppSlug: string }>;
 }) {
-  redirect(clubManagerClubPath(params.slug, 'activations'));
+  const { slug } = await params;
+  redirect(clubManagerClubPath(slug, 'activations'));
 }
