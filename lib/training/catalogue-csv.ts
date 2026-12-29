@@ -1,5 +1,4 @@
 import type { workout_catalogue } from "@prisma/client";
-import { bodyToCatalogueRow, type CatalogueRowInput } from "@/lib/training/catalogue-row";
 
 export const CATALOGUE_EXPORT_COLUMNS = [
   "id",
@@ -42,6 +41,24 @@ export function catalogueRowsToCsv(rows: workout_catalogue[]): string {
     );
   }
   return lines.join("\n");
+}
+
+/** Strip markdown fences and `#` comment lines; keep from header row onward. */
+export function extractCatalogueImportCsv(text: string): string {
+  const stripped = text.replace(/```(?:csv)?/gi, "").trim();
+  const lines = stripped.split(/\r?\n/);
+  const start = lines.findIndex((line) => {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) return false;
+    const cells = parseCsvLine(t).map((c) => c.trim().toLowerCase());
+    return cells.includes("title") && cells.includes("workouttype");
+  });
+  if (start < 0) return stripped;
+  const kept = lines.slice(start).filter((line) => {
+    const t = line.trim();
+    return t.length > 0 && !t.startsWith("#");
+  });
+  return kept.join("\n");
 }
 
 export function parseCatalogueCsv(text: string): Record<string, string>[] {
@@ -125,45 +142,3 @@ export function csvRecordToCatalogueBody(
   return body;
 }
 
-export function parseCsvCatalogueRow(
-  record: Record<string, string>,
-  index: number
-): { ok: true; data: CatalogueRowInput } | { ok: false; index: number; error: string } {
-  const id = record.id?.trim();
-  const slug = record.slug?.trim();
-  if (id) {
-    return { ok: false, index, error: "Create rows must not include id" };
-  }
-  if (slug) {
-    return { ok: false, index, error: "Create rows must not include slug" };
-  }
-  const parsed = bodyToCatalogueRow(csvRecordToCatalogueBody(record));
-  if (!parsed.ok) return { ok: false, index, error: parsed.error };
-  return { ok: true, data: parsed.data };
-}
-
-export function parseCsvCataloguePatchRow(
-  record: Record<string, string>,
-  index: number
-): { ok: true; id?: string; slug?: string; patch: Record<string, unknown> } | { ok: false; index: number; error: string } {
-  const id = record.id?.trim();
-  const slug = record.slug?.trim();
-  if (!id && !slug) {
-    return { ok: false, index, error: "Patch rows require id or slug" };
-  }
-  const body = csvRecordToCatalogueBody(record);
-  const parsed = bodyToCatalogueRow({
-    ...body,
-    title: body.title ?? record.title ?? record.name,
-  });
-  if (!parsed.ok) return { ok: false, index, error: parsed.error };
-  if (!record.title?.trim() && !record.name?.trim() && id) {
-    delete (parsed.data as { title?: string }).title;
-  }
-  return {
-    ok: true,
-    id: id || undefined,
-    slug: slug || undefined,
-    patch: parsed.data as unknown as Record<string, unknown>,
-  };
-}
