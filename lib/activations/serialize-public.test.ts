@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { serializePublicOpportunity } from "@/lib/activations/serialize";
-import type { activation_opportunities } from "@prisma/client";
+import type { runhuddle_activations } from "@prisma/client";
 
-function row(partial: Partial<activation_opportunities>): activation_opportunities {
+function row(partial: Partial<runhuddle_activations>): runhuddle_activations {
   const now = new Date();
   return {
     id: "opp1",
@@ -28,8 +28,8 @@ function row(partial: Partial<activation_opportunities>): activation_opportuniti
     regionSlug: "dmv",
     hostMode: "UNSET",
     hostStoreName: null,
-    phase: "OPPORTUNITY",
-    status: "PROPOSED",
+    visibility: "published",
+    lifecycle: "stakeholdershare",
     snapRaceName: null,
     coordinatorName: null,
     coordinatorRunClubId: null,
@@ -41,10 +41,10 @@ function row(partial: Partial<activation_opportunities>): activation_opportuniti
     linkedClubs: [],
     gsmActivationId: null,
     raceRegistryId: null,
-    seededCityRunId: null,
-    seededAt: null,
-    createdByKind: "STAFF",
-    createdByBrandId: null,
+    authorType: "STAFF",
+    authorId: null,
+    authorshipBoundary: "staffgenerated",
+    createdByBrandUserId: null,
     imprintedAt: now,
     createdAt: now,
     updatedAt: now,

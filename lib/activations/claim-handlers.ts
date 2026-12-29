@@ -1,11 +1,9 @@
 import { claimBrandOnActivation, claimClubOnActivation } from "@/lib/activations/participation";
+import { BRAND_CHOOSE_LIFECYCLES } from "@/lib/activations/runhuddle-meta";
 import { serializeOpportunity } from "@/lib/activations/serialize";
 import { activationShareUrl } from "@/lib/activations/share-url";
 import { prisma } from "@/lib/prisma";
-import type { RunHuddlePhase } from "@prisma/client";
 import { NextResponse } from "next/server";
-
-const CLAIMABLE_PHASES = new Set<RunHuddlePhase>(["OPPORTUNITY", "LIVE"]);
 
 export async function claimOpportunityForBrand(
   companyId: string,
@@ -19,10 +17,14 @@ export async function claimOpportunityForBrand(
     return NextResponse.json({ success: false, error: "slug required" }, { status: 400 });
   }
 
-  const row = await prisma.activation_opportunities.findFirst({
-    where: { slug, phase: { not: "CANCELLED" } },
+  const row = await prisma.runhuddle_activations.findFirst({
+    where: {
+      slug,
+      lifecycle: { in: BRAND_CHOOSE_LIFECYCLES },
+      authorshipBoundary: "staffgenerated",
+    },
   });
-  if (!row || !CLAIMABLE_PHASES.has(row.phase)) {
+  if (!row) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
 
@@ -36,7 +38,7 @@ export async function claimOpportunityForBrand(
     role,
   });
 
-  const updated = await prisma.activation_opportunities.update({
+  const updated = await prisma.runhuddle_activations.update({
     where: { id: row.id },
     data: participation,
   });
@@ -63,10 +65,14 @@ export async function claimOpportunityForClub(
     return NextResponse.json({ success: false, error: "opportunitySlug is required" }, { status: 400 });
   }
 
-  const row = await prisma.activation_opportunities.findFirst({
-    where: { slug, phase: { not: "CANCELLED" } },
+  const row = await prisma.runhuddle_activations.findFirst({
+    where: {
+      slug,
+      lifecycle: { not: "cancelled" },
+      authorshipBoundary: "staffgenerated",
+    },
   });
-  if (!row || !CLAIMABLE_PHASES.has(row.phase)) {
+  if (!row) {
     return NextResponse.json({ success: false, error: "Opportunity not found" }, { status: 404 });
   }
 
@@ -79,18 +85,13 @@ export async function claimOpportunityForClub(
     athleteId,
   });
 
-  const updated = await prisma.activation_opportunities.update({
+  const updated = await prisma.runhuddle_activations.update({
     where: { id: row.id },
     data: participation,
   });
 
   return NextResponse.json({
     success: true,
-    created: true,
-    activation: {
-      ...serializeOpportunity(updated),
-      shareUrl: activationShareUrl(updated.slug),
-      runClubId,
-    },
+    activation: serializeOpportunity(updated),
   });
 }

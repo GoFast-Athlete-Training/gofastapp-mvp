@@ -11,15 +11,20 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ sl
     return NextResponse.json({ success: false, error: "slug required" }, { status: 400 });
   }
 
-  const opportunity = await prisma.activation_opportunities.findFirst({
-    where: { slug: trimmed, phase: { not: "CANCELLED" } },
+  const row = await prisma.runhuddle_activations.findFirst({
+    where: {
+      slug: trimmed,
+      visibility: "published",
+      lifecycle: { not: "cancelled" },
+    },
   });
-  if (opportunity) {
+  if (row) {
+    const activation = serializePublicOpportunity(row);
     return NextResponse.json({
       success: true,
       kind: "activation",
-      activation: serializePublicOpportunity(opportunity),
-      opportunity: serializePublicOpportunity(opportunity),
+      activation,
+      opportunity: activation,
     });
   }
 

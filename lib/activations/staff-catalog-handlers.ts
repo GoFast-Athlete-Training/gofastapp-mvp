@@ -10,10 +10,16 @@ import {
 } from "@/lib/activations/create-payload";
 import { parseLinkedClubs } from "@/lib/activations/linked-clubs";
 import { parseParticipatingBrands, parseParticipatingClubs } from "@/lib/activations/participation";
-import { seedCityRunFromOpportunity } from "@/lib/activations/seed-city-run";
+import {
+  parseAuthorshipBoundary,
+  parseRunHuddleAuthorType,
+  parseRunHuddleLifecycle,
+  parseRunHuddleVisibility,
+  staffDefaultAuthorship,
+} from "@/lib/activations/runhuddle-meta";
 import { serializeOpportunity } from "@/lib/activations/serialize";
 import { activationSlugTaken } from "@/lib/activations/slug-available";
-import type { Prisma, RunHuddlePhase } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -33,15 +39,18 @@ function asNumber(value: unknown): number | null {
 }
 
 type StaffCatalogScalars = Omit<
-  Prisma.activation_opportunitiesUncheckedCreateInput,
-  "id" | "slug" | "createdByKind" | "imprintedAt" | "createdAt" | "updatedAt" | "seededCityRunId" | "seededAt"
+  Prisma.runhuddle_activationsUncheckedCreateInput,
+  "id" | "slug" | "imprintedAt" | "createdAt" | "updatedAt"
 >;
 
 function staffCatalogScalars(
   parsed: ParsedActivationCreate,
   body: Record<string, unknown>,
-  phase: RunHuddlePhase,
+  staffId: string | null,
 ): StaffCatalogScalars {
+  const visibility = parseRunHuddleVisibility(body.visibility) ?? "draft";
+  const lifecycle = parseRunHuddleLifecycle(body.lifecycle) ?? "draft";
+  const auth = staffDefaultAuthorship(staffId);
   return {
     name: parsed.name,
     description: parsed.description,
@@ -56,8 +65,12 @@ function staffCatalogScalars(
     regionSlug: parsed.regionSlug,
     hostMode: parsed.hostMode,
     hostStoreName: parsed.hostStoreName,
-    phase,
-    status: asString(body.status)?.toUpperCase() ?? "PROPOSED",
+    visibility,
+    lifecycle,
+    authorType: parseRunHuddleAuthorType(body.authorType) ?? auth.authorType,
+    authorId: asString(body.authorId) ?? auth.authorId,
+    authorshipBoundary:
+      parseAuthorshipBoundary(body.authorshipBoundary) ?? auth.authorshipBoundary,
     snapRaceName: parsed.snapRaceName,
     coordinatorName: asString(body.coordinatorName),
     coordinatorRunClubId: asString(body.coordinatorRunClubId),
@@ -71,12 +84,13 @@ function staffCatalogScalars(
 }
 
 export async function listActivationOpportunities(request?: NextRequest) {
-  const phase = request?.nextUrl.searchParams.get("phase")?.trim().toUpperCase();
-  const rows = await prisma.activation_opportunities.findMany({
-    where:
-      phase === "OPPORTUNITY" || phase === "LIVE" || phase === "CANCELLED" || phase === "COMPLETED"
-        ? { phase: phase as RunHuddlePhase }
-        : undefined,
+  const lifecycle = parseRunHuddleLifecycle(request?.nextUrl.searchParams.get("lifecycle"));
+  const visibility = parseRunHuddleVisibility(request?.nextUrl.searchParams.get("visibility"));
+  const rows = await prisma.runhuddle_activations.findMany({
+    where: {
+      ...(lifecycle ? { lifecycle } : {}),
+      ...(visibility ? { visibility } : {}),
+    },
     orderBy: [{ proposedDay: "asc" }, { name: "asc" }],
     take: 200,
   });
@@ -112,23 +126,18 @@ export async function createActivationForStaff(request: NextRequest) {
   }
 
   const gsmActivationId = asString(body.gsmActivationId);
-  const phaseRaw = asString(body.phase)?.toUpperCase();
-  const phase: RunHuddlePhase =
-    phaseRaw === "LIVE" || phaseRaw === "CANCELLED" || phaseRaw === "COMPLETED"
-      ? phaseRaw
-      : "OPPORTUNITY";
-  const scalars = staffCatalogScalars(parsed.data, body, phase);
+  const staffId = asString(body.staffId);
+  const scalars = staffCatalogScalars(parsed.data, body, staffId);
 
   if (gsmActivationId) {
-    const byGsm = await prisma.activation_opportunities.findUnique({
+    const byGsm = await prisma.runhuddle_activations.findUnique({
       where: { gsmActivationId },
     });
     if (byGsm) {
-      let row = await prisma.activation_opportunities.update({
+      const row = await prisma.runhuddle_activations.update({
         where: { id: byGsm.id },
         data: scalars,
       });
-      row = await seedCityRunFromOpportunity(row);
       return NextResponse.json({
         success: true,
         created: false,
@@ -139,16 +148,15 @@ export async function createActivationForStaff(request: NextRequest) {
 
   const requestedSlug = asString(body.slug);
   if (requestedSlug) {
-    const bySlug = await prisma.activation_opportunities.findFirst({
+    const bySlug = await prisma.runhuddle_activations.findFirst({
       where: { slug: requestedSlug },
     });
     if (bySlug) {
       if (gsmActivationId && !bySlug.gsmActivationId) {
-        let row = await prisma.activation_opportunities.update({
+        const row = await prisma.runhuddle_activations.update({
           where: { id: bySlug.id },
           data: { ...scalars, gsmActivationId },
         });
-        row = await seedCityRunFromOpportunity(row);
         return NextResponse.json({
           success: true,
           created: false,
@@ -165,21 +173,19 @@ export async function createActivationForStaff(request: NextRequest) {
 
   const slug = await uniqueActivationSlug(requestedSlug || parsed.data.name, activationSlugTaken);
 
-  let row = await prisma.activation_opportunities.create({
+  const row = await prisma.runhuddle_activations.create({
     data: {
       slug,
       ...scalars,
-      createdByKind: "STAFF",
       ...(gsmActivationId ? { gsmActivationId } : {}),
     },
   });
 
-  row = await seedCityRunFromOpportunity(row);
   return NextResponse.json({ success: true, created: true, opportunity: serializeOpportunity(row) });
 }
 
 export async function getActivationOpportunityForStaff(id: string) {
-  const row = await prisma.activation_opportunities.findUnique({ where: { id } });
+  const row = await prisma.runhuddle_activations.findUnique({ where: { id } });
   if (!row) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
@@ -187,7 +193,7 @@ export async function getActivationOpportunityForStaff(id: string) {
 }
 
 export async function patchActivationOpportunityForStaff(id: string, request: NextRequest) {
-  const existing = await prisma.activation_opportunities.findUnique({ where: { id } });
+  const existing = await prisma.runhuddle_activations.findUnique({ where: { id } });
   if (!existing) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
@@ -199,8 +205,8 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
     return NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 });
   }
 
-  const status = asString(body.status);
-  const phaseRaw = asString(body.phase)?.toUpperCase();
+  const visibility = parseRunHuddleVisibility(body.visibility);
+  const lifecycle = parseRunHuddleLifecycle(body.lifecycle);
   const raceRegistryId =
     body.raceRegistryId === null ? null : asString(body.raceRegistryId) ?? undefined;
 
@@ -209,15 +215,19 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
   const invitedClubs =
     body.invitedClubs !== undefined ? parseInvitedClubs(body.invitedClubs) : undefined;
 
-  let row = await prisma.activation_opportunities.update({
+  const row = await prisma.runhuddle_activations.update({
     where: { id },
     data: {
-      ...(status ? { status: status.toUpperCase() } : {}),
-      ...(phaseRaw === "OPPORTUNITY" ||
-      phaseRaw === "LIVE" ||
-      phaseRaw === "CANCELLED" ||
-      phaseRaw === "COMPLETED"
-        ? { phase: phaseRaw as RunHuddlePhase }
+      ...(visibility ? { visibility } : {}),
+      ...(lifecycle ? { lifecycle } : {}),
+      ...(parseRunHuddleAuthorType(body.authorType)
+        ? { authorType: parseRunHuddleAuthorType(body.authorType)! }
+        : {}),
+      ...(body.authorId !== undefined
+        ? { authorId: asString(body.authorId) }
+        : {}),
+      ...(parseAuthorshipBoundary(body.authorshipBoundary)
+        ? { authorshipBoundary: parseAuthorshipBoundary(body.authorshipBoundary)! }
         : {}),
       ...(asString(body.name) ? { name: asString(body.name)! } : {}),
       ...(asString(body.description) ? { description: asString(body.description)! } : {}),
@@ -286,7 +296,6 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
     },
   });
 
-  row = await seedCityRunFromOpportunity(row);
   return NextResponse.json({ success: true, opportunity: serializeOpportunity(row) });
 }
 
@@ -308,7 +317,7 @@ function activationHasClubParticipation(row: {
     parseParticipatingClubs(row.participatingClubs).length > 0;
 }
 
-function staffBrandActivationView(row: Awaited<ReturnType<typeof prisma.activation_opportunities.findFirst>>) {
+function staffBrandActivationView(row: Awaited<ReturnType<typeof prisma.runhuddle_activations.findFirst>>) {
   if (!row) return null;
   const snap = serializeOpportunity(row);
   const leadBrand = parseParticipatingBrands(row.participatingBrands).find((p) => p.role === "lead");
@@ -328,12 +337,13 @@ function staffBrandActivationView(row: Awaited<ReturnType<typeof prisma.activati
     leadSponsorName: snap.leadSponsorName,
     coordinatorName: snap.coordinatorName,
     slug: snap.slug,
-    phase: snap.phase,
+    lifecycle: snap.lifecycle,
+    visibility: snap.visibility,
   };
 }
 
 export async function listBrandActivationsForStaff(_request: NextRequest) {
-  const rows = await prisma.activation_opportunities.findMany({
+  const rows = await prisma.runhuddle_activations.findMany({
     orderBy: { updatedAt: "desc" },
     take: 400,
   });
@@ -346,7 +356,7 @@ export async function listBrandActivationsForStaff(_request: NextRequest) {
 }
 
 export async function getBrandActivationForStaff(id: string) {
-  const row = await prisma.activation_opportunities.findUnique({ where: { id } });
+  const row = await prisma.runhuddle_activations.findUnique({ where: { id } });
   if (!row || !activationHasBrandParticipation(row)) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
@@ -354,7 +364,7 @@ export async function getBrandActivationForStaff(id: string) {
 }
 
 export async function patchBrandActivationClubsForStaff(id: string, request: NextRequest) {
-  const existing = await prisma.activation_opportunities.findUnique({ where: { id } });
+  const existing = await prisma.runhuddle_activations.findUnique({ where: { id } });
   if (!existing) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
@@ -372,7 +382,7 @@ export async function patchBrandActivationClubsForStaff(id: string, request: Nex
       : body,
   );
 
-  const row = await prisma.activation_opportunities.update({
+  const row = await prisma.runhuddle_activations.update({
     where: { id },
     data: { linkedClubs: clubs },
   });
@@ -381,7 +391,7 @@ export async function patchBrandActivationClubsForStaff(id: string, request: Nex
 }
 
 export async function listClubActivationsForStaff(_request: NextRequest) {
-  const rows = await prisma.activation_opportunities.findMany({
+  const rows = await prisma.runhuddle_activations.findMany({
     orderBy: { updatedAt: "desc" },
     take: 400,
   });
@@ -403,7 +413,8 @@ export async function listClubActivationsForStaff(_request: NextRequest) {
         clubName: snap.coordinatorName ?? clubSnap?.name ?? null,
         linkedClubs: snap.linkedClubs,
         slug: snap.slug,
-        phase: snap.phase,
+        lifecycle: snap.lifecycle,
+        visibility: snap.visibility,
       };
     });
 
@@ -411,7 +422,7 @@ export async function listClubActivationsForStaff(_request: NextRequest) {
 }
 
 export async function getClubActivationForStaff(id: string) {
-  const row = await prisma.activation_opportunities.findUnique({ where: { id } });
+  const row = await prisma.runhuddle_activations.findUnique({ where: { id } });
   if (!row || !activationHasClubParticipation(row)) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
@@ -431,13 +442,14 @@ export async function getClubActivationForStaff(id: string) {
       clubName: snap.coordinatorName ?? clubSnap?.name ?? null,
       linkedClubs: snap.linkedClubs,
       slug: snap.slug,
-      phase: snap.phase,
+      lifecycle: snap.lifecycle,
+      visibility: snap.visibility,
     },
   });
 }
 
 export async function patchClubActivationClubsForStaff(id: string, request: NextRequest) {
-  const existing = await prisma.activation_opportunities.findUnique({ where: { id } });
+  const existing = await prisma.runhuddle_activations.findUnique({ where: { id } });
   if (!existing) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
@@ -455,7 +467,7 @@ export async function patchClubActivationClubsForStaff(id: string, request: Next
       : body,
   );
 
-  const row = await prisma.activation_opportunities.update({
+  const row = await prisma.runhuddle_activations.update({
     where: { id },
     data: { linkedClubs: clubs },
   });

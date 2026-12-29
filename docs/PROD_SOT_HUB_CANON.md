@@ -25,7 +25,9 @@ Race Manage hub shakeouts already GET/WRITE prod `city_runs`. Courses, series bo
 
 **Hub meta** (`racem_*` / `clubm_*`): name, slug, dates, timezone, publish flags, wizard workflow, editorial copy (post-race festival cards, info articles, arrival/expo). Affiliate stubs after a prod write are not a copy of the product row.
 
-**Prod FKs:** `city_runs`, `race_events`, `race_announcements`, memberships/RSVPs, **`race_courses`** (+ segments/legs) with `race_registry.courseId`, `run_clubs`, `run_series`, `race_registry` (same-id with `racem_races.id`).
+**Prod FKs:** `city_runs`, `race_events`, `race_announcements`, memberships/RSVPs, **`race_courses`** (+ segments/legs) with `race_registry.courseId`, `run_clubs`, `run_series`, `race_registry` (same-id with `racem_races.id`), **`runhuddle_activations`** (Run Huddle / brand activations catalog).
+
+**Run Huddle:** One Prod activation row (`runhuddle_activations`). GSM `activation_planning` is staff calendar only; Sponsor Manage Activations desk GET-pulls Prod and proxy-writes. Brand Engage and contentpublic hydrate Prod only. See [`RUN_HUDDLE_ACTIVATIONS.md`](RUN_HUDDLE_ACTIVATIONS.md).
 
 **Render-only:** gofast-contentpublic templates. Rewire origins; do not delete the public site. Coaching: see [COACHING_DISTRIBUTION_CANON.md](./COACHING_DISTRIBUTION_CANON.md).
 

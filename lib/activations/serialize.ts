@@ -5,14 +5,12 @@ import {
   type ClubParticipantSnap,
 } from "@/lib/activations/participation";
 import type {
-  ActivationCreatedByKind,
   ActivationHostMode,
-  BrandActivationOrigin,
-  ClubActivationOrigin,
-  RunHuddlePhase,
-  activation_opportunities,
-  brand_activations,
-  club_activations,
+  RunHuddleAuthorshipBoundary,
+  RunHuddleAuthorType,
+  RunHuddleLifecycle,
+  RunHuddleVisibility,
+  runhuddle_activations,
 } from "@prisma/client";
 import { parseLinkedClubs, type LinkedClubSnap } from "@/lib/activations/linked-clubs";
 import { activationShareUrl } from "@/lib/activations/share-url";
@@ -41,8 +39,11 @@ export type OpportunityDto = {
   regionSlug: string | null;
   hostMode: ActivationHostMode;
   hostStoreName: string | null;
-  phase: RunHuddlePhase;
-  status: string;
+  visibility: RunHuddleVisibility;
+  lifecycle: RunHuddleLifecycle;
+  authorType: RunHuddleAuthorType;
+  authorId: string | null;
+  authorshipBoundary: RunHuddleAuthorshipBoundary;
   snapRaceName: string | null;
   coordinatorName: string | null;
   coordinatorRunClubId: string | null;
@@ -54,36 +55,15 @@ export type OpportunityDto = {
   linkedClubs: LinkedClubSnap[];
   gsmActivationId: string | null;
   raceRegistryId: string | null;
-  seededCityRunId: string | null;
-  seededAt: string | null;
-  createdByKind: ActivationCreatedByKind;
-  createdByBrandId: string | null;
+  createdByBrandUserId: string | null;
   imprintedAt: string;
   shareUrl: string;
-};
-
-export type BrandActivationDto = {
-  id: string;
-  companyId: string;
-  brandUserId: string;
-  origin: BrandActivationOrigin;
-  opportunityId: string | null;
-  slug: string;
-  name: string;
-  description: string | null;
-  proposedDay: string | null;
-  city: string | null;
-  state: string | null;
-  regionSlug: string | null;
-  linkedClubs: LinkedClubSnap[];
-  shareUrl: string;
-  createdAt: string;
 };
 
 /** Brand browse + public share — never includes staff-only `concept`. */
 export type PublicOpportunityDto = Omit<OpportunityDto, "concept">;
 
-export function serializePublicOpportunity(row: activation_opportunities): PublicOpportunityDto {
+export function serializePublicOpportunity(row: runhuddle_activations): PublicOpportunityDto {
   const full = serializeOpportunity(row);
   const publicCopy =
     full.publicDescription?.trim() || full.description?.trim() || full.name.trim();
@@ -95,7 +75,7 @@ export function serializePublicOpportunity(row: activation_opportunities): Publi
   };
 }
 
-export function serializeOpportunity(row: activation_opportunities): OpportunityDto {
+export function serializeOpportunity(row: runhuddle_activations): OpportunityDto {
   return {
     id: row.id,
     slug: row.slug,
@@ -119,8 +99,11 @@ export function serializeOpportunity(row: activation_opportunities): Opportunity
     regionSlug: row.regionSlug,
     hostMode: row.hostMode,
     hostStoreName: row.hostStoreName,
-    phase: row.phase,
-    status: row.status,
+    visibility: row.visibility,
+    lifecycle: row.lifecycle,
+    authorType: row.authorType,
+    authorId: row.authorId,
+    authorshipBoundary: row.authorshipBoundary,
     snapRaceName: row.snapRaceName,
     coordinatorName: row.coordinatorName,
     coordinatorRunClubId: row.coordinatorRunClubId,
@@ -132,73 +115,12 @@ export function serializeOpportunity(row: activation_opportunities): Opportunity
     linkedClubs: parseLinkedClubs(row.linkedClubs),
     gsmActivationId: row.gsmActivationId,
     raceRegistryId: row.raceRegistryId,
-    seededCityRunId: row.seededCityRunId,
-    seededAt: row.seededAt?.toISOString() ?? null,
-    createdByKind: row.createdByKind,
-    createdByBrandId: row.createdByBrandId,
+    createdByBrandUserId: row.createdByBrandUserId,
     imprintedAt: row.imprintedAt.toISOString(),
     shareUrl: activationShareUrl(row.slug),
   };
 }
 
-export function serializeBrandActivation(row: brand_activations): BrandActivationDto {
-  return {
-    id: row.id,
-    companyId: row.companyId,
-    brandUserId: row.brandUserId,
-    origin: row.origin,
-    opportunityId: row.opportunityId,
-    slug: row.slug,
-    name: row.name,
-    description: row.description,
-    proposedDay: row.proposedDay,
-    city: row.city,
-    state: row.state,
-    regionSlug: row.regionSlug,
-    linkedClubs: parseLinkedClubs(row.linkedClubs),
-    shareUrl: activationShareUrl(row.slug),
-    createdAt: row.createdAt.toISOString(),
-  };
-}
-
 export function placeLabel(row: { city: string | null; state: string | null }): string {
   return [row.city, row.state].filter(Boolean).join(", ") || "Location TBD";
-}
-
-export type ClubActivationDto = {
-  id: string;
-  runClubId: string;
-  athleteId: string;
-  origin: ClubActivationOrigin;
-  opportunityId: string | null;
-  slug: string;
-  name: string;
-  description: string | null;
-  proposedDay: string | null;
-  city: string | null;
-  state: string | null;
-  regionSlug: string | null;
-  linkedClubs: LinkedClubSnap[];
-  shareUrl: string;
-  createdAt: string;
-};
-
-export function serializeClubActivation(row: club_activations): ClubActivationDto {
-  return {
-    id: row.id,
-    runClubId: row.runClubId,
-    athleteId: row.athleteId,
-    origin: row.origin,
-    opportunityId: row.opportunityId,
-    slug: row.slug,
-    name: row.name,
-    description: row.description,
-    proposedDay: row.proposedDay,
-    city: row.city,
-    state: row.state,
-    regionSlug: row.regionSlug,
-    linkedClubs: parseLinkedClubs(row.linkedClubs),
-    shareUrl: activationShareUrl(row.slug),
-    createdAt: row.createdAt.toISOString(),
-  };
 }

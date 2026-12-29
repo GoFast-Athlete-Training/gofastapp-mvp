@@ -2,51 +2,60 @@
 
 ## Source of truth
 
-**Prod `activation_opportunities`** is the brand/participant catalog and runtime row (one slug, one shared story).
+**Prod `runhuddle_activations`** (table renamed from `activation_opportunities`) is the single activation row. Every hub and public surface hydrates or proxy-writes Prod.
 
-**GSM `sponsorm_activations`** is **yearly planning**: month/region slots with logistics + activation brief (tagline, positioning, participant experience, brand pitch, `posterUrl` banner). Brands do not see planning rows until staff **seeds an opportunity**.
+**GSM `activation_planning`** (renamed from `sponsorm_activations`) is staff yearly planning only. Brands and clubs do not FK or join planning.
 
-Bridge: `gsmActivationId` on Prod points at the GSM plan row. Re-seed upserts by `gsmActivationId`.
+Staff writes land on Prod directly. GSM Activations desk is a Prod GET-pull and proxy PATCH, not a second catalog.
 
-## Planning vs opportunity
+## Brand Engage surfaces
 
-| Layer | Where | Ingest |
-|-------|--------|--------|
-| Planning | GSM | Load desk: manual (one form), CSV, paste → import GSM only |
-| Opportunity | Prod | **Seed opportunity** from plan editor or bulk on yearly board |
+- **Activations** hub: Opportunities (choose), Create, My Activations.
+- **Opportunities** (`/dashboard/activations/opportunities`) is the brand choose-options list. Rows are activations on Prod.
+- **My Activations** lists joined and brand-created activations on Prod.
+- Clubs do **not** get an Opportunities browse path.
 
-Planning `proposedDate` is an **estimated date**. Prod `proposedDay` is set/refined at seed ([`SCHEDULING_TIME_CANON.md`](SCHEDULING_TIME_CANON.md) when LIVE).
+## One row, three axes
 
-Brief fields (nullable on both DBs after migrate): `tagline`, `positioning`, `participantExperience`, `targetAudience`, `estimatedParticipants`, `brandOpportunity`, `participationAsk`, `posterUrl`.
+Do not conflate these on the Prod row:
 
-Legacy: `concept` (staff) and `publicDescription` (public cards). Seed maps `positioning` → `concept` and composes `publicDescription` when empty.
+| Axis | Values |
+|------|--------|
+| **Visibility** | `draft` \| `published` |
+| **Lifecycle** | `draft` \| `stakeholdershare` \| `committed` \| `completed` \| `cancelled` |
+| **Authorship** | `authorType` (`staff` \| `brand` \| `club`), `authorId`, boundary `staffgenerated` \| `usergenerated` |
 
-## Workflow
+Legacy `status`, `phase`, and **Live** are retired. Prod `status` dies.
 
-- `phase`: `OPPORTUNITY` | `LIVE` | `CANCELLED` | `COMPLETED`.
-- Participation: brands/clubs **claim on the parent row** (`participatingBrands`, `participatingClubs`, lead/coordinator scalars). Do not fork rows for new claims.
+Participation: brands/clubs **claim on the parent row** (`participatingBrands`, `participatingClubs`, lead/coordinator scalars). Junction FK tables `brand_activations` / `club_activations` are retired.
 
-## Retired paths
+## CityRun
+
+Activations do **not** auto-seed `city_runs`. After miles, start time, and store are confirmed, staff intentionally create a **SPECIAL** `city_runs` row from Sponsor Manage or Run Manage (race hub shakeout pattern). Prod owns the run.
+
+## Retired copy paths
 
 | Path | Status |
 |------|--------|
-| GSM `POST .../activations/[id]/imprint` | **410** |
-| Prod `POST .../staff/activation-opportunities/imprint` | **410** |
-| GSM staff 5-step Live create wizard | **Retired** → `/dashboard/activations/load?tab=manual` |
-| Brand Engage local imprint | **410** |
-| `POST .../join` (fork copy) | **410** — use `POST .../claim` |
+| GSM imprint / seed catalog copy | **410** |
+| CityRun auto-seed on activation save | **Removed** |
+| GSM `/dashboard/activations/live` | **Retired** → Activations Prod pull |
+| Brand Engage local activation catalog imprint | **410** |
 
 ## Write lanes
 
 | Actor | API |
 |-------|-----|
-| Staff seed from GSM | Sponsor Manage `POST .../activations/[id]/publish-to-catalog` → Prod `POST /api/staff/activation-opportunities` |
-| Staff | `POST/PATCH /api/staff/activation-opportunities` |
-| Brand | `POST /api/brand/activations/opportunities/[slug]/claim` |
-| Public read | `GET /api/public/activations/[slug]`, `GET /api/public/activation-opportunities` |
+| Staff | `POST/PATCH /api/staff/activation-opportunities` (rename to runhuddle activations route aliases as wired) |
+| Brand choose | `GET /api/public/activation-opportunities` (staff-pushed, lifecycle gate) |
+| Brand claim | `POST /api/brand/activations/opportunities/[slug]/claim` |
+| Brand create | `POST /api/brand/activations` → Prod row, `usergenerated` |
+| Public read | `GET /api/public/activations/[slug]` when visibility `published` |
+
+Public URL canon: `activations.gofastcrushgoals.com/{slug}`.
 
 Auth: Firebase Bearer; staff adds `x-gofast-staff-id`; brand adds brand headers.
 
-## Backlog
+## MVP1
 
-- **Race Manage picker** on GSM plan editor: hydrate major metro races (e.g. DC Cherry Blossom) → `raceRegistryId` on seed. Until then use CSV `raceName` → `snapRaceName`.
+Staff push global activations. Brands are not self-serve-only; partner managers drive lifecycle and visibility.

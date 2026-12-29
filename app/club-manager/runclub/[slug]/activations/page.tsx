@@ -39,11 +39,6 @@ export default function ClubActivationsHubPage() {
   const base = clubManagerClubPath(slug, 'activations');
   const doors = [
     {
-      title: 'Opportunities',
-      description: 'Browse activations GoFast is putting on. Join one for this club.',
-      href: `${base}/opportunities`,
-    },
-    {
       title: 'Create',
       description: 'Create a club activation and share a public link.',
       href: `${base}/new`,
@@ -64,7 +59,7 @@ export default function ClubActivationsHubPage() {
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">Activations</h1>
             <p className="mt-2 text-gray-600">
-              Explore opportunities or create one for {clubName || 'this club'}.
+              Create a Run Huddle for {clubName || 'this club'} or manage ones you already joined.
             </p>
           </div>
           <div className="grid gap-3">

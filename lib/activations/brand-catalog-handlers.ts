@@ -1,6 +1,7 @@
 import { uniqueActivationSlug } from "@/lib/activations/activation-slug";
 import { parseActivationCreateBody } from "@/lib/activations/create-payload";
 import { brandParticipates, stampBrandAsCreator } from "@/lib/activations/participation";
+import { brandCreatedAuthorship } from "@/lib/activations/runhuddle-meta";
 import { serializeOpportunity } from "@/lib/activations/serialize";
 import { activationSlugTaken } from "@/lib/activations/slug-available";
 import { activationShareUrl } from "@/lib/activations/share-url";
@@ -9,16 +10,22 @@ import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function listBrandActivationsForCompany(companyId: string) {
-  const rows = await prisma.activation_opportunities.findMany({
-    where: { phase: { not: "CANCELLED" } },
+  const rows = await prisma.runhuddle_activations.findMany({
+    where: { lifecycle: { not: "cancelled" } },
     orderBy: { updatedAt: "desc" },
     take: 200,
   });
+  const auth = brandCreatedAuthorship(companyId);
   const activations = rows
-    .filter((row) => brandParticipates(row, companyId) || row.createdByBrandId === companyId)
+    .filter(
+      (row) =>
+        brandParticipates(row, companyId) ||
+        (row.authorType === "BRAND" && row.authorId === companyId),
+    )
     .map((row) => {
       const snap = serializeOpportunity(row);
-      const created = row.createdByBrandId === companyId;
+      const created =
+        row.authorType === auth.authorType && row.authorId === auth.authorId;
       return {
         id: snap.id,
         companyId,
@@ -38,7 +45,8 @@ export async function listBrandActivationsForCompany(companyId: string) {
         linkedClubs: snap.linkedClubs,
         shareUrl: activationShareUrl(snap.slug),
         createdAt: snap.imprintedAt,
-        phase: snap.phase,
+        lifecycle: snap.lifecycle,
+        visibility: snap.visibility,
       };
     });
   return NextResponse.json({
@@ -78,8 +86,9 @@ export async function createBrandActivationForCompany(
     hostMode: parsed.data.hostMode,
   });
   const slug = await uniqueActivationSlug(parsed.data.name, activationSlugTaken);
+  const auth = brandCreatedAuthorship(companyId);
 
-  const row = await prisma.activation_opportunities.create({
+  const row = await prisma.runhuddle_activations.create({
     data: {
       slug,
       name: parsed.data.name,
@@ -101,8 +110,11 @@ export async function createBrandActivationForCompany(
       leadSponsorBrandId: participation.leadSponsorBrandId,
       participatingBrands: participation.participatingBrands,
       participatingClubs: parsed.data.invitedClubs as unknown as Prisma.InputJsonValue,
-      createdByKind: "BRAND",
-      createdByBrandId: companyId,
+      authorType: auth.authorType,
+      authorId: auth.authorId,
+      authorshipBoundary: auth.authorshipBoundary,
+      visibility: "draft",
+      lifecycle: "draft",
       createdByBrandUserId: brandUserId,
     },
   });
