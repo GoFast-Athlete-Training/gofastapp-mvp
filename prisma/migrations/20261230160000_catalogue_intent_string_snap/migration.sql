@@ -1,21 +1,11 @@
 -- Catalogue trainingIntent: string[] → single optional string (why).
+-- (USING must not contain subqueries — array_to_string only.)
 ALTER TABLE "workout_catalogue"
 ALTER COLUMN "trainingIntent" TYPE TEXT
 USING (
   CASE
     WHEN "trainingIntent" IS NULL OR cardinality("trainingIntent") = 0 THEN NULL
-    ELSE nullif(
-      trim(
-        array_to_string(
-          ARRAY(
-            SELECT unnest("trainingIntent") AS x
-            WHERE nullif(trim(x), '') IS NOT NULL
-          ),
-          '. '
-        )
-      ),
-      ''
-    )
+    ELSE nullif(trim(array_to_string("trainingIntent", '. ')), '')
   END
 );
 
