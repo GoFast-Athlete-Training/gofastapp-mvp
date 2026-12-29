@@ -6,6 +6,8 @@ import { parseOptionalWorkoutDate } from "@/lib/training/workout-date-parse";
 import { ymdFromDate } from "@/lib/training/plan-utils";
 import { segmentSnapshotDocumentFromDbRows } from "@/lib/training/workout-segment-snapshot";
 import { canonicalizeSegmentsForPersist } from "@/lib/training/segment-canonicalize";
+import { parseWorkoutBody } from "@/lib/training/workout-body-parse";
+import { ensureWorkoutSegmentsFromBody } from "@/lib/training/sync-segments-from-body";
 
 export const dynamic = "force-dynamic";
 
@@ -249,6 +251,7 @@ export async function POST(request: NextRequest) {
       description,
       workoutType = "Easy",
       segments, // Array of segment objects
+      workoutBody: workoutBodyRaw,
       date: dateRaw,
       catalogueWorkoutId: rawCatalogueId,
       segmentImport,
@@ -269,15 +272,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Title is required" }, { status: 400 });
     }
 
-    if (!segments || segments.length === 0) {
+    const parsedWorkoutBody =
+      workoutBodyRaw != null ? parseWorkoutBody(workoutBodyRaw) : null;
+
+    if (!parsedWorkoutBody && (!segments || segments.length === 0)) {
       return NextResponse.json(
-        { error: "At least one segment is required" },
+        { error: "Provide workoutBody or at least one segment" },
         { status: 400 }
       );
     }
 
     const verbatimImport = segmentImport === "csv";
-    const canonSegments = canonicalizeSegmentsForPersist(
+    const canonSegments = segments?.length
+      ? canonicalizeSegmentsForPersist(
       (segments as Array<Record<string, unknown>>).map((seg, index) => ({
         stepOrder:
           typeof seg.stepOrder === "number" && Number.isFinite(seg.stepOrder)
@@ -302,7 +309,8 @@ export async function POST(request: NextRequest) {
         notes: typeof seg.notes === "string" ? seg.notes : null,
       })),
       { verbatim: verbatimImport }
-    );
+        )
+      : [];
 
     // Create workout with segments
     const workout = await prisma.workouts.create({
@@ -314,8 +322,13 @@ export async function POST(request: NextRequest) {
         athleteId: athlete.id,
         date: scheduleDate,
         catalogueWorkoutId,
-        segments: {
-          create: canonSegments.map((seg, index) => ({
+        ...(parsedWorkoutBody
+          ? { workoutBody: parsedWorkoutBody as Prisma.InputJsonValue }
+          : {}),
+        ...(canonSegments.length > 0
+          ? {
+              segments: {
+                create: canonSegments.map((seg, index) => ({
             id: `segment_${Date.now()}_${index}_${Math.random().toString(36).substr(2, 9)}`,
             stepOrder: seg.stepOrder ?? index + 1,
             title: seg.title,
@@ -331,12 +344,18 @@ export async function POST(request: NextRequest) {
             recoveryDurationType: seg.recoveryDurationType ?? null,
             recoveryDurationValue: seg.recoveryDurationValue ?? null,
           })),
-        },
+              },
+            }
+          : {}),
       },
       include: {
         segments: true,
       },
     });
+
+    if (!workout.segments?.length && parsedWorkoutBody) {
+      await ensureWorkoutSegmentsFromBody(workout.id);
+    }
 
     if (workout.segments?.length) {
       const rows = [...workout.segments].sort((a, b) => a.stepOrder - b.stepOrder);

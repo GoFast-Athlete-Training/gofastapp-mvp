@@ -47,7 +47,9 @@ import type { WorkoutShape } from "@/lib/training/workout-shape-service";
 import {
   pacedShapeFromConfirmed,
   buildShapeFromPasteText,
+  parsedPasteToWorkoutBody,
 } from "@/lib/training/paste-workout-pipeline";
+import { pacedShapeToWorkoutBody } from "@/lib/training/paced-shape-to-workout-body";
 import {
   tryParseMileAtPaceBulletLines,
   materializeParsedPasteWorkoutSteps,
@@ -326,6 +328,9 @@ function CreateWorkoutPageInner() {
   const [scheduledDate, setScheduledDate] = useState("");
   const [activePlanId, setActivePlanId] = useState<string | null>(null);
   const [assignToPlanDay, setAssignToPlanDay] = useState(false);
+  const [pendingWorkoutBody, setPendingWorkoutBody] = useState<
+    import("@/lib/training/workout-body-types").WorkoutBody | null
+  >(null);
   const [pendingShape, setPendingShape] = useState<WorkoutShape | null>(null);
   const [pendingShapeMeta, setPendingShapeMeta] = useState<{
     suggestedTitle: string;
@@ -864,6 +869,7 @@ function CreateWorkoutPageInner() {
     suggestedDescription: string;
     workoutTypeOverride?: string;
     catalogueWorkoutId?: string | null;
+    workoutBody?: import("@/lib/training/workout-body-types").WorkoutBody | null;
   }) => {
     const title = params.suggestedTitle?.trim() || "Workout";
     const segments = params.segments.filter(
@@ -883,6 +889,7 @@ function CreateWorkoutPageInner() {
       description: params.suggestedDescription?.trim() || "",
       workoutType: type,
       segments,
+      ...(params.workoutBody ? { workoutBody: params.workoutBody } : {}),
       ...(scheduledDate.trim() ? { date: scheduledDate.trim() } : {}),
       ...(params.catalogueWorkoutId?.trim()
         ? { catalogueWorkoutId: params.catalogueWorkoutId.trim() }
@@ -908,6 +915,7 @@ function CreateWorkoutPageInner() {
     try {
       const paced = pacedShapeFromConfirmed(pendingShape, athleteFiveKPace);
       const steps = assembleWorkoutStepsFromPacedShape(paced);
+      setPendingWorkoutBody(pacedShapeToWorkoutBody(paced));
       applyDerivedSegmentsToCreateForm({
         segments: steps as ApiSegment[],
         suggestedTitle: pendingShapeMeta.suggestedTitle,
@@ -941,6 +949,7 @@ function CreateWorkoutPageInner() {
 
     const milePaceBullets = tryParseMileAtPaceBulletLines(text, workoutType);
     if (milePaceBullets) {
+      setPendingWorkoutBody(parsedPasteToWorkoutBody(milePaceBullets, athleteFiveKPace));
       const steps = materializeParsedPasteWorkoutSteps(milePaceBullets, athleteFiveKPace);
       const totalMi = steps.reduce(
         (a, s) => a + (s.durationType === "DISTANCE" ? s.durationValue : 0),
@@ -1357,6 +1366,7 @@ function CreateWorkoutPageInner() {
         description,
         workoutType: wt,
         segments,
+        ...(pendingWorkoutBody ? { workoutBody: pendingWorkoutBody } : {}),
         ...(segmentImportVerbatim ? { segmentImport: "csv" as const } : {}),
         ...(scheduledDate.trim() ? { date: scheduledDate.trim() } : {}),
         ...(selectedCatalogueId ? { catalogueWorkoutId: selectedCatalogueId } : {}),

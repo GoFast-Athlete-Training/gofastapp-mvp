@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import {
   assembleGarminWorkout,
+  assembleGarminWorkoutFromWorkoutBody,
   type WorkoutSegment,
 } from "@/lib/garmin-workouts/garmin-training-service";
+import { workoutBodyFromJsonField } from "@/lib/training/workout-body-parse";
 import {
   GarminApiError,
   createGarminTrainingApiForAthlete,
@@ -361,8 +363,13 @@ export async function pushPlannedWorkoutToGarminForAthlete(
       planned = await loadPlanned();
     }
 
-    if (!planned?.segments?.length) {
-      return { ok: false, code: "no_segments", message: "Workout has no segments" };
+    if (!planned) {
+      return { ok: false, code: "not_found", message: "Planned workout not found" };
+    }
+
+    const plannedBody = workoutBodyFromJsonField(planned.workoutBody);
+    if (!plannedBody && !planned.segments?.length) {
+      return { ok: false, code: "no_segments", message: "Workout has no prescribe body" };
     }
 
     let scheduledDate: string;
@@ -388,7 +395,9 @@ export async function pushPlannedWorkoutToGarminForAthlete(
       scheduledDate = garminScheduleYmdFromDate(planned.date);
     }
 
-    const snapshot = segmentSnapshotFromWorkout(planned.segments);
+    const snapshot = planned.segments?.length
+      ? segmentSnapshotFromWorkout(planned.segments)
+      : segmentSnapshotDocumentFromDbRows([], "garmin_push");
     const token = await requireGarminTokenFresh(athleteId);
 
     const garminTitle =
@@ -403,12 +412,18 @@ export async function pushPlannedWorkoutToGarminForAthlete(
         estimatedDistanceInMeters: planned.estimatedDistanceInMeters,
       });
 
-    const garminWorkoutPayload = assembleGarminWorkout({
-      id: planned.id,
-      title: garminTitle,
-      workoutType: planned.workoutType,
-      segments: garminWorkoutSegmentsForPush(planned.segments, planned.id),
-    });
+    const garminWorkoutPayload = plannedBody
+      ? assembleGarminWorkoutFromWorkoutBody({
+          title: garminTitle,
+          workoutType: planned.workoutType,
+          body: plannedBody,
+        })
+      : assembleGarminWorkout({
+          id: planned.id,
+          title: garminTitle,
+          workoutType: planned.workoutType,
+          segments: garminWorkoutSegmentsForPush(planned.segments, planned.id),
+        });
 
     const client = createGarminTrainingApiForAthlete(athleteId, token);
     const delivered = await upsertAndScheduleGarminWorkout({
@@ -524,8 +539,11 @@ export async function pushWorkoutToGarminForAthlete(
       );
     }
 
-    if (!workout?.segments?.length) {
-      return { ok: false, code: "no_segments", message: "Workout has no segments" };
+    const workoutBody = workout
+      ? workoutBodyFromJsonField(workout.workoutBody)
+      : null;
+    if (!workoutBody && !workout?.segments?.length) {
+      return { ok: false, code: "no_segments", message: "Workout has no prescribe body" };
     }
 
     let scheduledDate: string;
@@ -580,16 +598,25 @@ export async function pushWorkoutToGarminForAthlete(
             weekNumber: workout.weekNumber,
           });
 
-    const garminWorkoutPayload = assembleGarminWorkout({
-      id: workout.id,
-      title: garminTitle,
-      workoutType: workout.workoutType,
-      description: workout.description || undefined,
-      segments: garminWorkoutSegmentsForPush(workout.segments, workout.id),
-    });
+    const garminWorkoutPayload = workoutBody
+      ? assembleGarminWorkoutFromWorkoutBody({
+          title: garminTitle,
+          workoutType: workout.workoutType,
+          description: workout.description || undefined,
+          body: workoutBody,
+        })
+      : assembleGarminWorkout({
+          id: workout.id,
+          title: garminTitle,
+          workoutType: workout.workoutType,
+          description: workout.description || undefined,
+          segments: garminWorkoutSegmentsForPush(workout.segments, workout.id),
+        });
 
     const client = createGarminTrainingApiForAthlete(athleteId, token);
-    const snapshot = segmentSnapshotFromWorkout(workout.segments);
+    const snapshot = workout.segments?.length
+      ? segmentSnapshotFromWorkout(workout.segments)
+      : segmentSnapshotDocumentFromDbRows([], "garmin_push");
     const delivered = await upsertAndScheduleGarminWorkout({
       client,
       payload: garminWorkoutPayload,

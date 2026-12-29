@@ -27,7 +27,7 @@ import {
 } from "./standalone-catalogue-prescription";
 import { buildScheduleNativeWorkoutSteps } from "./schedule-native-workout-steps";
 import { resolveCatalogueWorkoutBody } from "./prescribe-workout-body";
-import { workoutBodyRequiresFiveKPace } from "./workout-body-types";
+import { type WorkoutBody, workoutBodyRequiresFiveKPace } from "./workout-body-types";
 
 export class MaterializeWorkoutError extends Error {
   constructor(message: string) {
@@ -121,6 +121,7 @@ async function createPlannedSegments(params: {
   scheduled: PlanScheduleDay;
   dateKey: string;
   goalRacePaceSecPerMile?: number | null;
+  workoutBody?: WorkoutBody | null;
 }): Promise<void> {
   const { tx, plannedWorkoutId, steps, snapshotSource, scheduled, dateKey } = params;
   assertPrescriptionSteps(steps, scheduled, dateKey);
@@ -154,6 +155,9 @@ async function createPlannedSegments(params: {
         snapshotSource,
         goalBenchmark
       ),
+      ...(params.workoutBody
+        ? { workoutBody: params.workoutBody as Prisma.InputJsonValue }
+        : {}),
       updatedAt: new Date(),
     },
   });
@@ -191,7 +195,11 @@ async function buildPrescriptionSteps(params: {
     paceAdjusterIntervalSecPerMile: number | null;
   } | null;
   presetPaceNudgeSecPerMile?: number | null;
-}): Promise<{ steps: WorkoutStep[]; goalRacePaceSecPerMile: number | null }> {
+}): Promise<{
+  steps: WorkoutStep[];
+  goalRacePaceSecPerMile: number | null;
+  workoutBody: WorkoutBody | null;
+}> {
   const { scheduled, plan, race, athlete } = params;
   const presetPaceNudgeSecPerMile = params.presetPaceNudgeSecPerMile ?? 0;
   if (!plan) {
@@ -252,12 +260,12 @@ async function buildPrescriptionSteps(params: {
       fiveKPace: athleteFiveKPace,
     });
     if (nativeSteps.length > 0) {
-      return { steps: nativeSteps, goalRacePaceSecPerMile: null };
+      return { steps: nativeSteps, goalRacePaceSecPerMile: null, workoutBody: null };
     }
     if (scheduled.workoutType === "Easy") {
       throw new MaterializeWorkoutError(EASY_RUN_NOT_CONFIGURED);
     }
-    return { steps: [], goalRacePaceSecPerMile: null };
+    return { steps: [], goalRacePaceSecPerMile: null, workoutBody: null };
   }
 
   if (catalogueNeedsFiveK && !athleteFiveKPace) {
@@ -293,6 +301,7 @@ async function buildPrescriptionSteps(params: {
   return {
     steps: prescribed.steps,
     goalRacePaceSecPerMile: prescribed.goalRacePaceSecPerMile,
+    workoutBody: prescribed.workoutBody,
   };
 }
 
@@ -492,7 +501,7 @@ export async function materializeWorkoutForPlanDay(params: {
     return resultFromPlannedId(existing.id, "already_ready");
   }
 
-  const { steps, goalRacePaceSecPerMile } = await buildPrescriptionSteps({
+  const { steps, goalRacePaceSecPerMile, workoutBody } = await buildPrescriptionSteps({
     scheduled,
     plan,
     race,
@@ -533,6 +542,7 @@ export async function materializeWorkoutForPlanDay(params: {
         scheduled,
         dateKey,
         goalRacePaceSecPerMile,
+        workoutBody,
       });
     });
     enqueuePrescriptionNarrative(existing.id, athleteId);
@@ -566,6 +576,7 @@ export async function materializeWorkoutForPlanDay(params: {
       scheduled,
       dateKey,
       goalRacePaceSecPerMile,
+      workoutBody,
     });
 
     return pw.id;

@@ -35,7 +35,7 @@ import {
   workoutTargetTypeLabel,
 } from "@/lib/workout-generator/pace-calculator";
 import { PaceMiSplitEditor } from "@/components/workout/PaceMiSplitEditor";
-import { firstWorkPaceOffset } from "@/lib/training/catalogue-body-miles";
+import { firstWorkPaceOffset, summarizeWorkoutBody } from "@/lib/training/catalogue-body-miles";
 import { parseSplitPaceToSecPerMile, secPerMileToSplitStrings } from "@/lib/workout/pace-mi-split";
 import {
   GOAL_RACE_MP_PRESETS,
@@ -169,6 +169,7 @@ interface Workout {
   id: string;
   title: string;
   workoutType: string;
+  workoutBody?: unknown;
   description?: string;
   date?: string | null;
   workoutPushed?: boolean;
@@ -983,6 +984,11 @@ export default function WorkoutDetailPage() {
     Record<string, boolean>
   >({});
   const [editTitleDraft, setEditTitleDraft] = useState("");
+
+  const workoutBodyLines = useMemo(
+    () => (workout?.workoutBody ? summarizeWorkoutBody(workout.workoutBody) : []),
+    [workout?.workoutBody]
+  );
 
   const sortedSegments = useMemo(() => {
     if (!workout?.segments?.length) return [];
@@ -3519,6 +3525,17 @@ export default function WorkoutDetailPage() {
             </div>
           </div>
         )}
+
+        {workoutBodyLines.length > 0 ? (
+          <div className="bg-white rounded-lg border border-gray-200 p-5 mb-6">
+            <h2 className="text-base font-semibold text-gray-900 mb-1">{workout.title}</h2>
+            <ul className="text-sm text-gray-800 space-y-1.5 list-disc pl-5 m-0">
+              {workoutBodyLines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {workout.workout_catalogue &&
           workout.workoutType !== "Intervals" &&

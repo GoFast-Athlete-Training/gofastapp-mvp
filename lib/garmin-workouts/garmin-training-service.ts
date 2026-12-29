@@ -21,12 +21,14 @@ import {
   KM_PER_MILE,
   normalizePaceTargetEncodingVersion,
   paceTargetStoredToGarminSecPerKm,
+  secondsPerMileToSecondsPerKm,
 } from "../workout-generator/pace-calculator";
 import {
   isPairRecovery,
   isRecoveryTitle,
   normalizeStoredDistanceMiles,
 } from "@/lib/training/segment-summary";
+import type { WorkoutBody, WorkoutBodySegment } from "@/lib/training/workout-body-types";
 
 /** Garmin running SPEED targets: meters per second (approx. 1.2–7.5 m/s). */
 const MIN_RUN_SPEED_MPS = 1.2;
@@ -140,6 +142,126 @@ export interface Workout {
  * Assemble Garmin workout from our workout + segments
  * This is the ONLY conversion function - clean and extensible
  */
+function bodySegmentDurationValue(seg: WorkoutBodySegment): number {
+  if (seg.durationType === "TIME") {
+    return convertMinutesToSeconds(seg.durationValue);
+  }
+  if (seg.distanceUnit === "meters") {
+    return seg.durationValue;
+  }
+  return convertMilesToMeters(seg.durationValue);
+}
+
+function buildGarminStepFromBodySegment(
+  stepOrder: number,
+  seg: WorkoutBodySegment
+): GarminWorkoutStep {
+  const pseudo: WorkoutSegment = {
+    id: `body-${stepOrder}`,
+    workoutId: "body",
+    stepOrder,
+    title: seg.title,
+    intensity: seg.intensity,
+    durationType: seg.durationType,
+    durationValue:
+      seg.durationType === "TIME"
+        ? seg.durationValue
+        : seg.distanceUnit === "meters"
+          ? seg.durationValue / 1609.34
+          : seg.durationValue,
+    targets:
+      seg.paceSecPerMileLow != null && seg.paceSecPerMileHigh != null
+        ? [
+            {
+              type: "PACE",
+              valueLow: secondsPerMileToSecondsPerKm(
+                Math.min(seg.paceSecPerMileLow, seg.paceSecPerMileHigh)
+              ),
+              valueHigh: secondsPerMileToSecondsPerKm(
+                Math.max(seg.paceSecPerMileLow, seg.paceSecPerMileHigh)
+              ),
+            },
+          ]
+        : undefined,
+    paceTargetEncodingVersion: 2,
+  };
+  const step = buildSegmentStep(stepOrder, pseudo);
+  if (seg.durationType === "DISTANCE" && seg.distanceUnit === "meters") {
+    step.durationValue = bodySegmentDurationValue(seg);
+  }
+  return step;
+}
+
+function isBodyRecoverySegment(seg: WorkoutBodySegment): boolean {
+  return seg.intensity === "RECOVERY" || isRecoveryTitle(seg.title);
+}
+
+export function buildGarminStepsFromWorkoutBody(body: WorkoutBody): GarminWorkoutStep[] {
+  const steps: GarminWorkoutStep[] = [];
+  let garminStepOrder = 1;
+  for (const block of body.workBlocks) {
+    if (block.repeatCount <= 1 || block.segments.length === 0) {
+      for (const seg of block.segments) {
+        steps.push(buildGarminStepFromBodySegment(garminStepOrder++, seg));
+      }
+      continue;
+    }
+    const nested = block.segments.map((seg, idx) =>
+      buildGarminStepFromBodySegment(idx + 1, seg)
+    );
+    const skipLastRest =
+      block.segments.length > 0 &&
+      isBodyRecoverySegment(block.segments[block.segments.length - 1]!);
+    steps.push({
+      stepOrder: garminStepOrder++,
+      type: "WorkoutRepeatStep",
+      repeatType: GarminRepeatType.REPEAT_UNTIL_STEPS_CMPLT,
+      repeatValue: block.repeatCount,
+      ...(skipLastRest ? { skipLastRestStep: true } : {}),
+      steps: nested,
+    });
+  }
+  return steps;
+}
+
+export function assembleGarminWorkoutFromWorkoutBody(params: {
+  title: string;
+  workoutType: string;
+  description?: string;
+  body: WorkoutBody;
+}): GarminWorkout {
+  const steps = buildGarminStepsFromWorkoutBody(params.body);
+  let totalDistanceMeters = 0;
+  for (const block of params.body.workBlocks) {
+    const reps = Math.max(1, block.repeatCount);
+    const skipLast =
+      block.repeatCount > 1 &&
+      block.segments.length > 0 &&
+      isBodyRecoverySegment(block.segments[block.segments.length - 1]!);
+    for (let r = 0; r < reps; r++) {
+      const isLast = r === reps - 1;
+      for (let i = 0; i < block.segments.length; i++) {
+        if (isLast && skipLast && i === block.segments.length - 1) continue;
+        const seg = block.segments[i]!;
+        if (seg.durationType === "DISTANCE") {
+          totalDistanceMeters +=
+            seg.distanceUnit === "meters"
+              ? seg.durationValue
+              : convertMilesToMeters(seg.durationValue);
+        }
+      }
+    }
+  }
+  return {
+    workoutName: params.title,
+    description: params.description,
+    sport: mapWorkoutTypeToSport(params.workoutType),
+    estimatedDistanceInMeters:
+      totalDistanceMeters > 0 ? Math.round(totalDistanceMeters) : undefined,
+    steps,
+  };
+}
+
 export function assembleGarminWorkout(workout: Workout): GarminWorkout {
   const sport = mapWorkoutTypeToSport(workout.workoutType);
   

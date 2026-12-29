@@ -6,6 +6,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { newEntityId } from "@/lib/training/new-entity-id";
 import { segmentSnapshotDocumentFromDbRows } from "@/lib/training/workout-segment-snapshot";
+import { parseWorkoutBody, workoutBodyFromJsonField } from "@/lib/training/workout-body-parse";
+import type { WorkoutBody } from "@/lib/training/workout-body-types";
 import { resolveSpawnedWorkoutForPlanned } from "@/lib/training/match-planned-workout";
 
 export type ResolvedWorkoutTarget =
@@ -190,6 +192,51 @@ function snapshotFromSegments(normalized: PrescribeSegmentInput[]) {
     })),
     "segments_put"
   );
+}
+
+/** Replace prescribe workoutBody (canonical). Dual-writes segment rows for lap FK compatibility. */
+export async function replacePrescribeWorkoutBodyForAthlete(params: {
+  id: string;
+  athleteId: string;
+  body: WorkoutBody;
+}): Promise<ResolvedWorkoutTarget | null> {
+  const parsed = parseWorkoutBody(params.body);
+  if (!parsed) return null;
+  const target = await resolveWorkoutTargetForAthlete(params.id, params.athleteId);
+  if (!target) return null;
+  const json = parsed as Prisma.InputJsonValue;
+
+  if (target.kind === "standalone") {
+    await prisma.workouts.update({
+      where: { id: target.workoutId },
+      data: { workoutBody: json, updatedAt: new Date() },
+    });
+    return target;
+  }
+
+  const planned = await prisma.planned_workouts.findFirst({
+    where: { id: target.plannedWorkoutId, athleteId: params.athleteId },
+    select: { workoutPushed: true },
+  });
+  await prisma.planned_workouts.update({
+    where: { id: target.plannedWorkoutId },
+    data: {
+      workoutBody: json,
+      updatedAt: new Date(),
+      ...(planned?.workoutPushed ? { workoutEditedAfterPush: true } : {}),
+    },
+  });
+  if (target.instanceWorkoutId) {
+    await prisma.workouts.update({
+      where: { id: target.instanceWorkoutId },
+      data: { workoutBody: json, updatedAt: new Date() },
+    });
+  }
+  return target;
+}
+
+export function loadWorkoutBodyFromRow(json: unknown): WorkoutBody | null {
+  return workoutBodyFromJsonField(json);
 }
 
 /** Replace prescribe segments on planned and/or standalone instance rows. */

@@ -9,6 +9,7 @@ import { segmentSnapshotDocumentFromDbRows } from "./workout-segment-snapshot";
 
 const plannedInclude = {
   segments: { orderBy: { stepOrder: "asc" as const } },
+  workoutBody: true,
   workout_catalogue: { select: { workoutBody: true, title: true } },
 } as const;
 
@@ -106,8 +107,9 @@ function spawnedRowToApplyShape(
 export async function spawnWorkoutFromPlanned(
   planned: PlannedWorkoutForSpawn
 ): Promise<SpawnedWorkoutForApply> {
-  if (!planned.segments.length) {
-    throw new Error("Planned workout has no segments; rematerialize before spawn.");
+  const bodyJson = planned.workoutBody;
+  if (!planned.segments.length && !bodyJson) {
+    throw new Error("Planned workout has no body; rematerialize before spawn.");
   }
 
   const existing = await findSpawnedInstanceForPlanned({
@@ -150,9 +152,14 @@ export async function spawnWorkoutFromPlanned(
         nOffset: planned.nOffset,
         planCycleIndex: planned.planCycleIndex,
         segmentSnapshotJson: snapshot,
+        ...(bodyJson ? { workoutBody: bodyJson } : {}),
         updatedAt: new Date(),
       },
     });
+
+    if (!planned.segments.length) {
+      return;
+    }
 
     await tx.workout_segments.createMany({
       data: planned.segments.map((s) => ({

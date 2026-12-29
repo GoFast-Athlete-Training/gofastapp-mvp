@@ -6,9 +6,11 @@ import { requireAthleteFromBearer } from "@/lib/training/require-athlete";
 import { Prisma } from "@prisma/client";
 import {
   replacePrescribeSegmentsForAthlete,
+  replacePrescribeWorkoutBodyForAthlete,
   resolveWorkoutTargetForAthlete,
   type PrescribeSegmentInput,
 } from "@/lib/training/workout-or-planned-resolve";
+import { parseWorkoutBody } from "@/lib/training/workout-body-parse";
 import {
   canonicalizeSegmentsForPersist,
   workoutStepsToPrescribeInput,
@@ -146,11 +148,14 @@ export async function GET(request: NextRequest, ctx: Ctx) {
     }
 
     const segments = "segments" in workout && Array.isArray(workout.segments) ? workout.segments : [];
+    const workoutBody =
+      "workoutBody" in workout ? (workout as { workoutBody: unknown }).workoutBody : null;
     return NextResponse.json({
       workout: {
         id: workout.id,
         title: workout.title,
         workoutType: workout.workoutType,
+        workoutBody,
         segments,
       },
     });
@@ -179,6 +184,27 @@ export async function PUT(request: NextRequest, ctx: Ctx) {
       body = await request.json();
     } catch {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
+    if (
+      body &&
+      typeof body === "object" &&
+      "workoutBody" in body &&
+      (body as { workoutBody: unknown }).workoutBody != null
+    ) {
+      const parsed = parseWorkoutBody((body as { workoutBody: unknown }).workoutBody);
+      if (!parsed) {
+        return NextResponse.json({ error: "Invalid workoutBody" }, { status: 400 });
+      }
+      const target = await replacePrescribeWorkoutBodyForAthlete({
+        id: workoutId,
+        athleteId: auth.athlete.id,
+        body: parsed,
+      });
+      if (!target) {
+        return NextResponse.json({ error: "Workout not found" }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, workoutBody: parsed });
     }
 
     const segmentsPayload = Array.isArray(body)

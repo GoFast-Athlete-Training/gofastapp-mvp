@@ -79,6 +79,18 @@ function parseCanonicalSegment(raw: Record<string, unknown>): WorkoutBodySegment
   const durationValue = Number(raw.durationValue);
   if (!Number.isFinite(durationValue) || durationValue < 0) return null;
   const pace = legPaceFields(raw);
+  const lowRaw = raw.paceSecPerMileLow;
+  const highRaw = raw.paceSecPerMileHigh;
+  const paceBand =
+    lowRaw != null &&
+    highRaw != null &&
+    Number.isFinite(Number(lowRaw)) &&
+    Number.isFinite(Number(highRaw))
+      ? {
+          paceSecPerMileLow: Math.round(Number(lowRaw)),
+          paceSecPerMileHigh: Math.round(Number(highRaw)),
+        }
+      : {};
   return {
     title,
     durationType,
@@ -90,6 +102,7 @@ function parseCanonicalSegment(raw: Record<string, unknown>): WorkoutBodySegment
           ? "miles"
           : undefined,
     ...pace,
+    ...paceBand,
     hrTargetBpm: parseHrTarget(raw.hrTargetBpm, raw),
     intensity: normalizeIntensity(raw.intensity, title),
   };

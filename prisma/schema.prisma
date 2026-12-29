@@ -3754,6 +3754,8 @@ model planned_workouts {
   /// Athlete edited prescribe after push — show ready CTA again for (Updated) re-send.
   workoutEditedAfterPush    Boolean             @default(false)
   segmentSnapshotJson       Json?
+  /// Prescribed structure + stamped pace bands (canonical for plan days).
+  workoutBody               Json?
   prescriptionNarrative     String?
   /// Execution pointer — workouts.id string, not a Prisma FK. Set on Garmin bolt-on.
   workoutId                 String?
@@ -3892,6 +3894,8 @@ model workouts {
   segmentExecutionSegmentCount    Int?
   /// Frozen prescription segments at last materialize/send (segments table remains FK source for edits).
   segmentSnapshotJson               Json?
+  /// Prescribed structure + stamped pace bands.
+  workoutBody                       Json?
   /// True after Garmin accepts the workout and the calendar schedule.
   workoutPushed                     Boolean             @default(false)
   /// Garmin Training API workout id. A resend updates this workout.

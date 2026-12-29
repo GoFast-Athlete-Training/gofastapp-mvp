@@ -26,6 +26,10 @@ export type WorkoutBodySegment = {
   goalRacePace?: boolean;
   hrTargetBpm?: number | null;
   intensity: WorkoutLegIntensity;
+  /** Stamped planned/built pace band (sec/mi). Faster bound = lower seconds. */
+  paceSecPerMileLow?: number | null;
+  /** Stamped planned/built pace band (sec/mi). Slower bound = higher seconds. */
+  paceSecPerMileHigh?: number | null;
 };
 
 export type WorkoutBodyWorkBlock = {

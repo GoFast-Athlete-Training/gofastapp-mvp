@@ -60,11 +60,27 @@ export function summarizeWorkoutBody(json: unknown): string[] {
   return lines;
 }
 
+function formatPaceBand(seg: WorkoutBodySegment): string | null {
+  const low = seg.paceSecPerMileLow;
+  const high = seg.paceSecPerMileHigh;
+  if (low == null || high == null) return null;
+  const fmt = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = String(sec % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  };
+  return `${fmt(Math.min(low, high))}–${fmt(Math.max(low, high))}`;
+}
+
 function formatSegment(seg: WorkoutBodySegment): string {
-  if (seg.goalRacePace) return `${seg.title}: goal race pace`;
-  if (seg.durationType === "TIME") return `${seg.title}: ${seg.durationValue} min`;
-  if (seg.distanceUnit === "meters") return `${seg.title}: ${Math.round(seg.durationValue)}m`;
-  return `${seg.title}: ${Math.round(seg.durationValue * 100) / 100} mi`;
+  const band = formatPaceBand(seg);
+  let base: string;
+  if (seg.goalRacePace) base = `${seg.title}: goal race pace`;
+  else if (seg.durationType === "TIME") base = `${seg.title}: ${seg.durationValue} min`;
+  else if (seg.distanceUnit === "meters")
+    base = `${seg.title}: ${Math.round(seg.durationValue)} m`;
+  else base = `${seg.title}: ${Math.round(seg.durationValue * 100) / 100} mi`;
+  return band ? `${base} @ ${band}` : base;
 }
 
 export function firstWorkPaceOffset(json: unknown): number | null {

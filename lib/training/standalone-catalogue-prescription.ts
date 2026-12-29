@@ -9,6 +9,7 @@ import {
   prescribeFromWorkoutBody,
   resolveCatalogueWorkoutBody,
 } from "./prescribe-workout-body";
+import { stampWorkoutBodyForPrescription } from "./stamp-workout-body";
 import { resolveGoalRacePace } from "./goal-pace-calculator";
 import type { WorkoutBody } from "./workout-body-types";
 import {
@@ -96,7 +97,11 @@ export function prescribeCatalogueEntry(params: {
   goal: PrescriptionGoalContext | null;
   planCycleIndex?: number | null;
   presetPaceNudgeSecPerMile?: number | null;
-}): { steps: WorkoutStep[]; goalRacePaceSecPerMile: number | null } {
+}): {
+  steps: WorkoutStep[];
+  goalRacePaceSecPerMile: number | null;
+  workoutBody: WorkoutBody;
+} {
   const body = resolveCatalogueWorkoutBody(params.entry);
   if (!body) {
     throw new Error(
@@ -110,6 +115,15 @@ export function prescribeCatalogueEntry(params: {
   }
 
   const paceAdjuster = parseAthletePaceAdjuster(params.athlete);
+  const workoutBody = stampWorkoutBodyForPrescription({
+    body,
+    workoutType: params.entry.workoutType,
+    scheduleMiles: params.scheduleMiles,
+    anchorSecondsPerMile: anchors.anchorSecPerMile,
+    racePaceSecondsPerMile: anchors.goalRacePaceSecPerMile,
+    paceAdjuster,
+    presetPaceNudgeSecPerMile: params.presetPaceNudgeSecPerMile ?? 0,
+  });
   const steps = prescribeFromWorkoutBody({
     entry: params.entry,
     body,
@@ -123,6 +137,7 @@ export function prescribeCatalogueEntry(params: {
   return {
     steps,
     goalRacePaceSecPerMile: anchors.goalRacePaceSecPerMile,
+    workoutBody,
   };
 }
 

@@ -22,6 +22,7 @@ import {
   normalizePaceTargetEncodingVersion,
   storedPaceSecondsKmToSecondsPerMile,
 } from "@/lib/workout-generator/pace-calculator";
+import { ensureWorkoutSegmentsFromBody } from "@/lib/training/sync-segments-from-body";
 
 export type SegmentExecutionStatus = "ALIGNED" | "ALIGNMENT_FAILED";
 
@@ -252,6 +253,17 @@ export async function parseActivityToSegmentExecution(params: {
   }
 
   if (!workout.segments.length) {
+    await ensureWorkoutSegmentsFromBody(workout.id);
+    const reloaded = await prisma.workouts.findUnique({
+      where: { id: workout.id },
+      include: { segments: { orderBy: { stepOrder: "asc" } } },
+    });
+    if (reloaded) {
+      workout.segments = reloaded.segments;
+    }
+  }
+
+  if (!workout.segments.length) {
     await recordAlignmentFailure({
       workout,
       lapCount: 0,
@@ -260,7 +272,7 @@ export async function parseActivityToSegmentExecution(params: {
     return {
       ok: false,
       status: "NO_SEGMENTS",
-      message: "Workout has no prescribed segments",
+      message: "Workout has no prescribed body",
     };
   }
 

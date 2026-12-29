@@ -77,7 +77,7 @@ export async function loadPlannedWorkoutDetailForAthlete(params: {
   if (!planned) return null;
 
   if (
-    planned.segments.length === 0 &&
+    (!planned.workoutBody || planned.segments.length === 0) &&
     planned.planId &&
     planned.date &&
     planned.workoutType !== "Race"
@@ -167,6 +167,7 @@ export async function loadPlannedWorkoutDetailForAthlete(params: {
     segmentExecutionLapCount: instance?.segmentExecutionLapCount ?? null,
     segmentExecutionSegmentCount: instance?.segmentExecutionSegmentCount ?? null,
     segmentSnapshotJson: planned.segmentSnapshotJson ?? instance?.segmentSnapshotJson ?? null,
+    workoutBody: instance?.workoutBody ?? planned.workoutBody ?? null,
     completedActivitySummaryJson: instance?.completedActivitySummaryJson ?? null,
     completedActivityDetailJson: instance?.completedActivityDetailJson ?? null,
     analysisJson: instance?.analysisJson ?? null,

@@ -1,0 +1,6 @@
+-- Segment tables retained until workout_segment_laps is migrated off segmentId FK.
+-- Canonical prescribe JSON lives on planned_workouts.workoutBody and workouts.workoutBody.
+-- Run a named backfill + lap FK project before applying drops below.
+--
+-- DROP TABLE IF EXISTS "planned_workout_segments";
+-- DROP TABLE IF EXISTS "workout_segments";
