@@ -62,14 +62,14 @@ export type OpportunityDto = {
   shareUrl: string;
 };
 
-/** Brand browse + public share — never includes staff-only `concept`. */
-export type PublicOpportunityDto = Omit<OpportunityDto, "concept">;
+/** Brand browse + public share — never includes staff-only `concept` or BD `participationAsk`. */
+export type PublicOpportunityDto = Omit<OpportunityDto, "concept" | "participationAsk">;
 
 export function serializePublicOpportunity(row: runhuddle_activations): PublicOpportunityDto {
   const full = serializeOpportunity(row);
   const publicCopy =
     full.publicDescription?.trim() || full.description?.trim() || full.name.trim();
-  const { concept: _concept, ...rest } = full;
+  const { concept: _concept, participationAsk: _ask, ...rest } = full;
   return {
     ...rest,
     description: publicCopy,

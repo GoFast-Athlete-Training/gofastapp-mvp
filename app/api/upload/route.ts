@@ -1,4 +1,6 @@
 import { put } from '@vercel/blob';
+import { registerGofastPublicImageUpload } from '@/lib/gofast-public-images/register-upload';
+import { parseGofastPublicImageKind } from '@/lib/gofast-public-images/kind';
 import { NextRequest, NextResponse } from 'next/server';
 
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -59,6 +61,22 @@ export async function POST(request: NextRequest) {
       addRandomSuffix: true,
       token,
     });
+
+    if (kind === 'image') {
+      const imageKind =
+        parseGofastPublicImageKind(formData.get('publicImageKind')) ?? 'public_header';
+      try {
+        await registerGofastPublicImageUpload({
+          kind: imageKind,
+          url: blob.url,
+          blobPathname: blob.pathname,
+          contentType: file.type,
+          sizeBytes: file.size,
+        });
+      } catch (libraryErr) {
+        console.error('Public image library register failed:', libraryErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,

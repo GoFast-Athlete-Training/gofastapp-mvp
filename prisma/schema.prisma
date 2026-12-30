@@ -2049,6 +2049,27 @@ enum ActivationHostMode {
   SEEKING_STORE
 }
 
+/// Public-facing hero/header images stored on Blob — not logo or profile.
+enum GofastPublicImageKind {
+  race_header
+  public_header
+}
+
+/// First-class Prod image library row; entity URL columns remain pointers.
+model gofast_public_images {
+  id                String                @id @default(cuid())
+  kind              GofastPublicImageKind
+  url               String                @unique
+  blobPathname      String?
+  contentType       String?
+  sizeBytes         Int?
+  uploadedByStaffId String?
+  createdAt         DateTime              @default(now())
+
+  @@index([kind])
+  @@index([url])
+}
+
 /// Run Huddle activation — single shared catalog row (Prod canon).
 model runhuddle_activations {
   id                    String                      @id @default(cuid())

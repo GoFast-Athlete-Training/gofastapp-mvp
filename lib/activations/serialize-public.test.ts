@@ -58,5 +58,8 @@ describe("serializePublicOpportunity", () => {
     assert.equal("concept" in pub, false);
     assert.equal(pub.description, "Public athlete-facing copy");
     assert.equal(pub.publicDescription, "Public athlete-facing copy");
+    assert.equal("participationAsk" in pub, false);
+    assert.equal(pub.tagline, "Hook");
+    assert.equal(pub.positioning, "Why");
   });
 });
