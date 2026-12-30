@@ -5,6 +5,8 @@ import {
 } from "@/lib/activations/activation-brief";
 import { parseCivilDay, dayFromIsoOrCivil } from "@/lib/activations/civil-day";
 import type { ClubParticipantSnap } from "@/lib/activations/participation";
+import { athleteCityToSlug, inferRegionSlugFromCitySlug } from "@/lib/region-slug";
+import { normalizeCityState } from "@/lib/utils/parseAddress";
 import type { ActivationHostMode } from "@prisma/client";
 
 export type ParsedActivationCreate = {
@@ -125,9 +127,15 @@ export function parseActivationCreateBody(
       proposedDay: parseCivilDay(body.proposedDay) ?? dayFromIsoOrCivil(body.proposedDate),
       localStartTime: parseLocalStartTime(body.localStartTime),
       venueAddress: asString(body.venueAddress),
-      city: asString(body.city),
-      state: asString(body.state),
-      regionSlug: asString(body.regionSlug),
+      ...(() => {
+        const norm = normalizeCityState(asString(body.city), asString(body.state));
+        const city = norm.city;
+        const state = norm.state;
+        const regionSlug =
+          asString(body.regionSlug) ??
+          inferRegionSlugFromCitySlug(athleteCityToSlug(city, state));
+        return { city, state, regionSlug };
+      })(),
       hostMode,
       hostStoreName,
       raceRegistryId: asString(body.raceRegistryId),

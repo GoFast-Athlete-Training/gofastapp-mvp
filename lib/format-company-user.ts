@@ -4,6 +4,7 @@ import {
   isExternallyContactableEmail,
 } from '@/lib/athlete-contact-email';
 import { deriveAmbassadorPayoutPrepStatus } from '@/lib/ambassador-payout-prep';
+import type { AthleteAcquisitionOrigin } from '@prisma/client';
 
 type AthleteRow = {
   id: string;
@@ -30,6 +31,7 @@ type AthleteRow = {
   role?: string | null;
   paypalEmail?: string | null;
   ambassadorPayoutPrepCompletedAt?: Date | null;
+  acquisitionOrigin?: AthleteAcquisitionOrigin;
 };
 
 function hasPersonalInfoComplete(athlete: AthleteRow): boolean {
@@ -87,6 +89,7 @@ export function formatCompanyUser(athlete: AthleteRow) {
       ambassadorPayoutPrepCompletedAt: athlete.ambassadorPayoutPrepCompletedAt ?? null,
     }),
     ambassadorPayoutPrepCompletedAt: athlete.ambassadorPayoutPrepCompletedAt?.toISOString() ?? null,
+    acquisitionOrigin: athlete.acquisitionOrigin ?? 'ORGANIC',
     garmin: {
       connected: !!(athlete.garmin_access_token && athlete.garmin_access_token.length > 0),
       userId: athlete.garmin_user_id || undefined,

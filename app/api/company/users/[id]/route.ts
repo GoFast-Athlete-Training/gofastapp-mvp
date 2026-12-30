@@ -5,6 +5,8 @@ import { adminAuth } from '@/lib/firebaseAdmin';
 import { prisma } from '@/lib/prisma';
 import { getAthleteById } from '@/lib/domain-athlete';
 import { formatCompanyUser } from '@/lib/format-company-user';
+import { parseAthleteAcquisitionOrigin } from '@/lib/parse-acquisition-origin';
+import type { AthleteAcquisitionOrigin } from '@prisma/client';
 
 // CORS headers for GoFastCompany HQ
 const corsHeaders = {
@@ -93,6 +95,8 @@ export async function GET(
       garmin_user_id: athlete.garmin_user_id,
       garmin_connected_at: athlete.garmin_connected_at,
       garmin_last_sync_at: athlete.garmin_last_sync_at,
+      acquisitionOrigin: (athlete as { acquisitionOrigin?: AthleteAcquisitionOrigin })
+        .acquisitionOrigin,
     });
 
     return NextResponse.json(
@@ -111,6 +115,104 @@ export async function GET(
         error: 'Server error',
         details: err?.message 
       },
+      { status: 500, headers: corsHeaders }
+    );
+  }
+}
+
+/**
+ * PATCH /api/company/users/[id]
+ * App Management / Company staff — scalar ops fields (e.g. acquisitionOrigin).
+ */
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: 'Missing user id' },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader?.startsWith('Bearer ')) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
+    try {
+      await adminAuth.verifyIdToken(authHeader.substring(7));
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Invalid token';
+      console.error('❌ COMPANY USERS PATCH: Token verification failed:', message);
+      return NextResponse.json(
+        { success: false, error: 'Invalid token' },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
+    let body: Record<string, unknown>;
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid JSON' },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    const origin = parseAthleteAcquisitionOrigin(body.acquisitionOrigin);
+    if (!origin) {
+      return NextResponse.json(
+        { success: false, error: 'acquisitionOrigin must be ORGANIC or WAS_PROSPECTED' },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    const athlete = await prisma.athlete.update({
+      where: { id },
+      data: { acquisitionOrigin: origin },
+      select: {
+        id: true,
+        firebaseId: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        gofastHandle: true,
+        birthday: true,
+        gender: true,
+        city: true,
+        state: true,
+        primarySport: true,
+        photoURL: true,
+        bio: true,
+        instagram: true,
+        createdAt: true,
+        updatedAt: true,
+        garmin_access_token: true,
+        garmin_user_id: true,
+        garmin_connected_at: true,
+        garmin_last_sync_at: true,
+        acquisitionOrigin: true,
+      },
+    });
+
+    const formattedAthlete = formatCompanyUser(athlete);
+
+    return NextResponse.json(
+      { success: true, athlete: formattedAthlete },
+      { headers: corsHeaders }
+    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    console.error('❌ COMPANY USERS PATCH: Error:', err);
+    return NextResponse.json(
+      { success: false, error: 'Server error', details: message },
       { status: 500, headers: corsHeaders }
     );
   }

@@ -54,6 +54,12 @@ enum AthletePublicProfileType {
   GOFAST_WITH_ME
 }
 
+/// How the athlete entered the product (app-management prospect match vs organic signup).
+enum AthleteAcquisitionOrigin {
+  ORGANIC
+  WAS_PROSPECTED
+}
+
 /// Plan-scoped custom workouts — not catalogue items.
 enum PlanCustomWorkoutVisibility {
   PRIVATE
@@ -147,6 +153,8 @@ model Athlete {
   instagramLastSyncedAt   DateTime?
   /// Runner public landing tier at gofast handle slug.
   profilePublicType       AthletePublicProfileType @default(STANDARD)
+  /// Staff-editable — e.g. matched from CRM prospect vs organic signup.
+  acquisitionOrigin       AthleteAcquisitionOrigin @default(ORGANIC)
   /// Find Athletes / location filters — PRIVATE default; click-through profiles unchanged.
   profileDiscoverability  ProfileDiscoverability   @default(PRIVATE)
   /// Athlete-authored coaching page (programs/offerings on athlete_coach_* tables).

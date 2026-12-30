@@ -3,21 +3,7 @@
  * for CityRun meetup fields (street, city, state, zip, listing slug).
  */
 
-function normalizeCityState(
-  city: string | null,
-  state: string | null
-): { city: string | null; state: string | null } {
-  const c = (city ?? "").toLowerCase().trim();
-  const s = (state ?? "").toUpperCase().trim();
-
-  const isDC =
-    c === "dc" ||
-    c === "district of columbia" ||
-    ((c === "washington" || c === "washington dc" || c === "washington, dc") && s === "DC");
-
-  if (isDC) return { city: "dc", state: null };
-  return { city: city ?? null, state: state ?? null };
-}
+import { normalizeCityState } from "@/lib/utils/parseAddress";
 
 export type GoogleAddressComponent = {
   long_name: string;

@@ -1,4 +1,4 @@
-import { toCitySlug } from '@/lib/seriesSlug';
+import { toCitySlug, toCitySlugFromParts } from '@/lib/seriesSlug';
 
 /** Metro batch key for DC-area city slugs (matches seeded `regions.slug`). */
 export const DMV_REGION_SLUG = 'dmv';
@@ -35,8 +35,7 @@ export function athleteCityToSlug(
   if (!trimmedCity) return 'unknown';
   const trimmedState = state?.trim();
   if (trimmedState) {
-    const combined = toCitySlug(`${trimmedCity} ${trimmedState}`);
-    if (combined !== 'unknown') return combined;
+    return toCitySlugFromParts(trimmedCity, trimmedState);
   }
   return toCitySlug(trimmedCity);
 }

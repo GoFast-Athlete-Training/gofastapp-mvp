@@ -1,25 +1,49 @@
 /**
  * Normalize city/state for staff-facing address fields.
- * Washington DC is stored as city="Washington DC", state=null — avoids ambiguous plain
- * "Washington" while keeping DC out of the state field. Slug derivation (`dc`) happens
- * separately via generateCitySlugFromParts / toCitySlug at mutation time.
+ * Federal district: city **DC**, state **null** (DC is not a state; "Washington" is not stored as city).
+ * Slug `dc` comes from generateCitySlugFromParts / toCitySlugFromParts.
  */
 export function normalizeCityState(
   city: string | null,
   state: string | null
 ): { city: string | null; state: string | null } {
-  const c = (city ?? "").toLowerCase().trim();
-  const s = (state ?? "").toUpperCase().trim();
+  const rawCity = city?.trim() ?? "";
+  const rawState = state?.trim() ?? "";
+  const c = rawCity.toLowerCase().replace(/\./g, "").replace(/,/g, "").replace(/\s+/g, " ");
+  const s = rawState.toUpperCase();
 
-  const isDC =
+  if (s === "WA" && c === "washington") {
+    return { city: "Washington", state: "WA" };
+  }
+
+  const isDcMetro =
     c === "dc" ||
+    c === "d c" ||
     c === "district of columbia" ||
     c === "washington dc" ||
+    c === "washington d c" ||
     c === "washington, dc" ||
-    ((c === "washington" || c === "washington dc" || c === "washington, dc") && s === "DC");
+    c === "washington" ||
+    s === "DC" ||
+    s === "DISTRICT OF COLUMBIA";
 
-  if (isDC) return { city: "Washington DC", state: null };
-  return { city: city ?? null, state: state ?? null };
+  if (isDcMetro && s !== "WA") {
+    return { city: "DC", state: null };
+  }
+
+  return {
+    city: rawCity || null,
+    state: s || null,
+  };
+}
+
+/** Display label for UI (metro name may differ from stored city). */
+export function formatCivilPlace(city: string | null, state: string | null): string | null {
+  const norm = normalizeCityState(city, state);
+  if (!norm.city && !norm.state) return null;
+  if (norm.city === "DC" && !norm.state) return "Washington, DC";
+  const parts = [norm.city, norm.state].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
 }
 
 /**
@@ -177,16 +201,11 @@ export function generateCitySlug(city: string | null): string {
 export function generateCitySlugFromParts(city: string | null, state: string | null): string {
   if (!city) return "";
 
-  const normalizedCity = city.toLowerCase().trim();
-  const normalizedState = (state || "").toUpperCase().trim();
+  const normalized = normalizeCityState(city, state);
+  const normalizedCity = (normalized.city ?? "").toLowerCase().trim();
+  const normalizedState = (normalized.state ?? "").toUpperCase().trim();
 
-  if (
-    normalizedCity === "district of columbia" ||
-    normalizedCity === "dc" ||
-    normalizedCity === "washington dc" ||
-    normalizedCity === "washington, dc" ||
-    (normalizedCity === "washington" && normalizedState === "DC")
-  ) {
+  if (normalizedCity === "dc" && !normalizedState) {
     return "dc";
   }
 

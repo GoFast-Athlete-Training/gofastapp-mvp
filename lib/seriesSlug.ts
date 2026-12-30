@@ -11,6 +11,31 @@ export function slugifySegment(s: string): string {
     .slice(0, 48);
 }
 
+/** State-aware city slug — prefer this when city and state are separate fields. */
+export function toCitySlugFromParts(
+  city: string | null | undefined,
+  state?: string | null | undefined,
+): string {
+  const c = (city ?? "").trim();
+  if (!c) return "unknown";
+  const s = (state ?? "").trim().toUpperCase();
+  if (s === "WA" && /^washington$/i.test(c)) {
+    return slugifySegment("washington") || "washington";
+  }
+  if (/^dc$/i.test(c) && !s) return "dc";
+  if (
+    /^washington$/i.test(c) ||
+    /^dc$/i.test(c) ||
+    /district of columbia/i.test(c) ||
+    /washington\s*d\s*c/i.test(c) ||
+    s === "DC" ||
+    s === "DISTRICT OF COLUMBIA"
+  ) {
+    if (s !== "WA") return "dc";
+  }
+  return toCitySlug(c);
+}
+
 /** Map city text to gofast city slug (dc, arlington, …). Keep in sync with GoFastCompany lib/acqRunSeries.ts */
 export function toCitySlug(raw: string | null | undefined): string {
   if (raw == null || !String(raw).trim()) return "unknown";
@@ -25,7 +50,6 @@ export function toCitySlug(raw: string | null | undefined): string {
     dc: "dc",
     dcc: "dc",
     "washington dc": "dc",
-    washington: "dc",
     "washington d c": "dc",
     "d c": "dc",
     "district of columbia": "dc",
