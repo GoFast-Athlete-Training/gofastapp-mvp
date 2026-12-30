@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
       firebaseId: null,
       email: null,
       profileDiscoverability: 'PRIVATE',
-      isGoFastWithMe: false,
+      profilePublicType: 'STANDARD',
       ...patchScalars,
     } as Prisma.AthleteUncheckedCreateInput,
     select: newUserSeedSelect,

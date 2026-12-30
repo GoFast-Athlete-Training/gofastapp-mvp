@@ -1,4 +1,8 @@
 import type { Prisma, ProfileDiscoverability } from '@prisma/client';
+import {
+  parseProfilePublicType,
+  resolveProfilePublicTypeFromIntake,
+} from '@/lib/athlete-profile/public-profile-type';
 
 const TRIM_NULL = (v: unknown): string | null | undefined => {
   if (v === undefined) return undefined;
@@ -109,8 +113,12 @@ export function buildOwnerProfilePatch(body: Record<string, unknown>): Prisma.At
     }
   }
 
-  if (body.isGoFastWithMe !== undefined) {
-    data.isGoFastWithMe = BOOL(body.isGoFastWithMe);
+  const intakeType = resolveProfilePublicTypeFromIntake(body);
+  if (intakeType.profilePublicType) {
+    data.profilePublicType = intakeType.profilePublicType;
+  } else {
+    const onlyType = parseProfilePublicType(body.profilePublicType);
+    if (onlyType) data.profilePublicType = onlyType;
   }
   if (body.profileDiscoverability !== undefined) {
     const v = String(body.profileDiscoverability).trim().toUpperCase();

@@ -86,7 +86,7 @@ function buildProfileCard(profile: ShareHubProfileStatus): ShareCreatorCardModel
       state: "share",
       statusLine: `@${profile.gofastHandle} · slim public page only`,
       primaryLabel: "Set up GoFast With Me",
-      primaryHref: "/profile/spine",
+      primaryHref: "/profile/gofast-with-me",
       secondaryLabel: profile.publicPageUrl ? "View slim page" : undefined,
       secondaryHref: profile.publicPageUrl ?? undefined,
     };
@@ -116,7 +116,7 @@ function buildProfileCard(profile: ShareHubProfileStatus): ShareCreatorCardModel
     state: "manage",
     statusLine,
     primaryLabel: "Edit GoFast With Me",
-    primaryHref: "/profile/spine",
+    primaryHref: "/profile/gofast-with-me",
     secondaryLabel: profile.publicPageUrl ? "View public page" : "Profile & share",
     secondaryHref: profile.publicPageUrl ?? "/profile/share",
   };

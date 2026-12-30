@@ -135,7 +135,7 @@ export default function ShareWithCommunityPage() {
             Opt in for full public hydrate — races, runs, training, and follow at your handle URL.
           </p>
           <Link
-            href="/profile/spine"
+            href="/profile/gofast-with-me"
             className="mt-3 inline-flex text-sm font-semibold text-orange-700 hover:text-orange-800"
           >
             Edit GoFast With Me profile →

@@ -11,7 +11,7 @@ export const athletePublicSlimSelect = {
   state: true,
   bio: true,
   aboutMe: true,
-  isGoFastWithMe: true,
+  profilePublicType: true,
 } as const;
 
 export const athletePublicIdentitySelect = {

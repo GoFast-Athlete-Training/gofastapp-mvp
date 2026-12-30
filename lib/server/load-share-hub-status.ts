@@ -16,7 +16,7 @@ export async function loadShareHubStatus(athleteId: string): Promise<ShareHubSta
         select: {
           gofastHandle: true,
           publicSlug: true,
-          isGoFastWithMe: true,
+          profilePublicType: true,
         },
       }),
       prisma.training_plans.findFirst({
@@ -91,8 +91,8 @@ export async function loadShareHubStatus(athleteId: string): Promise<ShareHubSta
     profile: {
       hasHandle: !!handle,
       gofastHandle: handle,
-      isGoFastContainer: athlete?.isGoFastWithMe ?? false,
-      isGoFastWithMe: athlete?.isGoFastWithMe ?? false,
+      isGoFastContainer: athlete?.profilePublicType === 'GOFAST_WITH_ME',
+      isGoFastWithMe: athlete?.profilePublicType === 'GOFAST_WITH_ME',
       publicPageUrl: athlete ? athletePublicProfileUrl(athlete) : null,
       upcomingPublicRuns: upcomingHostedRunCount,
       publishedPlans: publishedPlans.length,

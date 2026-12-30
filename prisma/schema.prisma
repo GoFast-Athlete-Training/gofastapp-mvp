@@ -48,6 +48,12 @@ enum ProfileDiscoverability {
   PUBLIC
 }
 
+/// Runner host landing tier — slim vs full GoFast With Me hydrate + follow.
+enum AthletePublicProfileType {
+  STANDARD
+  GOFAST_WITH_ME
+}
+
 /// Plan-scoped custom workouts — not catalogue items.
 enum PlanCustomWorkoutVisibility {
   PRIVATE
@@ -139,8 +145,8 @@ model Athlete {
   instagramTokenExpiresAt DateTime?
   instagramConnectedAt    DateTime?
   instagramLastSyncedAt   DateTime?
-  /// Opt-in: full GoFast With Me public page + followers at runner slug.
-  isGoFastWithMe          Boolean                  @default(false)
+  /// Runner public landing tier at gofast handle slug.
+  profilePublicType       AthletePublicProfileType @default(STANDARD)
   /// Find Athletes / location filters — PRIVATE default; click-through profiles unchanged.
   profileDiscoverability  ProfileDiscoverability   @default(PRIVATE)
   /// Athlete-authored coaching page (programs/offerings on athlete_coach_* tables).

@@ -19,7 +19,7 @@ export async function resolveFollowTargetBySlug(rawHandle: string): Promise<Foll
   if (!slug) return null;
 
   const athlete = await resolveAthleteByPublicSlug(slug);
-  if (!athlete?.isGoFastWithMe) return null;
+  if (!athlete || athlete.profilePublicType !== 'GOFAST_WITH_ME') return null;
   const publicSegment = athletePublicSlugSegment(athlete);
   if (!publicSegment) return null;
 

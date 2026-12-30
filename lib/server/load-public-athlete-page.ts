@@ -33,6 +33,10 @@ import {
 import { listPublicUpcomingRunsForAthlete } from '@/lib/public-athlete-upcoming-runs';
 import { listPublishedActivityPosts } from '@/lib/gofast-with-me/activity-posts';
 import { coachStorefrontAvailable } from '@/lib/athlete-coach/coach-storefront-available';
+import {
+  isGoFastWithMeProfile,
+  profileTierFromPublicType,
+} from '@/lib/athlete-profile/public-profile-type';
 
 const METERS_PER_MILE = 1609.344;
 
@@ -155,9 +159,10 @@ export async function loadAthletePublicProfile(rawHandle: string) {
     instagramConnected: Boolean(athlete.instagramUserId),
   };
 
-  if (!athlete.isGoFastWithMe) {
+  if (!isGoFastWithMeProfile(athlete.profilePublicType)) {
     return {
-      profileTier: 'slim' as const,
+      profilePublicType: athlete.profilePublicType,
+      profileTier: profileTierFromPublicType(athlete.profilePublicType),
       isGoFastWithMe: false,
       isGoFastContainer: false,
       hostAthleteId: athlete.id,
@@ -502,7 +507,7 @@ export async function loadAthletePublicProfile(rawHandle: string) {
     coachingPageUrl,
   });
 
-  if (athlete.isGoFastWithMe) {
+  if (isGoFastWithMeProfile(athlete.profilePublicType)) {
     publicActions.unshift({
       label: followAthleteHeadline(athlete.firstName, athlete.gofastHandle ?? 'Athlete'),
       href: `${getGoFastAppPublicUrl().replace(/\/$/, '')}/follow/${encodeURIComponent(segment)}`,
@@ -510,7 +515,8 @@ export async function loadAthletePublicProfile(rawHandle: string) {
   }
 
   return {
-    profileTier: 'full' as const,
+    profilePublicType: athlete.profilePublicType,
+    profileTier: profileTierFromPublicType(athlete.profilePublicType),
     isGoFastWithMe: true,
     isGoFastContainer: true,
     hostAthleteId: athlete.id,

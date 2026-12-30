@@ -1,4 +1,5 @@
 import type { Prisma, ProfileDiscoverability } from '@prisma/client';
+import { resolveProfilePublicTypeFromIntake } from '@/lib/athlete-profile/public-profile-type';
 import { normalizeGoFastWithMeSlug } from '@/lib/gofast-with-me/gofast-with-me-url-service';
 
 const TRIM_NULL = (v: unknown): string | null | undefined => {
@@ -110,8 +111,9 @@ export function buildNewUserSeedPatch(
     const handle = normalizeGoFastWithMeSlug(String(body.gofastHandle));
     if (handle) data.gofastHandle = handle;
   }
-  if (body.isGoFastWithMe !== undefined) {
-    data.isGoFastWithMe = BOOL(body.isGoFastWithMe);
+  const intakeType = resolveProfilePublicTypeFromIntake(body);
+  if (intakeType.profilePublicType) {
+    data.profilePublicType = intakeType.profilePublicType;
   }
   if (body.openToPartnerships !== undefined) {
     data.openToPartnerships = body.openToPartnerships === null ? null : BOOL(body.openToPartnerships);
@@ -143,7 +145,7 @@ export const newUserSeedSelect = {
   bio: true,
   tagline: true,
   whyIRun: true,
-  isGoFastWithMe: true,
+  profilePublicType: true,
   profileDiscoverability: true,
   instagramUsername: true,
   instagram: true,

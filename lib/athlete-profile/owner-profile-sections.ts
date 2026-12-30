@@ -1,13 +1,19 @@
 /** Group flat Athlete owner select into three product surfaces (DB stays flat). */
 
+import { isGoFastWithMeProfile } from '@/lib/athlete-profile/public-profile-type';
+import type { AthletePublicProfileType } from '@prisma/client';
+
 type Row = Record<string, unknown>;
 
 export function groupOwnerProfileSections(row: Row) {
+  const profilePublicType =
+    (row.profilePublicType as AthletePublicProfileType | undefined) ?? 'STANDARD';
   const profile = {
     id: row.id,
     gofastHandle: row.gofastHandle,
     publicSlug: row.publicSlug,
-    isGoFastWithMe: row.isGoFastWithMe,
+    profilePublicType,
+    isGoFastWithMe: isGoFastWithMeProfile(profilePublicType),
     firstName: row.firstName,
     lastName: row.lastName,
     photoURL: row.photoURL,
