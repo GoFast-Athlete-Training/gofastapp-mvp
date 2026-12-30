@@ -42,6 +42,7 @@ export function parseAuthorshipBoundary(raw: unknown): RunHuddleAuthorshipBounda
 
 /** Brand browse + join: staff-pushed activations open for brand choice. */
 export const BRAND_CHOOSE_LIFECYCLES: RunHuddleLifecycle[] = [
+  "draft",
   "stakeholdershare",
   "committed",
   "completed",

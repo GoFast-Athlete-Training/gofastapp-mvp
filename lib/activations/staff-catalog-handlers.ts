@@ -86,10 +86,16 @@ function staffCatalogScalars(
 export async function listActivationOpportunities(request?: NextRequest) {
   const lifecycle = parseRunHuddleLifecycle(request?.nextUrl.searchParams.get("lifecycle"));
   const visibility = parseRunHuddleVisibility(request?.nextUrl.searchParams.get("visibility"));
+  const city = asString(request?.nextUrl.searchParams.get("city"));
+  const state = asString(request?.nextUrl.searchParams.get("state"));
+  const regionSlug = asString(request?.nextUrl.searchParams.get("regionSlug"));
   const rows = await prisma.runhuddle_activations.findMany({
     where: {
       ...(lifecycle ? { lifecycle } : {}),
       ...(visibility ? { visibility } : {}),
+      ...(city ? { city: { equals: city, mode: "insensitive" } } : {}),
+      ...(state ? { state: { equals: state, mode: "insensitive" } } : {}),
+      ...(regionSlug ? { regionSlug: { equals: regionSlug, mode: "insensitive" } } : {}),
     },
     orderBy: [{ proposedDay: "asc" }, { name: "asc" }],
     take: 200,
@@ -123,6 +129,9 @@ export async function createActivationForStaff(request: NextRequest) {
   const parsed = parseActivationCreateBody(body);
   if (!parsed.ok) {
     return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
+  }
+  if (!parsed.data.city?.trim()) {
+    return NextResponse.json({ success: false, error: "city is required" }, { status: 400 });
   }
 
   const gsmActivationId = asString(body.gsmActivationId);
@@ -297,6 +306,15 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
   });
 
   return NextResponse.json({ success: true, opportunity: serializeOpportunity(row) });
+}
+
+export async function deleteActivationOpportunityForStaff(id: string) {
+  const existing = await prisma.runhuddle_activations.findUnique({ where: { id } });
+  if (!existing) {
+    return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
+  }
+  await prisma.runhuddle_activations.delete({ where: { id } });
+  return NextResponse.json({ success: true });
 }
 
 function activationHasBrandParticipation(row: {

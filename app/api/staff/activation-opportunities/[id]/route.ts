@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import {
+  deleteActivationOpportunityForStaff,
   getActivationOpportunityForStaff,
   patchActivationOpportunityForStaff,
 } from "@/lib/activations/staff-catalog-handlers";
@@ -25,4 +26,14 @@ export async function PATCH(
   if (authError) return authError;
   const { id } = await context.params;
   return patchActivationOpportunityForStaff(id, request);
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const authError = await assertStaffBearerAuth(request);
+  if (authError) return authError;
+  const { id } = await context.params;
+  return deleteActivationOpportunityForStaff(id);
 }

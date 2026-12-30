@@ -57,6 +57,8 @@ export type OpportunityDto = {
   raceRegistryId: string | null;
   createdByBrandUserId: string | null;
   imprintedAt: string;
+  /** Athlete-facing URL — only live when visibility is published. */
+  publicShareUrl: string | null;
   shareUrl: string;
 };
 
@@ -117,6 +119,7 @@ export function serializeOpportunity(row: runhuddle_activations): OpportunityDto
     raceRegistryId: row.raceRegistryId,
     createdByBrandUserId: row.createdByBrandUserId,
     imprintedAt: row.imprintedAt.toISOString(),
+    publicShareUrl: row.visibility === "published" ? activationShareUrl(row.slug) : null,
     shareUrl: activationShareUrl(row.slug),
   };
 }
