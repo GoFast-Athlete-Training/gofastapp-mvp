@@ -146,6 +146,9 @@ model Athlete {
   /// Instagram Graph API connection metadata. Token stays server-side only.
   instagramUserId         String?                  @unique
   instagramUsername       String?
+  /// Public profile link — not OAuth tokens.
+  stravaProfileUrl        String?
+  stravaFollowers         Int?
   instagramAccountType    String?
   instagramAccessTokenEncrypted String?
   instagramTokenExpiresAt DateTime?
@@ -196,6 +199,8 @@ model Athlete {
   paceAdjusterThresholdSecPerMile Int @default(-20)
   paceAdjusterIntervalSecPerMile  Int @default(-10)
   weeklyMileage           Int?
+  /// Public GWM snapshot — free-text race or block the athlete is building toward.
+  trainingFor             String?
   /// Persona infer — structured-training readiness (1–5). Matcher input; not BD slug.
   trainingExperienceScore          Int?
   currentVolumeScore               Int?

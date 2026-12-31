@@ -37,8 +37,103 @@ import {
   isGoFastWithMeProfile,
   profileTierFromPublicType,
 } from '@/lib/athlete-profile/public-profile-type';
+import { formatFinishTimeSeconds } from '@/lib/athlete-profile/format-finish-time';
 
 const METERS_PER_MILE = 1609.344;
+
+function buildPublicPersonalStats(athlete: {
+  milePR: number | null;
+  fiveKPR: number | null;
+  tenKPR: number | null;
+  halfMarathonPR: number | null;
+  marathonPR: number | null;
+  halfMarathonsCompleted: number | null;
+  marathonsCompleted: number | null;
+  ultrasCompleted: number | null;
+  bostonMarathonsCompleted: number | null;
+  longestRaceCompleted: string | null;
+  yearsRunning: number | null;
+  athleticAccomplishments: string | null;
+}) {
+  const prs = {
+    mile: formatFinishTimeSeconds(athlete.milePR),
+    fiveK: formatFinishTimeSeconds(athlete.fiveKPR),
+    tenK: formatFinishTimeSeconds(athlete.tenKPR),
+    halfMarathon: formatFinishTimeSeconds(athlete.halfMarathonPR),
+    marathon: formatFinishTimeSeconds(athlete.marathonPR),
+  };
+  const counts = {
+    halfMarathonsCompleted:
+      athlete.halfMarathonsCompleted != null && athlete.halfMarathonsCompleted > 0
+        ? athlete.halfMarathonsCompleted
+        : null,
+    marathonsCompleted:
+      athlete.marathonsCompleted != null && athlete.marathonsCompleted > 0
+        ? athlete.marathonsCompleted
+        : null,
+    ultrasCompleted:
+      athlete.ultrasCompleted != null && athlete.ultrasCompleted > 0 ? athlete.ultrasCompleted : null,
+    bostonMarathonsCompleted:
+      athlete.bostonMarathonsCompleted != null && athlete.bostonMarathonsCompleted > 0
+        ? athlete.bostonMarathonsCompleted
+        : null,
+    yearsRunning:
+      athlete.yearsRunning != null && athlete.yearsRunning > 0 ? athlete.yearsRunning : null,
+  };
+  const longestRaceCompleted = athlete.longestRaceCompleted?.trim() || null;
+  const athleticAccomplishments = athlete.athleticAccomplishments?.trim() || null;
+  const hasAny =
+    Object.values(prs).some(Boolean) ||
+    Object.values(counts).some((v) => v != null) ||
+    longestRaceCompleted ||
+    athleticAccomplishments;
+  if (!hasAny) return null;
+  return { prs, counts, longestRaceCompleted, athleticAccomplishments };
+}
+
+async function loadRecentRaceResults(athleteId: string) {
+  const rows = await prisma.athlete_race_results.findMany({
+    where: { athleteId },
+    orderBy: [{ raceDate: 'desc' }, { createdAt: 'desc' }],
+    take: 8,
+    select: {
+      finishTimeSeconds: true,
+      officialFinishTime: true,
+      distanceLabel: true,
+      raceDate: true,
+      athlete_race: {
+        select: { name: true, distanceLabel: true, raceDate: true },
+      },
+      race_registry: { select: { name: true } },
+    },
+  });
+
+  return rows
+    .map((row) => {
+      const raceName =
+        row.athlete_race?.name?.trim() ||
+        row.race_registry?.name?.trim() ||
+        null;
+      const raceDate =
+        row.raceDate?.toISOString() ??
+        row.athlete_race?.raceDate?.toISOString() ??
+        null;
+      const distance = row.distanceLabel?.trim() || row.athlete_race?.distanceLabel?.trim() || null;
+      const finishTimeSeconds = row.finishTimeSeconds ?? null;
+      const finishTimeDisplay =
+        formatFinishTimeSeconds(finishTimeSeconds) || row.officialFinishTime?.trim() || null;
+      if (!raceName && !raceDate) return null;
+      return {
+        raceName,
+        raceDate,
+        distance,
+        finishTimeSeconds,
+        finishTimeDisplay,
+        resultUrl: null as string | null,
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+}
 
 const athleteRaceSnapshotSelect = {
   id: true,
@@ -92,7 +187,7 @@ function spineGofastWithMeProjection(
   return {
     gofastSlugSnapshot: segment,
     welcome: athlete.tagline,
-    gofastWithMeBio: athlete.aboutMe?.trim() || athlete.bio?.trim() || null,
+    gofastWithMeBio: athlete.bio?.trim() || null,
     myAchievements: athlete.athleticAccomplishments,
     gofastWithMePhotoUrl:
       athlete.coverPhotoUrl?.trim() ||
@@ -145,18 +240,21 @@ export async function loadAthletePublicProfile(rawHandle: string) {
     lastName: athlete.lastName,
     photoURL: athlete.photoURL,
     myBestRunPhotoURL: athlete.myBestRunPhotoURL,
-    bio: athlete.aboutMe?.trim() || athlete.bio,
+    bio: athlete.bio?.trim() || null,
     city: athlete.city,
     state: athlete.state,
     primarySport: athlete.primarySport,
     tagline: athlete.tagline,
-    whyIRun: athlete.whyIRun,
     coverPhotoUrl: athlete.coverPhotoUrl,
     fiveKPace: athlete.fiveKPace,
     weeklyMileage: athlete.weeklyMileage,
     instagram: athlete.instagram,
     instagramUsername: athlete.instagramUsername,
     instagramConnected: Boolean(athlete.instagramUserId),
+    instagramFollowers: athlete.instagramFollowers ?? null,
+    stravaProfileUrl: athlete.stravaProfileUrl?.trim() || null,
+    stravaFollowers: athlete.stravaFollowers ?? null,
+    whyIRun: athlete.whyIRun?.trim() || null,
   };
 
   if (!isGoFastWithMeProfile(athlete.profilePublicType)) {
@@ -514,6 +612,24 @@ export async function loadAthletePublicProfile(rawHandle: string) {
     });
   }
 
+  const personalStats = buildPublicPersonalStats(athlete);
+  const trainingForLabel = athlete.trainingFor?.trim() || null;
+  const trainingSnapshot =
+    athlete.weeklyMileage != null ||
+    athlete.avgWeeklyMilesSnapshot != null ||
+    trainingForLabel
+      ? {
+          weeklyMileage: athlete.weeklyMileage ?? null,
+          avgWeeklyMilesSnapshot: athlete.avgWeeklyMilesSnapshot ?? null,
+          trainingFor: trainingForLabel,
+        }
+      : null;
+  const recentRaceResults = await loadRecentRaceResults(athlete.id);
+  const workWithMePublic =
+    athlete.commercialProfilePublished === true &&
+    athlete.openToPartnerships === true &&
+    Boolean(athlete.commercialContactEmail?.trim());
+
   return {
     profilePublicType: athlete.profilePublicType,
     profileTier: profileTierFromPublicType(athlete.profilePublicType),
@@ -545,6 +661,11 @@ export async function loadAthletePublicProfile(rawHandle: string) {
     instagramMedia,
     activeSponsorship,
     athleteCompany,
+    personalStats,
+    trainingSnapshot,
+    recentRaceResults,
+    kit: [] as const,
+    workWithMePublic,
   };
 }
 

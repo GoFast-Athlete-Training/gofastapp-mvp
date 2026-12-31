@@ -4,7 +4,7 @@ import {
   isExternallyContactableEmail,
 } from '@/lib/athlete-contact-email';
 import { deriveAmbassadorPayoutPrepStatus } from '@/lib/ambassador-payout-prep';
-import type { AthleteAcquisitionOrigin } from '@prisma/client';
+import type { AthleteAcquisitionOrigin, AthletePublicProfileType } from '@prisma/client';
 
 type AthleteRow = {
   id: string;
@@ -32,6 +32,7 @@ type AthleteRow = {
   paypalEmail?: string | null;
   ambassadorPayoutPrepCompletedAt?: Date | null;
   acquisitionOrigin?: AthleteAcquisitionOrigin;
+  profilePublicType?: AthletePublicProfileType;
 };
 
 function hasPersonalInfoComplete(athlete: AthleteRow): boolean {
@@ -66,6 +67,7 @@ export function formatCompanyUser(athlete: AthleteRow) {
     photoURL: athlete.photoURL,
     bio: athlete.bio,
     instagram: athlete.instagram,
+    profilePublicType: athlete.profilePublicType ?? 'STANDARD',
     status: 'active' as const,
     createdAt: athlete.createdAt,
     updatedAt: athlete.updatedAt,

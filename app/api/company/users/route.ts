@@ -68,6 +68,7 @@ export async function GET(request: Request) {
         paypalEmail: true,
         ambassadorPayoutPrepCompletedAt: true,
         acquisitionOrigin: true,
+        profilePublicType: true,
       },
     });
 

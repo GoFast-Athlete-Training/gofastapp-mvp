@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Athlete" ADD COLUMN IF NOT EXISTS "stravaProfileUrl" TEXT;
+ALTER TABLE "Athlete" ADD COLUMN IF NOT EXISTS "stravaFollowers" INTEGER;
+ALTER TABLE "Athlete" ADD COLUMN IF NOT EXISTS "trainingFor" TEXT;

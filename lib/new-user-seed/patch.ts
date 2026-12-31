@@ -50,19 +50,8 @@ export function buildNewUserSeedPatch(
     'whyIRun',
     'instagramUsername',
     'instagram',
-    'dailyTrainingShoes',
-    'speedTrainingShoes',
-    'racingShoes',
-    'runningWatch',
-    'runningApparel',
-    'gels',
-    'hydration',
-    'nutrition',
-    'recoveryGear',
-    'favoritePreRaceMeal',
-    'favoritePostRunFood',
-    'favoritePlaceToRun',
-    'dreamRace',
+    'stravaProfileUrl',
+    'trainingFor',
     'longestRaceCompleted',
     'athleticAccomplishments',
     'audiencePositioning',
@@ -97,6 +86,7 @@ export function buildNewUserSeedPatch(
     'halfMarathonPR',
     'marathonPR',
     'instagramFollowers',
+    'stravaFollowers',
     'weeklyMileage',
     'avgWeeklyMilesSnapshot',
   ] as const;
@@ -123,6 +113,13 @@ export function buildNewUserSeedPatch(
 
   if (body.aboutMe !== undefined && body.bio === undefined) {
     data.bio = TRIM_NULL(body.aboutMe);
+  }
+
+  if (body.avgWeeklyMilesSnapshot !== undefined && typeof body.avgWeeklyMilesSnapshot === 'number') {
+    data.avgWeeklyMilesSnapshot = body.avgWeeklyMilesSnapshot;
+  } else if (body.avgWeeklyMilesSnapshot !== undefined && body.avgWeeklyMilesSnapshot !== null && body.avgWeeklyMilesSnapshot !== '') {
+    const n = Number(body.avgWeeklyMilesSnapshot);
+    if (Number.isFinite(n)) data.avgWeeklyMilesSnapshot = n;
   }
 
   return data;

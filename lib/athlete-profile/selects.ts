@@ -20,6 +20,13 @@ export const athletePublicIdentitySelect = {
   coverPhotoUrl: true,
   instagramUsername: true,
   instagram: true,
+  instagramFollowers: true,
+  stravaProfileUrl: true,
+  stravaFollowers: true,
+  trainingFor: true,
+  openToPartnerships: true,
+  commercialProfilePublished: true,
+  commercialContactEmail: true,
 } as const;
 
 export const athletePublicKitSelect = {
