@@ -12,7 +12,6 @@ import {
   WORKOUT_SEGMENT_CSV_TEMPLATE,
   parseWorkoutSegmentsCsv,
 } from "@/lib/workout/parse-workout-segments-csv";
-import WorkoutCreateTypeField from "@/components/workouts/WorkoutCreateTypeField";
 import WorkoutStructurePreview from "@/components/training/WorkoutStructurePreview";
 import type { WorkoutPreviewSegment } from "@/lib/training/workout-segment-preview";
 
@@ -52,6 +51,7 @@ type Props = {
   onAthleteCatalogueUseAgain: (item: CatalogueBrowseItem) => void;
   onAssignCatalogueToPlanDay?: (item: CatalogueBrowseItem) => void;
   athleteCatalogueLoadingId: string | null;
+  onStartBlank?: () => void;
 };
 
 const TYPE_CHIPS = ["Easy", "Tempo", "Intervals", "LongRun", "Race"] as const;
@@ -104,7 +104,13 @@ function CsvUploadPanel({
   );
 }
 
-export function WorkoutCreateFork({ onPick }: { onPick: (path: Exclude<CreateEntryPath, null>) => void }) {
+export function WorkoutCreateFork({
+  onPick,
+  onStartBlank,
+}: {
+  onPick: (path: Exclude<CreateEntryPath, null>) => void;
+  onStartBlank?: () => void;
+}) {
   const cards: Array<{
     id: Exclude<CreateEntryPath, null>;
     title: string;
@@ -160,6 +166,15 @@ export function WorkoutCreateFork({ onPick }: { onPick: (path: Exclude<CreateEnt
           </button>
         ))}
       </div>
+      {onStartBlank ? (
+        <button
+          type="button"
+          onClick={onStartBlank}
+          className="text-sm text-orange-700 hover:underline"
+        >
+          Start with a blank workout structure
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -199,6 +214,7 @@ export default function WorkoutCreateEntry(props: Props) {
     onAthleteCatalogueUseAgain,
     onAssignCatalogueToPlanDay,
     athleteCatalogueLoadingId,
+    onStartBlank,
   } = props;
 
   const [myLibraryRows, setMyLibraryRows] = useState<CatalogueBrowseItem[]>([]);
@@ -273,7 +289,12 @@ export default function WorkoutCreateEntry(props: Props) {
   const groupedCatalogue = useMemo(() => catalogueByType(catalogueItems), [catalogueItems]);
 
   if (path === null) {
-    return <WorkoutCreateFork onPick={(p) => onPathChange(p)} />;
+    return (
+      <WorkoutCreateFork
+        onPick={(p) => onPathChange(p)}
+        onStartBlank={onStartBlank}
+      />
+    );
   }
 
   const backToFork = (
@@ -295,7 +316,6 @@ export default function WorkoutCreateEntry(props: Props) {
         <p className="text-sm text-gray-600 mb-3">
           Each row becomes a workout step. Repeats and recovery columns map directly — no AI reinterpretation.
         </p>
-        <WorkoutCreateTypeField workoutType={workoutType} onWorkoutTypeChange={onWorkoutTypeChange} />
         <CsvUploadPanel onCsvSegments={onCsvSegments} />
       </div>
     );
@@ -309,7 +329,6 @@ export default function WorkoutCreateEntry(props: Props) {
         <p className="text-sm text-gray-600 mb-3">
           Describe the run — we generate steps from your threshold, 5K, and recent runs.
         </p>
-        <WorkoutCreateTypeField workoutType={workoutType} onWorkoutTypeChange={onWorkoutTypeChange} />
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Get me a workout that…
         </label>
@@ -540,7 +559,6 @@ export default function WorkoutCreateEntry(props: Props) {
     <div className="mb-8">
       {backToFork}
       <h2 className="text-lg font-semibold text-gray-900 mb-2">Add my own</h2>
-      <WorkoutCreateTypeField workoutType={workoutType} onWorkoutTypeChange={onWorkoutTypeChange} />
       <p className="text-sm text-gray-600 mb-3">
         Structured lines (e.g. <span className="font-mono text-xs">- 3 miles @ 7:50–8:10/mi</span>) are parsed
         literally with your pace bands. Messier coach notes may use AI for repeats and recovery only.

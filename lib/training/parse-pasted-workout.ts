@@ -9,6 +9,7 @@ import {
   paceTargetFromSecondsPerMile,
   secondsPerMileToSecondsPerKm,
 } from "@/lib/workout-generator/pace-calculator";
+import { tryParseStampedStandaloneLines } from "@/lib/training/standalone-stamped-workout-parse";
 
 const METERS_TO_MILES = 1 / 1609.34;
 
@@ -1289,7 +1290,10 @@ function tryParseEasyLongProseMiles(
     /\beasy\b|\blong\s+run\b|\blong\b/i.test(text);
   if (!easyLong) return null;
 
-  if (/\b(?:\d+\s*mi(?:le)?s?\s+)?(?:wu|warm\s*-?\s*up|cool\s*-?\s*down)\b/i.test(text)) {
+  if (
+    /\b(?:\d+\s*mi(?:le)?s?\s+)?(?:wu|warm\s*-?\s*up|cool\s*-?\s*down)\b/i.test(text) ||
+    /\bprogressive\b/i.test(text)
+  ) {
     return null;
   }
 
@@ -1323,6 +1327,9 @@ export function tryParsePastedWorkoutText(
 ): ParsedPasteWorkout | null {
   const text = sourceText.trim();
   if (!text) return null;
+
+  const stampedStandalone = tryParseStampedStandaloneLines(text);
+  if (stampedStandalone) return stampedStandalone;
 
   const sectionHeader = tryParseSectionHeaderWorkout(text);
   if (sectionHeader) return sectionHeader;

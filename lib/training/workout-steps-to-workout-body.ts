@@ -192,6 +192,54 @@ function flatStepsToWorkoutBody(
   return { workBlocks };
 }
 
+/**
+ * Standalone create stamp: one work block, segment-aware rows (Garmin maps each segment).
+ */
+export function workoutStepsToStampedWorkoutBody(segments: ApiSegmentLike[]): WorkoutBody {
+  const segmentLikes = segments.map((s, i) => ({
+    ...s,
+    stepOrder: s.stepOrder ?? i + 1,
+    title: s.title ?? "",
+    durationType: s.durationType ?? "DISTANCE",
+    durationValue: s.durationValue,
+    targets: s.targets,
+    repeatCount: s.repeatCount ?? null,
+    recoveryDurationType: s.recoveryDurationType ?? null,
+    recoveryDurationValue: s.recoveryDurationValue ?? null,
+  }));
+  const bodySegments = segmentLikes
+    .map((step) => segmentLikeToBodySegment(step))
+    .filter((s) => s.durationValue > 0);
+  if (bodySegments.length === 0) {
+    return { workBlocks: [emptyWorkBlockFallback()] };
+  }
+  return {
+    workBlocks: [
+      {
+        title: "Work",
+        repeatCount: 1,
+        segments: bodySegments,
+      },
+    ],
+  };
+}
+
+function emptyWorkBlockFallback(): WorkoutBodyWorkBlock {
+  return {
+    title: "Work",
+    repeatCount: 1,
+    segments: [
+      {
+        title: "Main set",
+        durationType: "DISTANCE",
+        durationValue: 0,
+        intensity: "ACTIVE",
+        distanceUnit: "miles",
+      },
+    ],
+  };
+}
+
 /** Map API/CSV steps into workoutBody (recovery as block segment, repeat on block). */
 export function workoutStepsToWorkoutBody(segments: ApiSegmentLike[]): WorkoutBody {
   const segmentLikes = segments.map((s, i) => ({

@@ -19,6 +19,15 @@ export function sourceWantsBookends(text: string | undefined): boolean {
   return /\bwarm[-\s]?up\b|\bcool[-\s]?down\b|\bwu\b|\bcd\b/i.test(text);
 }
 
+export function sourceWantsProgressive(text: string | undefined): boolean {
+  if (!text?.trim()) return false;
+  return /\bprogressive\b/i.test(text);
+}
+
+export function sourceWantsStructuredStandalone(text: string | undefined): boolean {
+  return sourceWantsBookends(text) || sourceWantsProgressive(text);
+}
+
 export function isBookendTitle(title: string): boolean {
   const t = title.toLowerCase();
   return t.includes("warm") || t.includes("cool");
@@ -53,7 +62,7 @@ export function stripInventedBookends<T extends EasyLongNormalizableSegment>(
   sourceText: string
 ): T[] {
   if (!isEasyOrLongWorkoutType(workoutType)) return segments;
-  if (sourceWantsBookends(sourceText)) return segments;
+  if (sourceWantsStructuredStandalone(sourceText)) return segments;
   const hasBookendRow = segments.some((s) => isBookendTitle(s.title));
   if (!hasBookendRow) return segments;
   return segments.filter((s) => !isBookendTitle(s.title));
@@ -70,7 +79,7 @@ export function mergeEasyLongSingleWorkBlock<T extends EasyLongNormalizableSegme
 ): T[] {
   if (!isEasyOrLongWorkoutType(workoutType)) return segments;
   if (segments.length <= 1) return segments;
-  if (sourceWantsBookends(sourceText)) return segments;
+  if (sourceWantsStructuredStandalone(sourceText)) return segments;
 
   const work = workSegments(segments);
   if (work.length !== 1) return segments;
@@ -103,7 +112,7 @@ export function retitleStrandedBookendsAsWork<T extends EasyLongNormalizableSegm
   sourceText: string
 ): T[] {
   if (!isEasyOrLongWorkoutType(workoutType)) return segments;
-  if (sourceWantsBookends(sourceText)) return segments;
+  if (sourceWantsStructuredStandalone(sourceText)) return segments;
   return segments.map((s, i) => {
     if (!isBookendTitle(s.title)) return s;
     return { ...s, title: `Segment ${i + 1}` };
@@ -116,7 +125,7 @@ export function normalizeEasyLongSegments<T extends EasyLongNormalizableSegment>
   sourceText: string
 ): T[] {
   if (!isEasyOrLongWorkoutType(workoutType)) return segments;
-  if (sourceWantsBookends(sourceText)) return segments;
+  if (sourceWantsStructuredStandalone(sourceText)) return segments;
 
   const work = workSegments(segments);
   let out: T[];

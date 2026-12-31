@@ -8,8 +8,15 @@ import {
 } from "@/lib/workout-generator/pace-calculator";
 import { loadRecentRunLoad } from "@/lib/training/recent-run-load";
 import type { WorkoutStep } from "@/lib/training/prescription";
-import { normalizeEasyLongSegments } from "@/lib/training/easy-long-segment-normalize";
+import {
+  normalizeEasyLongSegments,
+  sourceWantsStructuredStandalone,
+} from "@/lib/training/easy-long-segment-normalize";
 import { polishStandaloneBuilderTitle } from "@/lib/training/workout-display-title";
+import {
+  materializeParsedPasteWorkoutSteps,
+} from "@/lib/training/parse-pasted-workout";
+import { tryParseStampedStandaloneLines } from "@/lib/training/standalone-stamped-workout-parse";
 
 export type CoachGenerateInput = {
   athleteId: string;
@@ -115,10 +122,13 @@ function normalizeCoachGenerateResponse(parsed: unknown): CoachGenerateResult | 
     typeof obj.suggestedTitle === "string" && obj.suggestedTitle.trim()
       ? obj.suggestedTitle.trim()
       : "Workout";
-  const suggestedDescription =
+  let suggestedDescription =
     typeof obj.suggestedDescription === "string" && obj.suggestedDescription.trim()
       ? obj.suggestedDescription.trim()
       : "";
+  if (/^one\s+line\s+summary$/i.test(suggestedDescription)) {
+    suggestedDescription = "";
+  }
 
   return { segments, suggestedTitle, suggestedDescription };
 }
@@ -135,6 +145,21 @@ export function collapseEasyLongCoachSegments(
 export async function coachGenerateStandaloneWorkout(
   input: CoachGenerateInput
 ): Promise<CoachGenerateResult> {
+  const promptText = input.generatePrompt.trim();
+  const stamped = tryParseStampedStandaloneLines(promptText);
+  if (stamped) {
+    const segments = materializeParsedPasteWorkoutSteps(stamped, input.fiveKPace);
+    return {
+      segments,
+      suggestedTitle: polishStandaloneBuilderTitle(
+        input.workoutType,
+        segments,
+        stamped.suggestedTitle
+      ),
+      suggestedDescription: stamped.suggestedDescription,
+    };
+  }
+
   const hasFiveK = Boolean(input.fiveKPace?.trim());
   const hasThreshold = Boolean(input.thresholdPace?.trim());
   const recent = await loadRecentRunLoad({
@@ -191,17 +216,19 @@ export async function coachGenerateStandaloneWorkout(
           })
           .join("\n")}`;
 
-  const userAsk = input.generatePrompt.trim() || `Suggest a sensible ${input.workoutType} run for today.`;
+  const userAsk = promptText || `Suggest a sensible ${input.workoutType} run for today.`;
 
+  const structuredAsk = sourceWantsStructuredStandalone(userAsk);
   const easyLongSingleBlock =
-    input.workoutType === "Easy" || input.workoutType === "LongRun";
+    (input.workoutType === "Easy" || input.workoutType === "LongRun") && !structuredAsk;
   const structureRules = easyLongSingleBlock
     ? `- For Easy or LongRun without warmup/cooldown in the request: return ONE distance segment (title "Easy Run" or "Long Run") OR multiple distance segments only when the user lists explicit mile splits — never label segments Warmup/Cooldown unless they asked.
 - Do NOT split easy or long runs into warmup, main work, and cooldown unless the user request mentions them.
 - Easy recovery / conversational: one segment at easy pace; no strides or speed work unless requested.
 - Never use segment titles Warmup, Cool-down, or Main Work for easy/long unless the user asked for warmup/cooldown — use Segment 1, Segment 2, or their wording.`
     : `- Order segments as run order: Warmup (optional), main work, Cooldown (optional).
-- Tempo, intervals, and races may use multiple segments.`;
+- Tempo, intervals, progressive miles, and races: use one segment per distance/pace row (e.g. 5-mile progressive from 8:00 → five 1-mile segments with faster pace each mile).
+- When the user names warmup, cooldown, or progressive, never collapse into a single Easy Run segment.`;
 
   const exampleSegment = easyLongSingleBlock
     ? `{ "stepOrder": 1, "title": "Easy Run", "durationType": "DISTANCE", "durationValue": 5, "targets": [ { "type": "PACE", "paceLow": "8:30", "paceHigh": "9:00" } ] }`
@@ -222,13 +249,14 @@ Output ONLY a single JSON object (no markdown):
     ${exampleSegment}
   ],
   "suggestedTitle": "Easy 5 miles",
-  "suggestedDescription": "one line summary"
+  "suggestedDescription": "5 miles easy at conversational pace"
 }
 
 Rules:
 ${structureRules}
 - PACE targets use paceLow and paceHigh as M:SS/mile strings.
 - suggestedTitle: short Runna-style label with capitalized type (e.g. "Easy 5 miles", "Tempo work 8 miles", "Long run 14 miles") — no lowercase "easy - N miles", no pace in title.
+- suggestedDescription: one short human line about structure or pace; never the placeholder text "one line summary".
 - Match the user's request when provided; otherwise fit recent load and threshold.`;
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {

@@ -10,6 +10,8 @@ import {
 } from "@/lib/training/workout-assembler";
 import type { WorkoutBody } from "@/lib/training/workout-body-types";
 import { pacedShapeToWorkoutBody } from "@/lib/training/paced-shape-to-workout-body";
+import { materializeParsedPasteWorkoutSteps } from "@/lib/training/parse-pasted-workout";
+import { workoutStepsToStampedWorkoutBody } from "@/lib/training/workout-steps-to-workout-body";
 import type { WorkoutStep } from "@/lib/training/prescription";
 import type { WorkoutShape } from "@/lib/training/workout-shape-service";
 
@@ -20,6 +22,15 @@ export function parsedPasteToWorkoutBody(
   const shape = workoutShapeFromParsed(parsed);
   const paced = applyPacesToWorkoutShape(shape, { fiveKPaceDisplay });
   return pacedShapeToWorkoutBody(paced);
+}
+
+/** Standalone create: one work block, all segments on one stamp. */
+export function parsedPasteToStampedWorkoutBody(
+  parsed: ParsedPasteWorkout,
+  fiveKPaceDisplay: string | null | undefined
+): WorkoutBody {
+  const steps = materializeParsedPasteWorkoutSteps(parsed, fiveKPaceDisplay);
+  return workoutStepsToStampedWorkoutBody(steps);
 }
 
 export function parsedPasteToWorkoutSteps(

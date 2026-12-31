@@ -47,9 +47,8 @@ import type { WorkoutShape } from "@/lib/training/workout-shape-service";
 import {
   pacedShapeFromConfirmed,
   buildShapeFromPasteText,
-  parsedPasteToWorkoutBody,
+  parsedPasteToStampedWorkoutBody,
 } from "@/lib/training/paste-workout-pipeline";
-import { pacedShapeToWorkoutBody } from "@/lib/training/paced-shape-to-workout-body";
 import {
   tryParsePastedWorkoutText,
   tryParseMileAtPaceBulletLines,
@@ -65,7 +64,10 @@ import {
 } from "@/lib/training/workout-body-editor";
 import type { WorkoutBody } from "@/lib/training/workout-body-types";
 import { workoutBodyToPrescriptionSteps } from "@/lib/training/workout-body-to-steps";
-import { workoutStepsToWorkoutBody } from "@/lib/training/workout-steps-to-workout-body";
+import {
+  workoutStepsToStampedWorkoutBody,
+  workoutStepsToWorkoutBody,
+} from "@/lib/training/workout-steps-to-workout-body";
 import {
   assembleWorkoutStepsFromPacedShape,
   normalizeAiSegmentsForAssembler,
@@ -82,6 +84,10 @@ import {
 } from "@/lib/training/marathon-pace-block";
 
 const WORKOUT_TYPES = ["Easy", "Tempo", "LongRun", "Intervals", "Race"] as const;
+
+function isBadWorkoutDescriptionCandidate(description: string): boolean {
+  return /^one\s+line\s+summary$/i.test(description.trim());
+}
 
 function isBadWorkoutTitleCandidate(title: string, generic: Set<string>): boolean {
   const x = title.trim().toLowerCase();
@@ -178,27 +184,9 @@ function defaultManualBodyDraft(): WorkoutBodyDraft {
   return {
     workBlocks: [
       emptyWorkBlock({
-        title: "Warmup",
+        title: "Work",
         repeatCount: "1",
-        segments: [
-          emptySegment({
-            title: "Warmup",
-            intensity: "WARMUP",
-            durationValue: "1",
-          }),
-        ],
-      }),
-      emptyWorkBlock({ title: "Work", repeatCount: "1" }),
-      emptyWorkBlock({
-        title: "Cooldown",
-        repeatCount: "1",
-        segments: [
-          emptySegment({
-            title: "Cooldown",
-            intensity: "COOLDOWN",
-            durationValue: "1",
-          }),
-        ],
+        segments: [emptySegment({ title: "Main set" })],
       }),
     ],
   };
@@ -909,7 +897,10 @@ function CreateWorkoutPageInner() {
       setName((prev) => titleAfterSegmentCsvImport(prev));
     } else {
       setName((prev) => prev.trim() || resolvedTitle);
-      setDescription((prev) => prev.trim() || descCandidate);
+      setDescription((prev) =>
+        prev.trim() ||
+        (isBadWorkoutDescriptionCandidate(descCandidate) ? "" : descCandidate)
+      );
     }
     if (!raceDayMode && !params.preserveWorkoutType) {
       setWorkoutType(inferWorkoutTypeFromApiSegments(steps as ApiSegment[]));
@@ -933,7 +924,11 @@ function CreateWorkoutPageInner() {
   }) => {
     if (!raceDayMode) {
       applyWorkoutBodyToCreateForm({
-        body: params.workoutBody ?? workoutStepsToWorkoutBody(params.segments),
+        body:
+          params.workoutBody ??
+          (params.csvVerbatim
+            ? workoutStepsToWorkoutBody(params.segments)
+            : workoutStepsToStampedWorkoutBody(params.segments)),
         suggestedTitle: params.suggestedTitle,
         suggestedDescription: params.suggestedDescription,
         keepExistingCopy: params.keepExistingCopy,
@@ -995,7 +990,10 @@ function CreateWorkoutPageInner() {
       setName((prev) => titleAfterSegmentCsvImport(prev));
     } else {
       setName((prev) => prev.trim() || resolvedTitle);
-      setDescription((prev) => prev.trim() || descCandidate);
+      setDescription((prev) =>
+        prev.trim() ||
+        (isBadWorkoutDescriptionCandidate(descCandidate) ? "" : descCandidate)
+      );
     }
     if (!raceDayMode && !params.preserveWorkoutType) {
       setWorkoutType(inferWorkoutTypeFromApiSegments(params.segments));
@@ -1059,7 +1057,8 @@ function CreateWorkoutPageInner() {
     setApplyingPaces(true);
     try {
       const paced = pacedShapeFromConfirmed(pendingShape, athleteFiveKPace);
-      const body = pacedShapeToWorkoutBody(paced);
+      const steps = assembleWorkoutStepsFromPacedShape(paced);
+      const body = workoutStepsToStampedWorkoutBody(steps);
       applyWorkoutBodyToCreateForm({
         body,
         suggestedTitle: pendingShapeMeta.suggestedTitle,
@@ -1077,7 +1076,7 @@ function CreateWorkoutPageInner() {
   const derivePasteWorkoutFromText = async (text: string, options?: { closeEntryOnApply?: boolean }) => {
     const tabular = tryParseTabularMilePacePaste(text);
     if (tabular) {
-      const body = workoutStepsToWorkoutBody(tabular);
+      const body = workoutStepsToStampedWorkoutBody(tabular);
       applyWorkoutBodyToCreateForm({
         body,
         suggestedTitle: polishStandaloneBuilderTitle(workoutType, tabular, workoutType),
@@ -1090,7 +1089,7 @@ function CreateWorkoutPageInner() {
 
     const parsed = tryParsePastedWorkoutText(text, workoutType);
     if (parsed) {
-      const body = parsedPasteToWorkoutBody(parsed, athleteFiveKPace);
+      const body = parsedPasteToStampedWorkoutBody(parsed, athleteFiveKPace);
       applyWorkoutBodyToCreateForm({
         body,
         suggestedTitle: parsed.suggestedTitle,
@@ -1497,7 +1496,10 @@ function CreateWorkoutPageInner() {
         return;
       }
 
-      const wt = parseWorkoutType(workoutType || "Easy") ?? "Easy";
+      const wt =
+        parseWorkoutType(
+          inferWorkoutTypeFromApiSegments(segments as ApiSegment[]) || "Easy"
+        ) ?? "Easy";
       try {
         await api.post("workouts/athlete-catalogue", {
           name: name.trim() || "Workout",
@@ -1617,6 +1619,11 @@ function CreateWorkoutPageInner() {
                 planDayAssignMode ? (item) => void handleAssignCatalogueToPlanDay(item) : undefined
               }
               athleteCatalogueLoadingId={athleteCatalogueLoadingId}
+              onStartBlank={() => {
+                setBodyDraft(defaultManualBodyDraft());
+                setCreateEntryPath(null);
+                setDeriveError(null);
+              }}
             />
           ) : null}
 
@@ -1667,18 +1674,6 @@ function CreateWorkoutPageInner() {
                 ) : null}
               </div>
             </>
-          ) : null}
-
-          {!raceDayMode && !hasBuilder ? (
-            <div className="mb-6">
-              <button
-                type="button"
-                onClick={() => setBodyDraft(defaultManualBodyDraft())}
-                className="text-sm text-orange-700 hover:underline"
-              >
-                Or start with a blank workout structure
-              </button>
-            </div>
           ) : null}
 
           {!raceDayMode && hasBuilder ? (
@@ -1864,7 +1859,7 @@ function CreateWorkoutPageInner() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Saved name (title) *
+                      Workout name *
                     </label>
                     <input
                       type="text"
@@ -1876,12 +1871,13 @@ function CreateWorkoutPageInner() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Saved description (optional)
+                      Short description (optional)
                     </label>
                     <input
                       type="text"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
+                      placeholder="e.g. 1 mi warmup, 5 mi progressive, 2 mi cooldown"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 bg-white"
                     />
                   </div>
