@@ -1907,8 +1907,166 @@ model brands {
   run_clubs              run_clubs[]
   special_events         special_events[]
   run_stores             run_stores[]
+  product_shoes          product_shoes[]
+  product_apparel        product_apparel[]
+  product_nutrition      product_nutrition[]
+  product_electronics    product_electronics[]
+  product_accessories    product_accessories[]
+  product_recovery       product_recovery[]
 
   @@map("brands")
+}
+
+enum ProductShoeIntendedUse {
+  DAILY_TRAINER
+  RECOVERY
+  LONG_RUN
+  TEMPO
+  RACING
+}
+
+model product_shoes {
+  id                   String                   @id @default(cuid())
+  brandId              String
+  name                 String
+  productType          String?
+  description          String?
+  features             String[]                 @default([])
+  imageUrl             String?
+  officialUrl          String?
+  seriesName           String?
+  modelVersion         String?
+  benefits             String?
+  notableAchievements  String?
+  sourceUrl            String?
+  intendedUses         ProductShoeIntendedUse[] @default([])
+  surface              String?
+  carbonPlated         Boolean?
+  plateMaterial        String?
+  cushioningType       String?
+  supportType          String?
+  proprietaryTech      String?
+  weightGrams          Int?
+  weightReferenceSize  String?
+  heelStackMm          Float?
+  forefootStackMm      Float?
+  dropMm               Float?
+  msrp                 Decimal?                 @db.Decimal(12, 2)
+  currency             String?                  @default("usd")
+  releaseDate          DateTime?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  brand                brands                   @relation(fields: [brandId], references: [id])
+
+  @@unique([brandId, name])
+  @@index([brandId])
+  @@index([name])
+}
+
+model product_apparel {
+  id          String   @id @default(cuid())
+  brandId     String
+  name        String
+  productType String?
+  description String?
+  features    String[] @default([])
+  imageUrl    String?
+  officialUrl String?
+  material    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  brand       brands   @relation(fields: [brandId], references: [id])
+
+  @@unique([brandId, name])
+  @@index([brandId])
+  @@index([name])
+}
+
+model product_nutrition {
+  id                      String   @id @default(cuid())
+  brandId                 String
+  name                    String
+  productType             String?
+  description             String?
+  features                String[] @default([])
+  imageUrl                String?
+  officialUrl             String?
+  servingSize             Float?
+  servingUnit             String?
+  servingDescription      String?
+  caloriesKcal            Float?
+  carbohydratesGrams      Float?
+  sugarsGrams             Float?
+  proteinGrams            Float?
+  fatGrams                Float?
+  caffeineMg              Float?
+  sodiumMg                Float?
+  potassiumMg             Float?
+  magnesiumMg             Float?
+  suggestedUse            String?
+  preparationInstructions String?
+  recommendedWaterMl      Float?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  brand                   brands   @relation(fields: [brandId], references: [id])
+
+  @@unique([brandId, name])
+  @@index([brandId])
+  @@index([name])
+}
+
+model product_electronics {
+  id          String   @id @default(cuid())
+  brandId     String
+  name        String
+  productType String?
+  description String?
+  features    String[] @default([])
+  imageUrl    String?
+  officialUrl String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  brand       brands   @relation(fields: [brandId], references: [id])
+
+  @@unique([brandId, name])
+  @@index([brandId])
+  @@index([name])
+}
+
+model product_accessories {
+  id          String   @id @default(cuid())
+  brandId     String
+  name        String
+  productType String?
+  description String?
+  features    String[] @default([])
+  imageUrl    String?
+  officialUrl String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  brand       brands   @relation(fields: [brandId], references: [id])
+
+  @@unique([brandId, name])
+  @@index([brandId])
+  @@index([name])
+}
+
+model product_recovery {
+  id          String   @id @default(cuid())
+  brandId     String
+  name        String
+  productType String?
+  description String?
+  features    String[] @default([])
+  imageUrl    String?
+  officialUrl String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  brand       brands   @relation(fields: [brandId], references: [id])
+
+  @@unique([brandId, name])
+  @@index([brandId])
+  @@index([name])
 }
 
 /// Parent container for staff special-event runs (brand lead + optional club affiliates).
@@ -2072,6 +2230,7 @@ enum ActivationHostMode {
 enum GofastPublicImageKind {
   race_header
   public_header
+  product
 }
 
 /// First-class Prod image library row; entity URL columns remain pointers.

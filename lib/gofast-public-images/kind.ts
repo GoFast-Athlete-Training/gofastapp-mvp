@@ -1,6 +1,6 @@
 import type { GofastPublicImageKind } from "@prisma/client";
 
-const KINDS: GofastPublicImageKind[] = ["race_header", "public_header"];
+const KINDS: GofastPublicImageKind[] = ["race_header", "public_header", "product"];
 
 export function parseGofastPublicImageKind(raw: unknown): GofastPublicImageKind | null {
   if (typeof raw !== "string") return null;
