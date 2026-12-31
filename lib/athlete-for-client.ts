@@ -5,6 +5,7 @@
 type AthleteRow = Record<string, unknown> & {
   id: string;
   garmin_access_token?: string | null;
+  strava_access_token?: string | null;
 };
 
 /** Explicit select for GET /api/athlete/[id] — avoids large Garmin JSON blobs on the hot path. */
@@ -35,6 +36,10 @@ export const ATHLETE_PROFILE_SELECT = {
   garmin_disconnected_at: true,
   garmin_permissions: true,
   garmin_access_token: true,
+  strava_access_token: true,
+  strava_id: true,
+  strava_connected_at: true,
+  strava_scope: true,
   fiveKPace: true,
   thresholdPace: true,
   aerobicCeilingBpm: true,
@@ -79,6 +84,9 @@ const PROFILE_ATHLETE_KEYS = [
   'garmin_last_sync_at',
   'garmin_disconnected_at',
   'garmin_permissions',
+  'strava_id',
+  'strava_connected_at',
+  'strava_scope',
   'fiveKPace',
   'thresholdPace',
   'aerobicCeilingBpm',
@@ -107,11 +115,28 @@ function pickProfileFields(row: AthleteRow): Record<string, unknown> {
   return out;
 }
 
+const CLIENT_SECRET_ATHLETE_KEYS = new Set([
+  'garmin_access_token',
+  'strava_access_token',
+  'strava_refresh_token',
+]);
+
 export async function buildAthleteForClient(athleteRow: AthleteRow) {
+  const garmin_connected = !!(
+    athleteRow.garmin_access_token && String(athleteRow.garmin_access_token).length > 0
+  );
+  const strava_connected = !!(
+    athleteRow.strava_access_token && String(athleteRow.strava_access_token).length > 0
+  );
+
+  const fields = pickProfileFields(athleteRow);
+  for (const key of CLIENT_SECRET_ATHLETE_KEYS) {
+    delete fields[key];
+  }
+
   return {
-    ...pickProfileFields(athleteRow),
-    garmin_connected: !!(
-      athleteRow.garmin_access_token && String(athleteRow.garmin_access_token).length > 0
-    ),
+    ...fields,
+    garmin_connected,
+    strava_connected,
   };
 }

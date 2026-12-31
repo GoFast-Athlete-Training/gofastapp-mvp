@@ -37,7 +37,8 @@
     "test:athlete-tips": "tsx --test lib/gofast-with-me/draft-athlete-tip.test.ts lib/gofast-with-me/athlete-tips.test.ts",
     "test:athlete-company": "tsx --test lib/athlete-company/athlete-company-service.test.ts",
     "test:plan-generate": "tsx --test lib/training/assign-workout-days.test.ts lib/training/plan-utils.test.ts lib/training/race-day-service.test.ts lib/training/plan-schedule-phase-persist.test.ts lib/training/post-plan-generate.test.ts lib/training/workout-body-universal.test.ts lib/races/race-pacing-blocks.test.ts",
-    "test:coach-checkout": "tsx --test lib/athlete-coach/coach-training-platform-fee.test.ts lib/athlete-coach/coach-training-webhook.test.ts"
+    "test:coach-checkout": "tsx --test lib/athlete-coach/coach-training-platform-fee.test.ts lib/athlete-coach/coach-training-webhook.test.ts",
+    "test:strava-oauth": "tsx --test lib/strava/strava-oauth-url.test.ts lib/athlete-for-client-strava.test.ts"
   },
   "dependencies": {
     "@garmin/fitsdk": "^21.214.0",

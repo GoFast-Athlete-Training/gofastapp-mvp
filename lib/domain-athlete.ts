@@ -1,5 +1,6 @@
 import { adminAuth } from './firebaseAdmin';
 import { disconnectGarmin } from './domain-garmin';
+import { disconnectStrava } from './domain-strava';
 import { ATHLETE_PROFILE_SELECT } from './athlete-for-client';
 import { prisma } from './prisma';
 import { normalizeAthleteMemberships } from './normalize-prisma';
@@ -382,6 +383,14 @@ export async function deleteAthleteAccount(athleteId: string): Promise<void> {
       await disconnectGarmin(athleteId);
     } catch {
       // Continue with account deletion even if Garmin disconnect fails
+    }
+  }
+
+  if (athlete.strava_access_token?.trim()) {
+    try {
+      await disconnectStrava(athleteId);
+    } catch {
+      // Continue with account deletion even if Strava disconnect fails
     }
   }
 

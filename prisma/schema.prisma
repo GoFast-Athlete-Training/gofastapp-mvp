@@ -180,6 +180,8 @@ model Athlete {
   strava_access_token     String?
   strava_refresh_token    String?
   strava_expires_at       Int?
+  strava_scope            String?
+  strava_connected_at     DateTime?
   fiveKPace               String?
   /// Tempo-derived sustained pace (formatted like fiveKPace); updated from successful Tempo completions only.
   thresholdPace           String?

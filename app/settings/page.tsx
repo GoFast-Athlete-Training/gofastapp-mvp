@@ -412,6 +412,40 @@ export default function SettingsPage() {
                 </Link>
               </div>
             </div>
+
+            {/* Strava: status here; connect/disconnect lives on /settings/strava */}
+            <div className="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-[#fc4c02] text-white text-sm font-bold"
+                    aria-hidden
+                  >
+                    S
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold text-gray-900">Strava</h3>
+                    <p className="text-sm text-gray-600">
+                      {athlete?.strava_connected ? (
+                        <span className="text-orange-600 font-medium">Connected</span>
+                      ) : (
+                        <span className="text-gray-500">Not connected</span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/settings/strava"
+                  className={`shrink-0 px-4 py-1.5 text-sm font-medium rounded-lg transition text-center ${
+                    athlete?.strava_connected
+                      ? 'text-gray-700 hover:bg-gray-100 border border-gray-200'
+                      : 'text-white bg-[#fc4c02] hover:bg-[#e34402]'
+                  }`}
+                >
+                  {athlete?.strava_connected ? 'Manage' : 'Connect'}
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
         )}
