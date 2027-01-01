@@ -2342,7 +2342,7 @@ model runhuddle_activations {
   participantExperience  String?                    @db.Text
   targetAudience         String?                    @db.Text
   estimatedParticipants  Int?
-  brandOpportunity       String?                    @db.Text
+  stakeholderEngagementSummary String?              @db.Text
   participationAsk       String?                    @db.Text
   leadSponsorName       String?
   leadSponsorBrandId    String?

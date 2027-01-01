@@ -4,7 +4,7 @@ export type ActivationBriefFields = {
   participantExperience: string | null;
   targetAudience: string | null;
   estimatedParticipants: number | null;
-  brandOpportunity: string | null;
+  stakeholderEngagementSummary: string | null;
   participationAsk: string | null;
 };
 
@@ -32,13 +32,15 @@ export function parseActivationBriefFromBody(
     asOptionalInt(body.estimatedParticipants) === undefined
       ? null
       : asOptionalInt(body.estimatedParticipants) ?? null;
+  const stakeholderEngagementSummary =
+    asString(body.stakeholderEngagementSummary) ?? asString(body.brandOpportunity);
   return {
     tagline: asString(body.tagline),
     positioning: asString(body.positioning),
     participantExperience: asString(body.participantExperience),
     targetAudience: asString(body.targetAudience),
     estimatedParticipants: estimated,
-    brandOpportunity: asString(body.brandOpportunity),
+    stakeholderEngagementSummary,
     participationAsk: asString(body.participationAsk),
   };
 }
@@ -70,7 +72,7 @@ export function briefFieldsToPrismaData(
     participantExperience: brief.participantExperience,
     targetAudience: brief.targetAudience,
     estimatedParticipants: brief.estimatedParticipants,
-    brandOpportunity: brief.brandOpportunity,
+    stakeholderEngagementSummary: brief.stakeholderEngagementSummary,
     participationAsk: brief.participationAsk,
   };
 }

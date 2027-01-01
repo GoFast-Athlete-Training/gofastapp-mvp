@@ -17,7 +17,11 @@ import {
   parseRunHuddleVisibility,
   staffDefaultAuthorship,
 } from "@/lib/activations/runhuddle-meta";
-import { serializeOpportunity } from "@/lib/activations/serialize";
+import { activationRaceLinkFromBody } from "@/lib/activations/race-registry-link";
+import {
+  runhuddleRaceRelationInclude,
+  serializeOpportunity,
+} from "@/lib/activations/serialize";
 import { activationSlugTaken } from "@/lib/activations/slug-available";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -96,6 +100,7 @@ export async function listActivationOpportunities(request?: NextRequest) {
       ...(state ? { state: { equals: state, mode: "insensitive" } } : {}),
       ...(regionSlug ? { regionSlug: { equals: regionSlug, mode: "insensitive" } } : {}),
     },
+    include: runhuddleRaceRelationInclude,
     orderBy: [{ proposedDay: "asc" }, { name: "asc" }],
     take: 200,
   });
@@ -133,9 +138,22 @@ export async function createActivationForStaff(request: NextRequest) {
     return NextResponse.json({ success: false, error: "city is required" }, { status: 400 });
   }
 
+  const raceLink = await activationRaceLinkFromBody(body);
+  if (!raceLink.ok) {
+    return NextResponse.json({ success: false, error: raceLink.error }, { status: 400 });
+  }
+
   const gsmActivationId = asString(body.gsmActivationId);
   const staffId = asString(body.staffId);
-  const scalars = staffCatalogScalars(parsed.data, body, staffId);
+  const scalars = staffCatalogScalars(
+    {
+      ...parsed.data,
+      raceRegistryId: raceLink.raceRegistryId,
+      snapRaceName: raceLink.snapRaceName ?? parsed.data.snapRaceName,
+    },
+    body,
+    staffId,
+  );
 
   if (gsmActivationId) {
     const byGsm = await prisma.runhuddle_activations.findUnique({
@@ -145,6 +163,7 @@ export async function createActivationForStaff(request: NextRequest) {
       const row = await prisma.runhuddle_activations.update({
         where: { id: byGsm.id },
         data: scalars,
+        include: runhuddleRaceRelationInclude,
       });
       return NextResponse.json({
         success: true,
@@ -164,6 +183,7 @@ export async function createActivationForStaff(request: NextRequest) {
         const row = await prisma.runhuddle_activations.update({
           where: { id: bySlug.id },
           data: { ...scalars, gsmActivationId },
+          include: runhuddleRaceRelationInclude,
         });
         return NextResponse.json({
           success: true,
@@ -171,10 +191,14 @@ export async function createActivationForStaff(request: NextRequest) {
           opportunity: serializeOpportunity(row),
         });
       }
+      const existingWithRace = await prisma.runhuddle_activations.findUnique({
+        where: { id: bySlug.id },
+        include: runhuddleRaceRelationInclude,
+      });
       return NextResponse.json({
         success: true,
         created: false,
-        opportunity: serializeOpportunity(bySlug),
+        opportunity: serializeOpportunity(existingWithRace ?? bySlug),
       });
     }
   }
@@ -187,13 +211,17 @@ export async function createActivationForStaff(request: NextRequest) {
       ...scalars,
       ...(gsmActivationId ? { gsmActivationId } : {}),
     },
+    include: runhuddleRaceRelationInclude,
   });
 
   return NextResponse.json({ success: true, created: true, opportunity: serializeOpportunity(row) });
 }
 
 export async function getActivationOpportunityForStaff(id: string) {
-  const row = await prisma.runhuddle_activations.findUnique({ where: { id } });
+  const row = await prisma.runhuddle_activations.findUnique({
+    where: { id },
+    include: runhuddleRaceRelationInclude,
+  });
   if (!row) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
@@ -215,8 +243,25 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
 
   const visibility = parseRunHuddleVisibility(body.visibility);
   const lifecycle = parseRunHuddleLifecycle(body.lifecycle);
-  const raceRegistryId =
-    body.raceRegistryId === null ? null : asString(body.raceRegistryId) ?? undefined;
+
+  let patchRaceRegistryId: string | null | undefined;
+  let patchSnapRaceName: string | null | undefined;
+  if (body.raceSlug !== undefined || body.raceRegistryId !== undefined) {
+    const raceLink = await activationRaceLinkFromBody(body);
+    if (!raceLink.ok) {
+      return NextResponse.json({ success: false, error: raceLink.error }, { status: 400 });
+    }
+    if (body.raceSlug === null || body.raceRegistryId === null) {
+      patchRaceRegistryId = null;
+    } else {
+      patchRaceRegistryId = raceLink.raceRegistryId ?? undefined;
+    }
+    if (raceLink.snapRaceName !== undefined) {
+      patchSnapRaceName = raceLink.snapRaceName;
+    }
+  } else if (body.snapRaceName !== undefined) {
+    patchSnapRaceName = asString(body.snapRaceName);
+  }
 
   const publicDescription = asString(body.publicDescription);
   const concept = asString(body.concept);
@@ -259,9 +304,11 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
               body.estimatedParticipants === null ? null : asNumber(body.estimatedParticipants),
           }
         : {}),
-      ...(body.brandOpportunity !== undefined
-        ? { brandOpportunity: asString(body.brandOpportunity) }
-        : {}),
+      ...(body.stakeholderEngagementSummary !== undefined
+        ? { stakeholderEngagementSummary: asString(body.stakeholderEngagementSummary) }
+        : body.brandOpportunity !== undefined
+          ? { stakeholderEngagementSummary: asString(body.brandOpportunity) }
+          : {}),
       ...(body.participationAsk !== undefined
         ? { participationAsk: asString(body.participationAsk) }
         : {}),
@@ -300,8 +347,10 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
       ...(body.linkedClubs !== undefined
         ? { linkedClubs: parseLinkedClubs(body.linkedClubs) as unknown as Prisma.InputJsonValue }
         : {}),
-      ...(raceRegistryId !== undefined ? { raceRegistryId } : {}),
+      ...(patchRaceRegistryId !== undefined ? { raceRegistryId: patchRaceRegistryId } : {}),
+      ...(patchSnapRaceName !== undefined ? { snapRaceName: patchSnapRaceName } : {}),
     },
+    include: runhuddleRaceRelationInclude,
   });
 
   return NextResponse.json({ success: true, opportunity: serializeOpportunity(row) });

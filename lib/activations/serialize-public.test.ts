@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { serializePublicOpportunity, serializeStakeholderOpportunity } from "@/lib/activations/serialize";
+import {
+  serializeOpportunity,
+  serializePublicOpportunity,
+  serializeStakeholderOpportunity,
+} from "@/lib/activations/serialize";
 import type { runhuddle_activations } from "@prisma/client";
 
 function row(partial: Partial<runhuddle_activations>): runhuddle_activations {
@@ -17,7 +21,7 @@ function row(partial: Partial<runhuddle_activations>): runhuddle_activations {
     participantExperience: "Experience",
     targetAudience: "Runners",
     estimatedParticipants: 50,
-    brandOpportunity: null,
+    stakeholderEngagementSummary: null,
     participationAsk: null,
     proposedDay: "2027-01-01",
     localStartTime: null,
@@ -74,5 +78,17 @@ describe("serializeStakeholderOpportunity", () => {
     assert.equal(snap.concept, "Stakeholder-facing proposal copy");
     assert.equal(snap.description, "Stakeholder-facing proposal copy");
     assert.equal("participationAsk" in snap, false);
+  });
+});
+
+describe("serializeOpportunity race hydrate", () => {
+  it("includes canonical race slug and public path from relation", () => {
+    const snap = serializeOpportunity({
+      ...row({ raceRegistryId: "race-1" }),
+      race_registry: { slug: "credit-union-cherry-blossom", name: "Credit Union Cherry Blossom Ten Mile" },
+    });
+    assert.equal(snap.raceSlug, "credit-union-cherry-blossom");
+    assert.equal(snap.racePath, "https://races.gofastcrushgoals.com/race/credit-union-cherry-blossom");
+    assert.equal(snap.snapRaceName, "Credit Union Cherry Blossom Ten Mile");
   });
 });

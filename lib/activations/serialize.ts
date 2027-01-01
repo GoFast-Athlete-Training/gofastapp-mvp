@@ -14,7 +14,16 @@ import type {
 } from "@prisma/client";
 import { parseLinkedClubs, type LinkedClubSnap } from "@/lib/activations/linked-clubs";
 import { activationShareUrl } from "@/lib/activations/share-url";
+import { getPublicRacePageUrl } from "@/lib/public-race-url";
 export { placeDayLabel } from "@/lib/activations/types";
+
+export const runhuddleRaceRelationInclude = {
+  race_registry: { select: { slug: true, name: true } },
+} as const;
+
+export type RunhuddleActivationRow = runhuddle_activations & {
+  race_registry?: { slug: string | null; name: string } | null;
+};
 
 export type OpportunityDto = {
   id: string;
@@ -31,6 +40,8 @@ export type OpportunityDto = {
   participantExperience: string | null;
   targetAudience: string | null;
   estimatedParticipants: number | null;
+  stakeholderEngagementSummary: string | null;
+  /** @deprecated Use stakeholderEngagementSummary */
   brandOpportunity: string | null;
   participationAsk: string | null;
   proposedDay: string | null;
@@ -47,6 +58,9 @@ export type OpportunityDto = {
   authorId: string | null;
   authorshipBoundary: RunHuddleAuthorshipBoundary;
   snapRaceName: string | null;
+  raceRegistryId: string | null;
+  raceSlug: string | null;
+  racePath: string | null;
   coordinatorName: string | null;
   coordinatorRunClubId: string | null;
   estimatedRunMileage: number | null;
@@ -56,7 +70,6 @@ export type OpportunityDto = {
   participatingClubs: ClubParticipantSnap[];
   linkedClubs: LinkedClubSnap[];
   gsmActivationId: string | null;
-  raceRegistryId: string | null;
   createdByBrandUserId: string | null;
   imprintedAt: string;
   /** Athlete-facing URL — only live when visibility is published. */
@@ -67,7 +80,17 @@ export type OpportunityDto = {
 /** Published athlete/public — audience copy only; no BD participationAsk. */
 export type PublicOpportunityDto = Omit<OpportunityDto, "participationAsk" | "concept">;
 
-export function serializePublicOpportunity(row: runhuddle_activations): PublicOpportunityDto {
+function raceHydration(row: RunhuddleActivationRow) {
+  const raceSlug = row.race_registry?.slug?.trim() ?? null;
+  return {
+    raceRegistryId: row.raceRegistryId,
+    snapRaceName: row.snapRaceName?.trim() || row.race_registry?.name?.trim() || null,
+    raceSlug,
+    racePath: getPublicRacePageUrl(raceSlug),
+  };
+}
+
+export function serializePublicOpportunity(row: RunhuddleActivationRow): PublicOpportunityDto {
   const full = serializeOpportunity(row);
   const publicCopy =
     full.publicDescription?.trim() || full.name.trim();
@@ -80,20 +103,27 @@ export function serializePublicOpportunity(row: runhuddle_activations): PublicOp
 }
 
 /** Brand choose-options — stakeholder copy (concept), not athlete publicDescription. */
-export function serializeStakeholderOpportunity(row: runhuddle_activations): Omit<OpportunityDto, "participationAsk"> {
+export function serializeStakeholderOpportunity(row: RunhuddleActivationRow): Omit<OpportunityDto, "participationAsk"> {
   const full = serializeOpportunity(row);
   const { participationAsk: _ask, ...rest } = full;
-  return rest;
+  const stakeholderEngagementSummary = row.stakeholderEngagementSummary?.trim();
+  return {
+    ...rest,
+    description: stakeholderEngagementSummary || rest.description,
+  };
 }
 
-export function serializeOpportunity(row: runhuddle_activations): OpportunityDto {
+export function serializeOpportunity(row: RunhuddleActivationRow): OpportunityDto {
   const concept = row.concept.trim() || row.name.trim();
+  const stakeholderEngagementSummary = row.stakeholderEngagementSummary;
+  const race = raceHydration(row);
+  const description = stakeholderEngagementSummary?.trim() || concept;
   return {
     id: row.id,
     slug: row.slug,
     name: row.name,
     concept,
-    description: concept,
+    description,
     publicDescription: row.publicDescription,
     posterUrl: row.posterUrl,
     tagline: row.tagline,
@@ -101,7 +131,8 @@ export function serializeOpportunity(row: runhuddle_activations): OpportunityDto
     participantExperience: row.participantExperience,
     targetAudience: row.targetAudience,
     estimatedParticipants: row.estimatedParticipants,
-    brandOpportunity: row.brandOpportunity,
+    stakeholderEngagementSummary,
+    brandOpportunity: stakeholderEngagementSummary,
     participationAsk: row.participationAsk,
     proposedDay: row.proposedDay,
     localStartTime: row.localStartTime,
@@ -116,7 +147,10 @@ export function serializeOpportunity(row: runhuddle_activations): OpportunityDto
     authorType: row.authorType,
     authorId: row.authorId,
     authorshipBoundary: row.authorshipBoundary,
-    snapRaceName: row.snapRaceName,
+    snapRaceName: race.snapRaceName,
+    raceRegistryId: race.raceRegistryId,
+    raceSlug: race.raceSlug,
+    racePath: race.racePath,
     coordinatorName: row.coordinatorName,
     coordinatorRunClubId: row.coordinatorRunClubId,
     estimatedRunMileage: row.estimatedRunMileage,
@@ -126,7 +160,6 @@ export function serializeOpportunity(row: runhuddle_activations): OpportunityDto
     participatingClubs: parseParticipatingClubs(row.participatingClubs),
     linkedClubs: parseLinkedClubs(row.linkedClubs),
     gsmActivationId: row.gsmActivationId,
-    raceRegistryId: row.raceRegistryId,
     createdByBrandUserId: row.createdByBrandUserId,
     imprintedAt: row.imprintedAt.toISOString(),
     publicShareUrl: row.visibility === "published" ? activationShareUrl(row.slug) : null,

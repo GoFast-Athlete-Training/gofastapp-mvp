@@ -1,6 +1,9 @@
 export const dynamic = "force-dynamic";
 
-import { serializePublicOpportunity } from "@/lib/activations/serialize";
+import {
+  runhuddleRaceRelationInclude,
+  serializePublicOpportunity,
+} from "@/lib/activations/serialize";
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -17,6 +20,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ sl
       visibility: "published",
       lifecycle: { not: "cancelled" },
     },
+    include: runhuddleRaceRelationInclude,
   });
   if (row) {
     const activation = serializePublicOpportunity(row);

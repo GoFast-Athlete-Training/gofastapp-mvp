@@ -23,6 +23,7 @@ export type ParsedActivationCreate = {
   regionSlug: string | null;
   hostMode: ActivationHostMode;
   hostStoreName: string | null;
+  raceSlug: string | null;
   raceRegistryId: string | null;
   snapRaceName: string | null;
   invitedClubs: ClubParticipantSnap[];
@@ -139,6 +140,7 @@ export function parseActivationCreateBody(
       })(),
       hostMode,
       hostStoreName,
+      raceSlug: asString(body.raceSlug),
       raceRegistryId: asString(body.raceRegistryId),
       snapRaceName: asString(body.snapRaceName),
       invitedClubs: parseInvitedClubs(body.invitedClubs),

@@ -1,7 +1,10 @@
 export const dynamic = "force-dynamic";
 
 import { BRAND_CHOOSE_LIFECYCLES } from "@/lib/activations/runhuddle-meta";
-import { serializeStakeholderOpportunity } from "@/lib/activations/serialize";
+import {
+  runhuddleRaceRelationInclude,
+  serializeStakeholderOpportunity,
+} from "@/lib/activations/serialize";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
@@ -12,6 +15,7 @@ export async function GET() {
       authorshipBoundary: "staffgenerated",
       lifecycle: { in: BRAND_CHOOSE_LIFECYCLES },
     },
+    include: runhuddleRaceRelationInclude,
     orderBy: [{ proposedDay: "asc" }, { name: "asc" }],
     take: 100,
   });

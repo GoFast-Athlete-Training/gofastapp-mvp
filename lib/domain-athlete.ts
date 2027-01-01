@@ -369,6 +369,7 @@ export async function deleteAthleteAccount(athleteId: string): Promise<void> {
     select: {
       firebaseId: true,
       garmin_access_token: true,
+      strava_access_token: true,
     },
   });
 
