@@ -1,3 +1,12 @@
+export function getContentPublicBaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_CONTENT_PUBLIC_URL?.replace(/\/$/, "") ||
+    process.env.NEXT_PUBLIC_CONTENT_SITE_URL?.replace(/\/$/, "") ||
+    process.env.GOFAST_CONTENT_PUBLIC_URL?.replace(/\/$/, "") ||
+    "https://races.gofastcrushgoals.com"
+  );
+}
+
 /**
  * Canonical public race viewer URL (gofast-contentpublic), matching GoFastCompany
  * dashboard: NEXT_PUBLIC_CONTENT_PUBLIC_URL + /race/[slug].

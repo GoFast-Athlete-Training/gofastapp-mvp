@@ -235,7 +235,33 @@ function AthleteEditProfileInner() {
     beginSave();
     setLoading(true);
     try {
-      const preview = formData.profilePhotoPreview?.trim() || null;
+      let photoURL: string | null = null;
+      if (formData.profilePhoto) {
+        const token = await firebaseUser.getIdToken();
+        const uploadForm = new FormData();
+        uploadForm.append('file', formData.profilePhoto);
+        const uploadRes = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: uploadForm,
+        });
+        const uploadData = await uploadRes.json().catch(() => ({}));
+        if (!uploadRes.ok || !uploadData?.url) {
+          throw new Error(uploadData?.error || 'Photo upload failed');
+        }
+        photoURL = String(uploadData.url);
+        setFormData((prev) => ({
+          ...prev,
+          profilePhoto: null,
+          profilePhotoPreview: photoURL,
+        }));
+      } else {
+        const preview = formData.profilePhotoPreview?.trim() || null;
+        if (preview && !preview.startsWith('blob:')) {
+          photoURL = preview;
+        }
+      }
+
       const profilePayload: Record<string, unknown> = {
         firstName: formData.firstName,
         lastName: formData.lastName,
@@ -244,8 +270,8 @@ function AthleteEditProfileInner() {
         city: formData.city,
         state: formData.state || null,
       };
-      if (preview && !preview.startsWith('blob:')) {
-        profilePayload.photoURL = preview;
+      if (photoURL) {
+        profilePayload.photoURL = photoURL;
       }
       await api.put(`/athlete/${athleteId}/profile`, profilePayload);
       rememberAthleteChrome({

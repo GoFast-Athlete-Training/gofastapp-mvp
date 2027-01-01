@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { parseCoffeeFoodKind } from "@/lib/brands/coffee-food-kind";
+import { resolveBrandLogoUrlForSnap } from "@/lib/gofast-logos/brand-snap";
 import { cityRunBrandStampOverwriteFromCatalog } from "@/lib/runmanage/run-brand-stamp";
 
 const BRAND_TYPES = [
@@ -58,7 +59,7 @@ export async function upsertProdBrandSnap(b: ProdBrandSnapInput) {
   const brandType = parseBrandType(b.brandType);
   const description = b.description?.trim() || null;
   const websiteUrl = b.websiteUrl?.trim() || null;
-  const logoUrl = b.logoUrl?.trim() || null;
+  const logoUrl = await resolveBrandLogoUrlForSnap(brandId, slug, b.logoUrl?.trim() || null);
   const instagramHandle = b.instagramHandle?.trim().replace(/^@+/, "") || null;
   const coffeeFoodKind = parseCoffeeFoodKind(b.coffeeFoodKind);
   const shortDescription = b.shortDescription?.trim() || null;

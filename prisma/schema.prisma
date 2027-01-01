@@ -1388,6 +1388,8 @@ model race_registry {
   childRaces              race_registry[]           @relation("RaceFamily")
   /// External image URL for browse cards (editorial asset or CDN).
   logoUrl                 String?
+  /// Public image library lookup (/content/images/{slug}), not the logo lane.
+  imageUrl                String?
   /// Distance label from registration or pipe-joined snapshot from hub push.
   distanceLabel           String?
   /// Source-accuracy readiness from Race Manage publish push.
@@ -2133,6 +2135,8 @@ model run_clubs {
   brandId   String?
   brands    brands?  @relation(fields: [brandId], references: [id], onDelete: SetNull)
   logoUrl      String?
+  /// Public image library lookup for club cover / group photo.
+  imageUrl     String?
   city         String?
   /// Canonical city slug (dc, arlington) — synced from Company prodpush; computed from city when set.
   citySlug     String?
@@ -2235,19 +2239,76 @@ enum GofastPublicImageKind {
   product
 }
 
+enum GofastPublicImagePrimaryUse {
+  race
+  club
+  article
+  activation
+  product
+}
+
+enum GofastPublicImageType {
+  action
+  group
+  illustration
+}
+
+enum GofastLogoOwnerKind {
+  race
+  club
+  brand
+  charity
+}
+
 /// First-class Prod image library row; entity URL columns remain pointers.
 model gofast_public_images {
-  id                String                @id @default(cuid())
-  kind              GofastPublicImageKind
-  url               String                @unique
+  id                String                       @id @default(cuid())
+  /// Legacy upload classifier; map to primaryUse on read/write.
+  kind              GofastPublicImageKind?
+  primaryUse        GofastPublicImagePrimaryUse?
+  imageType         GofastPublicImageType?
+  slug              String                       @unique
+  title             String
+  description       String                       @default("")
+  photoCredit       String                       @default("")
+  tags              String[]                     @default([])
+  url               String                       @unique
+  sourceUrl         String?
   blobPathname      String?
   contentType       String?
   sizeBytes         Int?
+  width             Int?
+  height            Int?
+  focusX            Float?
+  focusY            Float?
   uploadedByStaffId String?
-  createdAt         DateTime              @default(now())
+  createdAt         DateTime                     @default(now())
+  updatedAt         DateTime                     @updatedAt
 
   @@index([kind])
+  @@index([primaryUse])
+  @@index([imageType])
   @@index([url])
+}
+
+/// One logo per owner — stable lookup on contentpublic.
+model gofast_logos {
+  id                String              @id @default(cuid())
+  ownerKind         GofastLogoOwnerKind
+  ownerId           String
+  slug              String
+  storageUrl        String
+  sourceUrl         String?
+  format            String?
+  width             Int?
+  height            Int?
+  updatedByStaffId  String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([ownerKind, ownerId])
+  @@unique([ownerKind, slug])
+  @@index([slug])
 }
 
 /// Run Huddle activation — single shared catalog row (Prod canon).

@@ -67,10 +67,18 @@ function tagsFromPayload(racePayload: IncomingRace): string[] {
 }
 
 function logoUrlFromPayload(racePayload: IncomingRace): string | null {
-  for (const key of ["raceLogo", "raceDisplayPhoto", "ogImage"] as const) {
+  for (const key of ["raceLogo"] as const) {
     const v = racePayload[key];
     if (typeof v === "string" && v.trim()) return v.trim();
   }
+  return null;
+}
+
+function imageUrlFromPayload(racePayload: IncomingRace): string | null | undefined {
+  if (!("raceDisplayPhoto" in racePayload)) return undefined;
+  const v = racePayload.raceDisplayPhoto;
+  if (v === null) return null;
+  if (typeof v === "string" && v.trim()) return v.trim();
   return null;
 }
 
@@ -199,6 +207,7 @@ export async function upsertRaceRegistryFromPayload(
     /** Slim sync: course, charity, venue, keywords, external URLs stay on company only. */
     const tagList = tagsFromPayload(racePayload);
     const logoUrl = logoUrlFromPayload(racePayload);
+    const imageUrl = imageUrlFromPayload(racePayload);
     const startTimeStr = readOptionalTrimmedString(racePayload, "startTime");
 
     let distanceLabel: string | null | undefined = undefined;
@@ -396,6 +405,7 @@ export async function upsertRaceRegistryFromPayload(
       companyRaceId,
       ...(tagList.length > 0 ? { tags: tagList } : {}),
       logoUrl,
+      ...(imageUrl !== undefined ? { imageUrl } : {}),
       ...(startTimeStr !== undefined ? { startTime: startTimeStr } : {}),
       ...(distanceLabel !== undefined ? { distanceLabel } : {}),
       ...(distanceMeters !== undefined ? { distanceMeters } : {}),

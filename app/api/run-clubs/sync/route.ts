@@ -62,6 +62,12 @@ export async function POST(request: NextRequest) {
         return trimmed.length > 0 ? trimmed : null;
       })(),
       logoUrl: rc.logoUrl != null ? String(rc.logoUrl).trim() || null : null,
+      imageUrl:
+        rc.imageUrl != null
+          ? String(rc.imageUrl).trim() || null
+          : rc.groupPhotoUrl != null
+            ? String(rc.groupPhotoUrl).trim() || null
+            : null,
       instagramUrl: rc.instagramUrl != null ? String(rc.instagramUrl).trim() || null : null,
       syncedAt: new Date(),
     };

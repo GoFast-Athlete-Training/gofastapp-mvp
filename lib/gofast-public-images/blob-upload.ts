@@ -1,16 +1,30 @@
 import { put } from "@vercel/blob";
-import type { GofastPublicImageKind } from "@prisma/client";
 import { registerGofastPublicImageUpload } from "@/lib/gofast-public-images/register-upload";
+import type { GofastPublicImageKind } from "@prisma/client";
+import type { GofastPublicImagePrimaryUse } from "@prisma/client";
+import type { GofastPublicImageType } from "@prisma/client";
+import { primaryUseFromLegacyKind } from "@/lib/gofast-public-images/primary-use";
+import { normalizeImageTitle } from "@/lib/gofast-public-images/meta";
 
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
-export async function uploadGofastPublicImage(params: {
+export type UploadGofastPublicImageParams = {
   file: File;
-  kind: GofastPublicImageKind;
-  pathnamePrefix: string;
+  title: string;
+  primaryUse?: GofastPublicImagePrimaryUse | null;
+  imageType?: GofastPublicImageType | null;
+  description?: string | null;
+  photoCredit?: string | null;
+  tags?: unknown;
+  kind?: GofastPublicImageKind | null;
+  pathnamePrefix?: string;
   uploadedByStaffId?: string | null;
-}) {
-  const { file, kind, pathnamePrefix, uploadedByStaffId } = params;
+};
+
+export async function uploadGofastPublicImage(params: UploadGofastPublicImageParams) {
+  const { file, uploadedByStaffId } = params;
+  const title = normalizeImageTitle(params.title);
+  if (!title) throw new Error("title is required");
 
   if (!file.type.startsWith("image/")) {
     throw new Error("File must be an image");
@@ -24,20 +38,34 @@ export async function uploadGofastPublicImage(params: {
     throw new Error("BLOB_READ_WRITE_TOKEN not configured");
   }
 
-  const blob = await put(`${pathnamePrefix}/${file.name}`, file, {
+  const primaryUse =
+    params.primaryUse ?? primaryUseFromLegacyKind(params.kind ?? null) ?? null;
+
+  const prefix =
+    params.pathnamePrefix?.trim() ||
+    (primaryUse === "race" || params.kind === "race_header"
+      ? "public-images/race"
+      : "public-images/library");
+
+  const blob = await put(`${prefix}/${file.name}`, file, {
     access: "public",
     addRandomSuffix: true,
     token,
   });
 
-  await registerGofastPublicImageUpload({
-    kind,
+  return registerGofastPublicImageUpload({
+    title,
     url: blob.url,
     blobPathname: blob.pathname,
     contentType: file.type,
     sizeBytes: file.size,
     uploadedByStaffId,
+    kind: params.kind ?? null,
+    primaryUse,
+    imageType: params.imageType ?? null,
+    description: params.description,
+    photoCredit: params.photoCredit,
+    tags: params.tags,
+    sourceUrl: blob.url,
   });
-
-  return blob.url;
 }

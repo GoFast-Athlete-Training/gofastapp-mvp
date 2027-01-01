@@ -38,7 +38,8 @@
     "test:athlete-company": "tsx --test lib/athlete-company/athlete-company-service.test.ts",
     "test:plan-generate": "tsx --test lib/training/assign-workout-days.test.ts lib/training/plan-utils.test.ts lib/training/race-day-service.test.ts lib/training/plan-schedule-phase-persist.test.ts lib/training/post-plan-generate.test.ts lib/training/workout-body-universal.test.ts lib/races/race-pacing-blocks.test.ts",
     "test:coach-checkout": "tsx --test lib/athlete-coach/coach-training-platform-fee.test.ts lib/athlete-coach/coach-training-webhook.test.ts",
-    "test:strava-oauth": "tsx --test lib/strava/strava-oauth-url.test.ts lib/athlete-for-client-strava.test.ts"
+    "test:strava-oauth": "tsx --test lib/strava/strava-oauth-url.test.ts lib/athlete-for-client-strava.test.ts",
+    "db:migrate-public-image-sot": "node scripts/with-env-local.mjs npx tsx scripts/migrate-public-image-sot.ts"
   },
   "dependencies": {
     "@garmin/fitsdk": "^21.214.0",
@@ -57,6 +58,7 @@
     "openai": "^6.49.0",
     "react": "19.2.1",
     "react-dom": "19.2.1",
+    "sharp": "^0.34.5",
     "stripe": "^20.4.1"
   },
   "devDependencies": {
