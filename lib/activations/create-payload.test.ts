@@ -35,15 +35,11 @@ describe("parseInvitedClubs", () => {
 });
 
 describe("parseActivationCreateBody", () => {
-  it("requires a name and a concept or public description", () => {
+  it("requires a name", () => {
     assert.deepEqual(parseActivationCreateBody({}), { ok: false, error: "name is required" });
-    assert.deepEqual(parseActivationCreateBody({ name: "Shakeout" }), {
-      ok: false,
-      error: "concept or public description is required",
-    });
   });
 
-  it("writes description from public copy first", () => {
+  it("maps concept and legacy description to concept", () => {
     const parsed = parseActivationCreateBody({
       name: "Saturday shakeout",
       concept: "Meet the neighborhood at the store.",
@@ -58,10 +54,20 @@ describe("parseActivationCreateBody", () => {
     });
     assert.equal(parsed.ok, true);
     if (!parsed.ok) return;
-    assert.equal(parsed.data.description, "Easy 4 miles, then coffee.");
     assert.equal(parsed.data.concept, "Meet the neighborhood at the store.");
+    assert.equal(parsed.data.publicDescription, "Easy 4 miles, then coffee.");
     assert.equal(parsed.data.proposedDay, "2026-12-12");
     assert.equal(parsed.data.hostMode, "HOST_AT_STORE");
+  });
+
+  it("accepts legacy description key as concept", () => {
+    const parsed = parseActivationCreateBody({
+      name: "Shakeout",
+      description: "Proposal copy",
+    });
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    assert.equal(parsed.data.concept, "Proposal copy");
   });
 });
 

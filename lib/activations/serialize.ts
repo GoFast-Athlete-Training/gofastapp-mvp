@@ -20,8 +20,10 @@ export type OpportunityDto = {
   id: string;
   slug: string;
   name: string;
+  /** Stakeholder-facing copy (same as DB concept). */
+  concept: string;
+  /** Legacy JSON key — stakeholder browse cards still read `description`. */
   description: string;
-  concept: string | null;
   publicDescription: string | null;
   posterUrl: string | null;
   tagline: string | null;
@@ -62,28 +64,36 @@ export type OpportunityDto = {
   shareUrl: string;
 };
 
-/** Brand browse + public share — never includes staff-only `concept` or BD `participationAsk`. */
-export type PublicOpportunityDto = Omit<OpportunityDto, "concept" | "participationAsk">;
+/** Published athlete/public — audience copy only; no BD participationAsk. */
+export type PublicOpportunityDto = Omit<OpportunityDto, "participationAsk" | "concept">;
 
 export function serializePublicOpportunity(row: runhuddle_activations): PublicOpportunityDto {
   const full = serializeOpportunity(row);
   const publicCopy =
-    full.publicDescription?.trim() || full.description?.trim() || full.name.trim();
+    full.publicDescription?.trim() || full.name.trim();
   const { concept: _concept, participationAsk: _ask, ...rest } = full;
   return {
     ...rest,
     description: publicCopy,
-    publicDescription: full.publicDescription?.trim() || publicCopy,
+    publicDescription: full.publicDescription?.trim() || null,
   };
 }
 
+/** Brand choose-options — stakeholder copy (concept), not athlete publicDescription. */
+export function serializeStakeholderOpportunity(row: runhuddle_activations): Omit<OpportunityDto, "participationAsk"> {
+  const full = serializeOpportunity(row);
+  const { participationAsk: _ask, ...rest } = full;
+  return rest;
+}
+
 export function serializeOpportunity(row: runhuddle_activations): OpportunityDto {
+  const concept = row.concept.trim() || row.name.trim();
   return {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    description: row.description,
-    concept: row.concept,
+    concept,
+    description: concept,
     publicDescription: row.publicDescription,
     posterUrl: row.posterUrl,
     tagline: row.tagline,

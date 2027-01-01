@@ -92,7 +92,6 @@ export async function createBrandActivationForCompany(
     data: {
       slug,
       name: parsed.data.name,
-      description: parsed.data.description,
       concept: parsed.data.concept,
       publicDescription: parsed.data.publicDescription,
       posterUrl: parsed.data.posterUrl,

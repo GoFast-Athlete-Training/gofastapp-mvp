@@ -75,10 +75,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
 
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const conceptRaw =
+    typeof body.concept === "string"
+      ? body.concept.trim()
+      : typeof body.description === "string"
+        ? body.description.trim()
+        : "";
   if (!name) return NextResponse.json({ success: false, error: "name is required" }, { status: 400 });
-  if (!description) {
-    return NextResponse.json({ success: false, error: "description is required" }, { status: 400 });
+  if (!conceptRaw) {
+    return NextResponse.json({ success: false, error: "concept is required" }, { status: 400 });
   }
 
   const authorship = clubCreatedAuthorship(auth.club.id);
@@ -86,7 +91,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     data: {
       slug: await uniqueActivationSlug(name, activationSlugTaken),
       name,
-      description,
+      concept: conceptRaw,
       proposedDay: parseCivilDay(body.proposedDay),
       city: typeof body.city === "string" && body.city.trim() ? body.city.trim() : null,
       state: typeof body.state === "string" && body.state.trim() ? body.state.trim() : null,

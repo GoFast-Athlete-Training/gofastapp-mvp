@@ -53,7 +53,6 @@ function staffCatalogScalars(
   const auth = staffDefaultAuthorship(staffId);
   return {
     name: parsed.name,
-    description: parsed.description,
     concept: parsed.concept,
     publicDescription: parsed.publicDescription,
     posterUrl: parsed.posterUrl,
@@ -239,13 +238,13 @@ export async function patchActivationOpportunityForStaff(id: string, request: Ne
         ? { authorshipBoundary: parseAuthorshipBoundary(body.authorshipBoundary)! }
         : {}),
       ...(asString(body.name) ? { name: asString(body.name)! } : {}),
-      ...(asString(body.description) ? { description: asString(body.description)! } : {}),
-      ...(concept !== undefined && body.concept !== undefined ? { concept } : {}),
+      ...(asString(body.concept)
+        ? { concept: asString(body.concept)! }
+        : asString(body.description)
+          ? { concept: asString(body.description)! }
+          : {}),
       ...(publicDescription !== undefined && body.publicDescription !== undefined
-        ? {
-            publicDescription,
-            ...(asString(body.description) ? {} : publicDescription ? { description: publicDescription } : {}),
-          }
+        ? { publicDescription }
         : {}),
       ...(body.posterUrl !== undefined ? { posterUrl: asString(body.posterUrl) } : {}),
       ...(body.tagline !== undefined ? { tagline: asString(body.tagline) } : {}),

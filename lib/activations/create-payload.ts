@@ -11,9 +11,8 @@ import type { ActivationHostMode } from "@prisma/client";
 
 export type ParsedActivationCreate = {
   name: string;
-  concept: string | null;
+  concept: string;
   publicDescription: string | null;
-  description: string;
   brief: ActivationBriefFields;
   posterUrl: string | null;
   proposedDay: string | null;
@@ -96,18 +95,21 @@ export function parseActivationCreateBody(
   }
 
   const brief = parseActivationBriefFromBody(body);
-  const concept = asString(body.concept) ?? brief.positioning;
+  const concept =
+    asString(body.concept) ??
+    asString(body.description) ??
+    asString(brief.positioning) ??
+    asString(brief.tagline) ??
+    name;
+
   const publicDescription =
     asString(body.publicDescription) ??
     composePublicDescriptionFallback({
       tagline: brief.tagline,
       positioning: brief.positioning,
       participantExperience: brief.participantExperience,
-      description: asString(body.description),
+      description: asString(body.description) ?? concept,
     });
-  const legacyDescription = asString(body.description);
-  const description =
-    legacyDescription || publicDescription || concept || brief.tagline || name;
 
   const hostMode = parseHostMode(body.hostMode);
   let hostStoreName = asString(body.hostStoreName);
@@ -121,7 +123,6 @@ export function parseActivationCreateBody(
       name,
       concept,
       publicDescription,
-      description,
       brief,
       posterUrl: parseHttpUrl(body.posterUrl),
       proposedDay: parseCivilDay(body.proposedDay) ?? dayFromIsoOrCivil(body.proposedDate),

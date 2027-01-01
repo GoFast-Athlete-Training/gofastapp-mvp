@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { serializePublicOpportunity } from "@/lib/activations/serialize";
+import { serializePublicOpportunity, serializeStakeholderOpportunity } from "@/lib/activations/serialize";
 import type { runhuddle_activations } from "@prisma/client";
 
 function row(partial: Partial<runhuddle_activations>): runhuddle_activations {
@@ -9,8 +9,7 @@ function row(partial: Partial<runhuddle_activations>): runhuddle_activations {
     id: "opp1",
     slug: "nyd-2027",
     name: "NYD Run",
-    description: "legacy desc",
-    concept: "staff-only concept notes",
+    concept: "Stakeholder-facing proposal copy",
     publicDescription: "Public athlete-facing copy",
     posterUrl: "https://example.com/banner.jpg",
     tagline: "Hook",
@@ -53,7 +52,7 @@ function row(partial: Partial<runhuddle_activations>): runhuddle_activations {
 }
 
 describe("serializePublicOpportunity", () => {
-  it("omits concept and prefers publicDescription for description", () => {
+  it("uses publicDescription for athlete description and omits concept", () => {
     const pub = serializePublicOpportunity(row({}));
     assert.equal("concept" in pub, false);
     assert.equal(pub.description, "Public athlete-facing copy");
@@ -61,5 +60,19 @@ describe("serializePublicOpportunity", () => {
     assert.equal("participationAsk" in pub, false);
     assert.equal(pub.tagline, "Hook");
     assert.equal(pub.positioning, "Why");
+  });
+
+  it("falls back to name when publicDescription is empty", () => {
+    const pub = serializePublicOpportunity(row({ publicDescription: null }));
+    assert.equal(pub.description, "NYD Run");
+  });
+});
+
+describe("serializeStakeholderOpportunity", () => {
+  it("exposes concept as description for brand browse", () => {
+    const snap = serializeStakeholderOpportunity(row({}));
+    assert.equal(snap.concept, "Stakeholder-facing proposal copy");
+    assert.equal(snap.description, "Stakeholder-facing proposal copy");
+    assert.equal("participationAsk" in snap, false);
   });
 });

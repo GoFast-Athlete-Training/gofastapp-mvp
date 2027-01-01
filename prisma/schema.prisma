@@ -2256,8 +2256,7 @@ model runhuddle_activations {
   slug                  String                      @unique
   gsmActivationId       String?                     @unique
   name                  String
-  description           String                      @db.Text
-  concept               String?                     @db.Text
+  concept               String                      @db.Text
   publicDescription     String?                     @db.Text
   posterUrl             String?
   proposedDay           String?
