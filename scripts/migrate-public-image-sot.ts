@@ -8,6 +8,10 @@
  */
 import { prisma } from "../lib/prisma";
 import {
+  assertImageSotMigrationApplied,
+  prodColumnExists,
+} from "../lib/migration-schema-guard";
+import {
   importLegacyUrlToLibrary,
   isMigratableHttpImageUrl,
 } from "../lib/gofast-public-images/import-legacy-url";
@@ -144,13 +148,12 @@ async function migrateCharityLogos(stat: Stat) {
 
 async function migrateRaceLogosFromRegistry(stat: Stat) {
   const races = await prisma.race_registry.findMany({
-    select: { id: true, slug: true, name: true, logoUrl: true, imageUrl: true },
+    select: { id: true, slug: true, name: true, logoUrl: true },
   });
   for (const race of races) {
     const slug = race.slug?.trim();
     const logo = race.logoUrl?.trim() || "";
     if (!slug || !logo) continue;
-    if (logo === race.imageUrl?.trim()) continue;
     if (isOwnerLogoLookupUrl("race", logo)) continue;
     if (!isMigratableHttpImageUrl(logo)) continue;
     stat.scanned += 1;
@@ -183,15 +186,22 @@ async function migrateRaceDisplayFromRaceManage(stat: Stat) {
     return;
   }
 
+  const hasImageUrlCol = await prodColumnExists("race_registry", "imageUrl");
   const races = await prisma.race_registry.findMany({
     where: { slug: { not: null } },
-    select: { id: true, slug: true, name: true, imageUrl: true },
+    select: hasImageUrlCol
+      ? { id: true, slug: true, name: true, imageUrl: true }
+      : { id: true, slug: true, name: true },
   });
 
   for (const race of races) {
     const slug = race.slug?.trim();
     if (!slug) continue;
-    if (isPublicImageLookupUrl(race.imageUrl)) continue;
+    const existingImage =
+      hasImageUrlCol && "imageUrl" in race
+        ? (race.imageUrl as string | null | undefined)
+        : null;
+    if (isPublicImageLookupUrl(existingImage)) continue;
 
     let display: string | null = null;
     try {
@@ -217,7 +227,7 @@ async function migrateRaceDisplayFromRaceManage(stat: Stat) {
     if (result.action === "dry-run") stat.wouldImport += 1;
     else if (result.action === "imported" && result.photoUrl) {
       stat.imported += 1;
-      if (!dryRun) {
+      if (!dryRun && hasImageUrlCol) {
         await prisma.race_registry.update({
           where: { id: race.id },
           data: { imageUrl: result.photoUrl },
@@ -232,6 +242,13 @@ async function migrateRaceDisplayFromRaceManage(stat: Stat) {
 
 async function main() {
   console.log(apply ? "APPLY mode" : "DRY RUN (pass --apply to write)");
+  const ready = await assertImageSotMigrationApplied().catch(() => false);
+  if (!ready) {
+    console.error(
+      "Image SOT Prisma migration not applied yet (missing gofast_logos or library slug). Run: prisma migrate deploy",
+    );
+    process.exit(1);
+  }
   const activationStat = freshStat();
   const productStat = freshStat();
   const brandStat = freshStat();

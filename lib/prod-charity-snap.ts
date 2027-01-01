@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { resolveCharityLogoUrlForSnap } from "@/lib/gofast-logos/charity-snap";
 
 export type ProdCharitySnapInput = {
   charityId?: string;
@@ -35,12 +36,13 @@ export async function upsertProdCharitySnap(c: ProdCharitySnapInput) {
   }
 
   const now = new Date();
+  const charityLogo = await resolveCharityLogoUrlForSnap(charityId, trimOrNull(c.charityLogo));
   const data = {
     name,
     email: trimOrNull(c.email),
     phone: trimOrNull(c.phone),
     charityWebsiteUrl: trimOrNull(c.charityWebsiteUrl),
-    charityLogo: trimOrNull(c.charityLogo),
+    charityLogo,
     city: trimOrNull(c.city),
     state: trimOrNull(c.state),
     address: trimOrNull(c.address),
