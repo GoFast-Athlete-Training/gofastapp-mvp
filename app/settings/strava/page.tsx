@@ -165,7 +165,7 @@ export default function StravaSettingsPage() {
         </button>
 
         <div className="flex items-center gap-4">
-          <motionStravaLogo />
+          <MotionStravaLogo />
           <h1 className="text-3xl font-bold text-gray-900">Strava</h1>
         </div>
 
@@ -223,7 +223,7 @@ export default function StravaSettingsPage() {
   );
 }
 
-function motionStravaLogo() {
+function MotionStravaLogo() {
   return (
     <div
       className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#fc4c02] text-white font-bold text-xl"
