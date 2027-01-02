@@ -297,6 +297,7 @@ model Athlete {
   plan_custom_workouts         plan_custom_workouts[]
   planned_workouts             planned_workouts[]
   athlete_appnotification_devices     athlete_appnotification_devices[]
+  athlete_email_preferences           athlete_email_preferences?
   creator_landing             creator_landing?
   athlete_link_tree           athlete_link_trees?
   athlete_company             athlete_companies?
@@ -2886,6 +2887,26 @@ model app_notification_templates {
 }
 
 /// Expo push token per device — app notification delivery endpoints only (not inbox content).
+enum AthleteEmailPreferenceSource {
+  APP_ACCOUNT
+  NEWSLETTER_SIGNUP
+}
+
+/// GoFast Pulse email subscription — sidecar so Athlete stack changes stay isolated.
+model athlete_email_preferences {
+  athleteId            String                       @id
+  newsletterSubscribed Boolean                      @default(true)
+  source               AthleteEmailPreferenceSource @default(APP_ACCOUNT)
+  subscribedAt         DateTime                     @default(now())
+  unsubscribedAt       DateTime?
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@map("athlete_email_preferences")
+}
+
 model athlete_appnotification_devices {
   id            String   @id @default(cuid())
   athleteId     String
